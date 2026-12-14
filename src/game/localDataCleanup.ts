@@ -4,8 +4,14 @@ const MAX_LOCAL_RECEIPT_AGE_MS = 60 * 24 * 60 * 60 * 1000;
 const RUN_ID_RE = /^r_([a-z0-9]+)_[A-Za-z0-9_-]+$/;
 const REPLAY_TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/;
 
+/** Drops expired replay tokens and feedback receipts. Runs at boot and never throws. */
 export function pruneStaleLocalData(now = Date.now()): void {
-  if (typeof localStorage === 'undefined') return;
+  try {
+    // A browser that blocks storage in a cross-site iframe throws on this read itself.
+    if (typeof localStorage === 'undefined') return;
+  } catch {
+    return;
+  }
   pruneReplayTokens(now);
   pruneFeedbackReceipts(now);
 }
