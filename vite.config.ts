@@ -37,34 +37,9 @@ const PORTAL = process.env.VITE_PORTAL === 'crazygames' || process.env.VITE_PORT
 
 const PORTAL_NO_ADMIN = '\0nvd-portal-no-admin';
 
-const BASE_CSP = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "object-src 'none'",
-  "form-action 'none'",
-  "script-src 'self' https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob:",
-  "media-src 'self'",
-  "connect-src 'self' https://*.googleapis.com https://accounts.google.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net",
-  "frame-src https://www.google.com/recaptcha/ https://apis.google.com https://accounts.google.com https://*.firebaseapp.com",
-  "manifest-src 'self'",
-  "worker-src 'self'",
-];
-
-const PORTAL_CSP = {
-  crazygames: BASE_CSP.map((directive) => {
-    if (directive.startsWith('script-src')) return `${directive} https://sdk.crazygames.com`;
-    if (directive.startsWith('connect-src')) return `${directive} https://sdk.crazygames.com https://*.crazygames.com`;
-    return directive;
-  }).join('; '),
-  poki: BASE_CSP.map((directive) => {
-    if (directive.startsWith('script-src')) return `${directive} https://game-cdn.poki.com https://poki-gdn.com https://*.poki-gdn.com`;
-    if (directive.startsWith('connect-src')) return `${directive} https://game-cdn.poki.com https://poki-gdn.com https://*.poki-gdn.com https://*.poki.com`;
-    return directive;
-  }).join('; '),
-} as const;
+// Portal builds ship no meta Content-Security-Policy. The portal owns the frame,
+// and its SDK loads ad code from hosts we cannot list (Poki: doubleclick, IMA,
+// prebid, geo.poki.io). The hosted build's CSP is a header in firebase.json.
 
 // Split stable vendor code into its own long-cached chunks so a game-code change
 // doesn't bust the React/Firestore cache, and the player's first load can fetch in
@@ -101,7 +76,7 @@ export default defineConfig(async () => ({
       },
     },
     {
-      name: 'nvd-portal-csp',
+      name: 'nvd-portal-build',
       apply: 'build',
       generateBundle(_options, bundle) {
         // Keep validation, omit its developer-only index from the portal archive.
@@ -114,17 +89,6 @@ export default defineConfig(async () => ({
         for (const entry of ['art', 'audio', 'fonts', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'site.webmanifest']) {
           cpSync(join('public', entry), join(dir, entry), { recursive: true });
         }
-      },
-      transformIndexHtml() {
-        if (PORTAL === 'none') return [];
-        return [{
-          tag: 'meta',
-          injectTo: 'head-prepend' as const,
-          attrs: {
-            'http-equiv': 'Content-Security-Policy',
-            content: PORTAL_CSP[PORTAL],
-          },
-        }];
       },
     },
   ],
