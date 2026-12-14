@@ -43,11 +43,13 @@ and network traffic still count toward real loading performance.
 
 Use a clean portal preview to obtain exact URLs. Strip query values, credentials and player IDs before sharing. Local tests of both extracted ZIPs with external traffic blocked saw the SDK host and Firestore on the path through the privacy screen and leaderboard. The other entries come from code. Full sign-in and submission traffic remains unverified.
 
+The portal builds ship no meta Content-Security-Policy. The portal controls the frame and its SDK loads ad code we cannot list, so the portal's own policy is the only one in force. A local run of the real Poki and CrazyGames SDKs on 2026-12-14 saw no policy violations. The standard Hosting build keeps its own header policy.
+
 | Host | Purpose |
 | --- | --- |
 | `firestore.googleapis.com` | Config, challenges, scores, replay reads and writes, replay stream and ownership, cosmetic entitlement data |
 | `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Anonymous Firebase authentication and token refresh, no external sign-in UI |
 | `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission and cosmetic entitlements |
-| `sdk.crazygames.com` or `game-cdn.poki.com` | Only that host's SDK and approved dependencies |
+| `sdk.crazygames.com` or `game-cdn.poki.com` | That portal's SDK. The SDK then loads its own ad and geo hosts (Poki: `a.poki-cdn.com`, `geo.poki.io`, `securepubads.g.doubleclick.net`, `imasdk.googleapis.com`), which belong to the portal and need no request from us |
 
 If a portal refuses these requests, pause that listing. Do not substitute the standard build or promise an offline leaderboard. The owner decision for this version keeps public scores enabled. Recheck App Check and any additional hosts if the environment changes.
