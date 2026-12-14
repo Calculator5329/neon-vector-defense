@@ -56,10 +56,36 @@ function ensure(): AudioContext | null {
     delaySend.connect(delay);
     delay.connect(master);
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  if (ctx.state === 'suspended' && !pageHidden()) void ctx.resume();
   if (!musicStarted && musicOn) startMusic();
   return ctx;
 }
+
+// ---- hidden tab: the score pauses and the audio context suspends until the page returns ----
+// Only what this pause stopped comes back, so a mute by the player or an ad break
+// (setMusic/setSfx while hidden or not) stays in force.
+let hiddenMusic: HTMLAudioElement | null = null;
+let hiddenSuspended = false;
+function pageHidden(): boolean {
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+}
+/** Plays a music element now, or on return if the page is hidden. */
+function playMusic(el: HTMLAudioElement) {
+  if (pageHidden()) { hiddenMusic = el; return; }
+  void el.play().catch(() => {});
+}
+function onVisibilityChange() {
+  if (pageHidden()) {
+    if (musicEl && !musicEl.paused) { musicEl.pause(); hiddenMusic = musicEl; }
+    if (ctx?.state === 'running') { hiddenSuspended = true; void ctx.suspend(); }
+    return;
+  }
+  if (hiddenMusic && hiddenMusic === musicEl && musicOn) void hiddenMusic.play().catch(() => {});
+  hiddenMusic = null;
+  if (hiddenSuspended && ctx?.state === 'suspended') void ctx.resume();
+  hiddenSuspended = false;
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
 
 let meter: AnalyserNode | null = null;
 
@@ -153,7 +179,7 @@ function playNextTrack() {
   });
   musicEl = el;
   if (musicBus) musicBus.gain.value = 0; // generated track replaces procedural pads
-  if (musicOn) void el.play().catch(() => {});
+  if (musicOn) playMusic(el);
 }
 
 export function setMusic(on: boolean) {
@@ -164,7 +190,7 @@ export function setMusic(on: boolean) {
     if (musicBus) musicBus.gain.value = 0;
     return;
   }
-  if (musicEl) void musicEl.play().catch(() => {});
+  if (musicEl) playMusic(musicEl);
   else startPlaylist(packTracks());
   if (ctx && !musicStarted) startMusic();
 }
@@ -197,7 +223,7 @@ export function setBossMusic(on: boolean): void {
     el.addEventListener('error', () => { if (musicBus) musicBus.gain.value = 0.3; });
     musicEl = el;
     if (musicBus) musicBus.gain.value = 0;
-    void el.play().catch(() => {});
+    playMusic(el);
   } else {
     if (musicEl) { musicEl.pause(); musicEl = null; }
     startPlaylist(preBossPlaylist.length ? preBossPlaylist : packTracks());
