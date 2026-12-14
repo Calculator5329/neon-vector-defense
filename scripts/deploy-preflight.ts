@@ -57,12 +57,12 @@ function isProductionTarget(): boolean {
 
 function checkNode(): CheckResult {
   const found = process.versions.node;
-  const ok = major(found) >= 20;
+  const ok = major(found) >= 22;
   return {
     name: 'Node.js',
     ok,
-    detail: `found ${found}; required >=20`,
-    fix: 'Install Node.js 20+ or run via the project CI image.',
+    detail: `found ${found}; required >=22`,
+    fix: 'Install Node.js 22+ or run via the project CI image.',
   };
 }
 

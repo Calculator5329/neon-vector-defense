@@ -143,7 +143,7 @@ enforcement in the Firebase console. Full checklist:
 
 Local Firestore rules tests and Firebase deploy work require:
 
-- Node.js 20+
+- Node.js 22+
 - Java 21+ on `PATH` for the Firebase emulator
 - Firebase project set to `neon-vector-defense-7`
 

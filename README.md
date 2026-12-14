@@ -147,7 +147,7 @@ npm install
 npm run dev
 ```
 
-Node 20 or newer. The game runs without any Firebase config; leaderboards,
+Node 22 or newer. The game runs without any Firebase config; leaderboards,
 feedback, and the AI helper are the parts that need it.
 
 | Command | What it does |

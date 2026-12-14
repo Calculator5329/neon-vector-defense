@@ -21,7 +21,7 @@
   ],
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "vite",
@@ -80,6 +80,13 @@
     "react-dom": "^19.2.7"
   },
   "overrides": {
+    "tar": "^8.1.8",
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "^1.14.5"
+    },
+    "google-gax": {
+      "rimraf": "^6.1.5"
+    },
     "gaxios": {
       "uuid": "^11.1.1"
     },
