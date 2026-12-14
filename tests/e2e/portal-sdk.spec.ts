@@ -110,6 +110,20 @@ async function sdkCalls(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as unknown as { __portalSdkCalls?: string[] }).__portalSdkCalls ?? []);
 }
 
+test('portal keeps the leaderboard and omits paid support widgets in menu and play @portal', async ({ page }) => {
+  await routePortalSdk(page);
+  await seedPortalHarness(page);
+  await page.goto('/');
+  await expect(page.getByTestId('menu.tabs.leaderboard')).toBeVisible();
+  await expect(page.getByTestId('menu.deploy.privacy-link')).toHaveAttribute('href', /\?view=privacy$/);
+  await expect(page.locator('a[href^="https:"]')).toHaveCount(0);
+  const widgets = page.getByTestId('app.ai-help.root').or(page.getByTestId('app.feedback.root'));
+  await expect(widgets).toHaveCount(0);
+  await page.getByTestId('menu.deploy.launch').click();
+  await expect(page.getByTestId('game.screen.root')).toBeVisible();
+  await expect(widgets).toHaveCount(0);
+});
+
 test('portal SDK lifecycle and ad break restore @portal', async ({ page }) => {
   test.skip(!isCrazy && !isPoki, 'requires VITE_PORTAL=crazygames or VITE_PORTAL=poki');
   test.skip(test.info().project.name.includes('mobile'), 'desktop controls cover portal SDK lifecycle');
@@ -134,6 +148,9 @@ test('portal SDK lifecycle and ad break restore @portal', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Resume game' }).click();
   await expect.poll(async () => (await sdkCalls(page)).toString()).toContain('gameplayStart');
+  if (isPoki) {
+    await expect.poll(async () => (await sdkCalls(page)).join('|')).toContain('gameplayStop|commercialBreak|gameplayStart');
+  }
 
   await page.getByRole('button', { name: 'Abort run' }).click();
   const adCall = isCrazy ? 'requestAd:midgame' : 'commercialBreak';
@@ -151,6 +168,7 @@ test('portal SDK lifecycle and ad break restore @portal', async ({ page }) => {
     };
   });
   const guardStart = snapshot.trace.find((entry) => entry.event === 'adBreakGuardStart')?.payload;
+  expect(snapshot.calls.filter((call) => call === adCall)).toHaveLength(1);
   const guardEnd = snapshot.trace.find((entry) => entry.event === 'adBreakGuardEnd')?.payload;
   const loadingStartAt = snapshot.calls.indexOf(isCrazy ? 'loadingStart' : 'init');
   const loadingDoneAt = snapshot.calls.indexOf(loadingDoneCall);

@@ -30,7 +30,7 @@ import { AIHelpWidget } from './widgets/AIHelpWidget';
 import { FeedbackWidget } from './widgets/FeedbackWidget';
 import { MainMenu } from './menu/MainMenu';
 import { GameScreen } from './game-ui/GameScreen';
-import { portal } from './game/portal';
+import { portal, SUPPORT_WIDGETS_ENABLED } from './game/portal';
 // Lazy: the 2,900-line dashboard + admin auth SDK are code-split off the player path,
 // loaded only on the /admin route. PrivacyView is lazy too (rare /privacy route).
 const AdminDashboard = lazy(() => import('./AdminDashboard'));
@@ -41,7 +41,7 @@ const ReplayViewer = lazy(() => import('./ReplayViewer'));
 type Screen = 'menu' | 'game';
 
 // Unlinked owner console route; real access control is Firebase Auth + rules.
-const ADMIN = isAdmin();
+const ADMIN = !portal.isPortal && isAdmin();
 
 function isPrivacyRoute(): boolean {
   return typeof location !== 'undefined' && (new URLSearchParams(location.search).get('view') === 'privacy' || location.pathname.replace(/\/+$/, '') === appUrl('privacy'));
@@ -250,10 +250,10 @@ function Main() {
             gauntletProtocol={runMode === 'gauntletProtocol' ? gauntletProtocolRoute : null}
             onExit={exitGame}
           />}
-      {AI_HELP_ENABLED && screen === 'menu' && (
+      {SUPPORT_WIDGETS_ENABLED && AI_HELP_ENABLED && screen === 'menu' && (
         <AIHelpWidget getContext={() => buildAIHelpContext({ screen: 'menu', map, diff })} />
       )}
-      {screen === 'menu' && <FeedbackWidget ctx="menu" />}
+      {SUPPORT_WIDGETS_ENABLED && screen === 'menu' && <FeedbackWidget ctx="menu" />}
       {comeback && screen === 'menu' && (
         <ComebackPrompt onClose={() => { meta.markComebackSeen(new Date().toISOString().slice(0, 10)); setComeback(false); sfx.click(); }} />
       )}

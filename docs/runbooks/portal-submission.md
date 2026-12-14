@@ -2,14 +2,18 @@
 
 This runbook covers portal-specific builds for CrazyGames and Poki. The default
 Firebase Hosting build remains `npm run build` with `VITE_PORTAL` unset.
+See the [owner packet](../store/owner-packet.md) for the submission order,
+media, network requests and billing steps.
 
 ## Build Artifacts
 
 - CrazyGames: `npm run build:crazygames`
 - Poki: `npm run build:poki`
 - Upload artifact: the generated `dist/` directory, preserving `index.html`,
-  `assets/`, `audio/`, `art/`, `fonts/`, `manifest.webmanifest`, service worker
-  files, and `build-tag.json`.
+  `assets/`, `audio/`, `art/`, `fonts/`, `site.webmanifest`, service worker
+  files, and `build-tag.json`. Archive the contents immediately after each
+  build. The next build or mock preview replaces this directory. Portal
+  exports exclude admin reports, local simulations and the test ID registry.
 
 ## SDK Integration Covered
 
@@ -19,19 +23,22 @@ Firebase Hosting build remains `npm run build` with `VITE_PORTAL` unset.
   `https://game-cdn.poki.com/scripts/v2/poki-sdk.js`.
 - Lifecycle events are wired through `src/game/portal.ts`: loading,
   gameplay start/stop, midgame ad breaks, and CrazyGames happytime moments.
-- Ad breaks are requested only at natural pauses: game-over and return-to-menu.
+- CrazyGames requests breaks at game over or return to menu. Poki requests a
+  commercial break when resuming from a manual pause.
   Rewarded ads are stubbed behind a disabled flag until economy design is ready.
 - Under-13 players skip ad breaks locally before any SDK ad request is made.
 
 ## Policy Constraints
 
-- Portal builds hide the privacy-policy menu link and omit replay-link sharing
-  from dossier cards.
+- Portal builds link to an in-game privacy view, hide external promotions
+  and omit replay-link sharing from dossier cards.
+- Both keep public leaderboards and score replay writes. AI help, feedback
+  and game analytics are off. Portal SDK events remain enabled.
 - Default Firebase Hosting CSP does not include portal origins.
 - Portal builds inject a CSP meta tag with only the active portal SDK origins
   added to the app's existing runtime dependencies.
-- Poki may require approval for external network calls used by Firebase
-  leaderboards, anonymous auth, feedback, and AI-help worker calls.
+- Poki blocks outbound calls by default. Request approval for Firebase
+  leaderboards, replay data, anonymous auth and game configuration.
 
 ## QA Steps
 
@@ -48,8 +55,7 @@ Firebase Hosting build remains `npm run build` with `VITE_PORTAL` unset.
 ## Remaining Before Submission
 
 - Create/verify portal publisher accounts and game records.
-- Prepare store copy, thumbnails, capsule art, screenshots, and age ratings.
-- Confirm each portal's CSP/network approval expectations for Firebase,
-  Cloud Functions, and the AI-help worker.
-- Decide whether portal builds should disable public leaderboards, feedback, or
-  AI help if a portal rejects those outbound requests.
+- Choose [artwork](../store/gallery.html) and confirm media rights, content
+  answers and agreement terms. Check SDK events in the host preview.
+- Confirm hosted privacy text and host approval for Firebase and Cloud
+  Functions. Pause the listing if approval is refused.

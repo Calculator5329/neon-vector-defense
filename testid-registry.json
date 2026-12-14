@@ -3,7 +3,7 @@
   "predicateVersion": 4,
   "grammar": "area.component.element[.qualifier]",
   "generatedFrom": "src/**/*.{tsx,jsx} and journeys/manifest.json",
-  "sourceDigest": "sha256:707a0cb20f2f18aba26b57a0e7f650497cbb97fe983e544d8adc4b2755ae9b15",
+  "sourceDigest": "sha256:79fcf2077ace9cdb3bd7f0e92aa35601c5d19d27423aeef8bd757a1a1afceb60",
   "journeyCoverage": {
     "controlPath": 3,
     "urlPath": 1
@@ -278,7 +278,261 @@
       "candidate:febc25be5786d43d",
       "candidate:ff3f24692320e293",
       "candidate:ff7946de7564f1f1"
-    ]
+    ],
+    "identities": {
+      "candidate:018fe43c6d97d69d": "admin.nav.tab-weekly",
+      "candidate:0267e13bf071a85f": "admin.spotlight.run-id",
+      "candidate:02ed9b506afc7b38": "admin.nav.tab-inbox",
+      "candidate:0316f374fef383b1": "app.feedback.tab-inbox",
+      "candidate:04e66daec885773f": "admin.run-detail.close",
+      "candidate:0533f67cbea56662": "game.upgrade.sell",
+      "candidate:0653187928cc9461": "app.age-gate.privacy-link",
+      "candidate:08be14ed314d1e62": "menu.weekly-ops.yakkob",
+      "candidate:09aead6627d4888b": "game.shop.collapse",
+      "candidate:0a668504194567aa": "menu.leaderboard.mode-weekly",
+      "candidate:0c48f9243d2693d7": "admin.balance-editor.mult-*",
+      "candidate:0c6b1b5565f8a1c4": "admin.explorer.range",
+      "candidate:0cd1efa169d84a02": "admin.nav.tab-freeplay",
+      "candidate:0db71d145e0b5d82": "admin.weekly-override.arsenal",
+      "candidate:0ebffb323f2332bc": "app.ai-help.send",
+      "candidate:0f6c9096f91ffeaf": "app.feedback.toggle",
+      "candidate:10b25d304e7b874f": "menu.atlas.weekly-ops-beacon",
+      "candidate:1205b13681c25dfa": "menu.utility.bestiary",
+      "candidate:12bee9640c42b47e": "app.error-boundary.reload",
+      "candidate:12fb415e90d7e2ce": "menu.how-to-play.done",
+      "candidate:13359d6f99822671": "admin.gauntlet.crown",
+      "candidate:166a27f6dd19e5b9": "menu.footer.link-fathom",
+      "candidate:16e96203b975aebe": "admin.topbar.exit",
+      "candidate:17eaaf96f09adb1e": "app.feedback.tab-send",
+      "candidate:1a879a0684bd65ee": "menu.footer.link-projects",
+      "candidate:1acb344fab92f58f": "admin.explorer.outcome",
+      "candidate:1acc5f75b64148a9": "admin.explorer.sort-*",
+      "candidate:1b7b37cd5b34b065": "replay.controls.next",
+      "candidate:1be743e274e8e648": "admin.gauntlet.wave",
+      "candidate:1bec8ad6b23bde4f": "admin.combat.refresh",
+      "candidate:1c1e3d1b2e7dc074": "app.ai-help.close",
+      "candidate:1cb9fab54ff458cd": "privacy.controls.export",
+      "candidate:1cce3930654ecb5b": "admin.weekly-override.boon",
+      "candidate:1cdb747ce225e35e": "menu.ops.palette-*",
+      "candidate:1d261e86d3267c1c": "admin.explorer.domain",
+      "candidate:1dccb4d2b4e6463a": "admin.run-inspector.dialog",
+      "candidate:1de3a11e9178241a": "admin.spotlight.clear-pin",
+      "candidate:1dfc155c2aef3070": "replay.controls.previous",
+      "candidate:1e2c126f6cb5378f": "admin.explorer.sector",
+      "candidate:1ed5bcdf2dc2b8f7": "admin.nav.tab-systems",
+      "candidate:1f0012b58d94c0b4": "app.update-toast.dismiss",
+      "candidate:1fa29c170e219f91": "admin.nav.tab-daily",
+      "candidate:2014a5594cf5e606": "game.upgrade.back",
+      "candidate:217f430c256ba529": "game.freeplay-contract.select-*",
+      "candidate:21a3233beab10af3": "admin.run-detail.section-*",
+      "candidate:22c9ff50dbfcff86": "game.hud.abort",
+      "candidate:236d28eebc795f68": "admin.daily-override.clear",
+      "candidate:238524d82d6c85c6": "admin.explorer.schema",
+      "candidate:240e901317cc8635": "app.age-gate.birth-year",
+      "candidate:252e36c74a1ec820": "admin.telemetry-filters.export-csv",
+      "candidate:25730ec59a6cb9b1": "app.feedback.dismiss-*",
+      "candidate:25ace996456a734a": "admin.tower-tweak.reset",
+      "candidate:262277f938a00069": "admin.telemetry-filters.protocol",
+      "candidate:26d61b95e3933dfa": "replay.controls.speed-*",
+      "candidate:2778fc5105e5fb88": "admin.balance-editor.version",
+      "candidate:2909e8f8d88294cf": "app.feedback.message",
+      "candidate:2aaa89b6137e3ba7": "admin.tower-lab.tower-*",
+      "candidate:2e4651eb1808f39c": "menu.bestiary.filter-*",
+      "candidate:2f8453d745f4ccd3": "menu.weekly-ops.weekly-mutation",
+      "candidate:30853ec013f2af96": "game.freeplay.bank",
+      "candidate:322211c362b191b3": "game.shop.mode-veteran",
+      "candidate:334da5a95870d952": "game.result.action-*",
+      "candidate:34aa567bb5c019be": "admin.nav.tab-towers",
+      "candidate:3962b16de391bdf7": "app.age-gate.enter",
+      "candidate:3afa3a77ec1d84d4": "admin.insights.build",
+      "candidate:3c4c41979d765ca1": "game.shop.tower-*",
+      "candidate:3d1e749876cb905b": "admin.inbox.filter-*",
+      "candidate:3da6829b8b863e51": "admin.run-inspector.close",
+      "candidate:405fe2fbc9913243": "admin.balance-curve.protocol",
+      "candidate:40e1d81f59280ac7": "admin.tower-tweak.copy-config",
+      "candidate:40e59c48aeff6098": "admin.gauntlet.protocol",
+      "candidate:437acf6e8c380e15": "menu.settings.music-pack",
+      "candidate:454608b48fa56dd1": "privacy.controls.delete",
+      "candidate:48178f669a8e1feb": "admin.telemetry-filters.mode",
+      "candidate:481ffd17927933f6": "admin.journey.refresh",
+      "candidate:48a792f3d65981a0": "admin.explorer.metric",
+      "candidate:498742c9ade025c7": "menu.dock.protocol-*",
+      "candidate:49a341d3c271a401": "admin.tower-summary.row-*",
+      "candidate:49ec2e58a7e6df54": "game.coach.skip",
+      "candidate:4a707aea50f5c34e": "admin.telemetry-filters.range",
+      "candidate:4a7baf91dbe45777": "admin.login.back-to-game",
+      "candidate:4ab3d93f35afc4d2": "app.age-gate.birth-month",
+      "candidate:4b7538508723b8b4": "admin.spotlight.inspect-by-id",
+      "candidate:4ca03d6b6a240493": "game.shop.tower-*",
+      "candidate:4d5622e4dd850ff3": "admin.balance-editor.reset-identity",
+      "candidate:4dacc63022dc8c3f": "admin.explorer.cohort",
+      "candidate:4e65eea818ce8a3c": "admin.gauntlet.callsign",
+      "candidate:4ec88271ba8b4bca": "menu.footer.link-agent-handles",
+      "candidate:4fe20cc6e484ab83": "admin.gauntlet.week",
+      "candidate:5059ef1b6821e2cc": "ui.dossier-share.share",
+      "candidate:514cb20408c3773e": "game.freeplay-contract.back",
+      "candidate:525cf60a3d6ef65b": "menu.dock.tab-challenges",
+      "candidate:582a5b2194bfa407": "app.age-gate.confirm",
+      "candidate:585b2fa5f2194c96": "admin.gauntlet.kills",
+      "candidate:59c9c4fe536247c1": "admin.daily-override.boon",
+      "candidate:5b1b22a890714468": "admin.spotlight.watch-pinned",
+      "candidate:5ce30628a27eccaf": "admin.daily-ops.refresh",
+      "candidate:607da67ce7000167": "admin.balance-curve.sector",
+      "candidate:62de68207dd3b0c4": "admin.freeplay.refresh",
+      "candidate:633f17ee146208a2": "game.briefing.acknowledge",
+      "candidate:64bd2472f2e7a4f1": "menu.dock.daily-challenge",
+      "candidate:64f4c38ed9e3ddf7": "admin.spotlight.pin-run-*",
+      "candidate:6700a7f91c96fc30": "game.ghost.close",
+      "candidate:695da9018c2ffe60": "admin.explorer.wave-bucket",
+      "candidate:6a559161e639265e": "admin.explorer.mode",
+      "candidate:6a8b07abf9995f2b": "menu.ops.claim-all",
+      "candidate:6c1e3438f5bc41b9": "menu.ops.claim-*",
+      "candidate:6c471d3f237d3358": "app.feedback.check-replies",
+      "candidate:70ab11a91b419187": "admin.balance-canary.protocol",
+      "candidate:7172bb3e27a8b10c": "app.ai-help.toggle",
+      "candidate:721031ba68dc6317": "admin.inbox.save-reply-*",
+      "candidate:73a497721b37bca6": "admin.difficulty-model.target",
+      "candidate:75c95c10b504a5b7": "admin.ux-perf.refresh",
+      "candidate:7b6a137afa2c924f": "admin.balance-editor.preview-tower",
+      "candidate:7cf16e7393cb57cd": "game.debrief.callsign",
+      "candidate:805d9442a41cf8c6": "admin.insights.compare-build",
+      "candidate:809c1b512c464472": "admin.daily-override.publish",
+      "candidate:82d2f6b85bf2fa63": "admin.explorer.protocol",
+      "candidate:831fbe10185af1c3": "game.hud.music",
+      "candidate:83e949a263fdcf0e": "menu.dock.tab-protocols",
+      "candidate:85019b3786d2af17": "menu.leaderboard.mode-freeplay",
+      "candidate:857b684e7fe4bade": "menu.atlas.map-node-*",
+      "candidate:861f4e72e58d7000": "admin.topbar.sign-out",
+      "candidate:87e17bb81f3403b5": "menu.utility.settings",
+      "candidate:87f3aeff496250e7": "game.board.canvas",
+      "candidate:8934831f9384a9ec": "game.unlock.deploy",
+      "candidate:89bb30f755cd2b35": "menu.leaderboard.mode-daily",
+      "candidate:8af60954eaedae45": "menu.leaderboard.mode-campaign",
+      "candidate:8b9ef3944596e2f4": "ui.modal.backdrop",
+      "candidate:8ce248e0134fb095": "admin.login.sign-out",
+      "candidate:8e008595cb024c60": "admin.tower-tweak.value-*",
+      "candidate:90885e495dd8ac21": "game.ghost.profile-*",
+      "candidate:908cea17205c5357": "app.feedback.close",
+      "candidate:9145b3dddbc8fcb1": "admin.gauntlet.run-id",
+      "candidate:91ed41e97a0e7670": "admin.run-detail.watch",
+      "candidate:94161dccf36928ad": "menu.tabs.leaderboard",
+      "candidate:9767fc47932c4380": "admin.inbox.reopen-*",
+      "candidate:9912b96950751075": "admin.tower-tweak.slider-*",
+      "candidate:997e12c6aafec8ea": "admin.run-link.inspect-*",
+      "candidate:9992af6d469b93af": "admin.weekly-ops.refresh",
+      "candidate:9a4c1dedc11478d3": "game.freeplay.hide",
+      "candidate:9ab2dc43f9a8bcd7": "admin.balance-canary.sector",
+      "candidate:9ae044684727ea51": "menu.leaderboard.watch-*",
+      "candidate:9b8cb5c5b929c14f": "app.ai-help.new-chat",
+      "candidate:9c07f207170e8ffd": "admin.weekly-override.twist-*",
+      "candidate:9c98e03e28243c0a": "game.upgrade.target-*",
+      "candidate:a0d13ea2a82b8bf9": "admin.weekly-override.publish",
+      "candidate:a12a9d952f91bc84": "admin.explorer.refresh",
+      "candidate:a16d24dd918878e7": "admin.balance-editor.publish",
+      "candidate:a2c08bc205a26e1b": "game.freeplay.risk-skip",
+      "candidate:a476c493fa745997": "menu.leaderboard.mode-gauntlet",
+      "candidate:a4a9085705678c45": "replay.viewer.return",
+      "candidate:a7402fdf5d62d62c": "admin.explorer.open-run-*",
+      "candidate:a858307b8fc6c595": "admin.nav.tab-combat",
+      "candidate:a86afb055cb2c125": "admin.nav.tab-explore",
+      "candidate:a871b9621fc22b52": "admin.balance-editor.refresh",
+      "candidate:a8cc5d37d4498aef": "admin.spotlight.refresh",
+      "candidate:aa6846a495adcdf2": "replay.hint.dismiss",
+      "candidate:aab92e02e4fc0a44": "replay.viewer.next-leg",
+      "candidate:ab1e0228a7b0fc8b": "admin.gauntlet.publish",
+      "candidate:ab792c7f4d153a08": "admin.weekly-override.week",
+      "candidate:ac76ba45cb37f6b8": "admin.gauntlet.seed",
+      "candidate:acbf66553fcbeaea": "ui.map-theme-picker.theme-*",
+      "candidate:ad9f961036e789e1": "privacy.page.back",
+      "candidate:ae0b629bf511a140": "app.comeback.resume",
+      "candidate:b04702c49c7c2f90": "app.update-toast.reload",
+      "candidate:b11d5b9d4e50c71b": "admin.daily-override.arsenal",
+      "candidate:b187b707742fcc8a": "admin.telemetry-filters.refresh",
+      "candidate:b1a2319737a9dcad": "admin.telemetry-filters.sector",
+      "candidate:b307a4f51f5fa050": "admin.nav.tab-ux-perf",
+      "candidate:b3693028269b6d7a": "app.feedback.send",
+      "candidate:b3a365273e49c06a": "app.ai-help.form",
+      "candidate:b577b01f4b089d54": "admin.nav.tab-telemetry",
+      "candidate:b5e738cd4a01d004": "game.sidebar.expand",
+      "candidate:b65405fa703cb690": "admin.explorer.uid-search",
+      "candidate:b697ca88a4245cd1": "admin.daily-override.note",
+      "candidate:b73117ea8565ef2f": "menu.deploy.launch",
+      "candidate:b92a459a77b1bfe8": "admin.balance-editor.tower",
+      "candidate:b9736c6c2e77072e": "admin.daily-override.date",
+      "candidate:b9f27fa8234ac7fe": "admin.balance-editor.enemy",
+      "candidate:bc0f57ec8549caf4": "menu.settings.toggle",
+      "candidate:bd0282ded7b3da70": "admin.explorer.export-csv",
+      "candidate:bee5931287144b0a": "app.feedback.restore-dismissed",
+      "candidate:bf237847aa299fe0": "admin.insights.refresh",
+      "candidate:bf55007e2c97f13c": "privacy.controls.opt-out",
+      "candidate:c0f7affb085109a0": "menu.utility.help",
+      "candidate:c2bd76188e8def7c": "game.hud.launch-wave",
+      "candidate:c5ba6c169edd2e00": "game.cloak-tip.dismiss",
+      "candidate:c688f988a6394e33": "admin.inbox.reply-*",
+      "candidate:c694dc690db5229f": "game.freeplay-relic.select-*",
+      "candidate:c7ae2af50cf5da3f": "admin.tower-ranking.tower-*",
+      "candidate:c8c82dc62f67690a": "game.abilities.cast-*",
+      "candidate:c99d37acfabbf331": "game.hud.sound",
+      "candidate:ca47075f4bd67584": "game.veteran-intro.acknowledge",
+      "candidate:ca55b831313194d2": "game.hud.auto-next",
+      "candidate:ca9ff96b58855a87": "game.hud.pause",
+      "candidate:cb4da0ed93c4d3ca": "admin.inbox.archive-*",
+      "candidate:cb59b9c37d681fe9": "game.upgrade.buy-*",
+      "candidate:cc95fbf9e90ff40a": "menu.bestiary.close",
+      "candidate:cd3430c2a1f66921": "replay.timeline.scrubber",
+      "candidate:cd42c515b8491e16": "admin.overview.refresh",
+      "candidate:ce0576210d4e91ba": "game.freeplay.reopen",
+      "candidate:ce0ad410ec802245": "ui.dossier-share.copy-card",
+      "candidate:cef5902ccd8f4468": "admin.gauntlet.map",
+      "candidate:cf812dba9f17a140": "admin.nav.tab-journey",
+      "candidate:cfe8ae652e8a310f": "game.hud.speed-*",
+      "candidate:d2019296696169ca": "admin.nav.tab-balance",
+      "candidate:d20f20c197e4b862": "game.debrief.submit-score",
+      "candidate:d31c2b0db6bb9dc2": "game.freeplay.risk-accept",
+      "candidate:d37960ac09bc8faf": "app.ai-help.question",
+      "candidate:d43fe0fb281c631a": "menu.weekly-ops.champion-gauntlet",
+      "candidate:d5ea9f55fdb38e2e": "admin.telemetry-filters.build",
+      "candidate:d7d7da28e999df99": "menu.settings.done",
+      "candidate:d951dfd0628f2621": "admin.run-detail.backdrop",
+      "candidate:d96208cb33fbd33b": "admin.spotlight.pin-by-id",
+      "candidate:d9ac66b115328bdb": "admin.spotlight.watch-run-*",
+      "candidate:d9d28849ced8c3ac": "menu.footer.link-n2k-almanac",
+      "candidate:d9f0d49dbf7a202e": "admin.systems.refresh",
+      "candidate:da85380d71dad377": "menu.footer.link-gatesai",
+      "candidate:dbbb2c4d3fa3e4e1": "ui.dossier-share.save-png",
+      "candidate:dbec89c5b33b9b22": "admin.balance-editor.protocol",
+      "candidate:deaca5148de1fa2d": "admin.efficiency.row-*",
+      "candidate:e1030f9e49f79bd0": "menu.dock.protocol-*",
+      "candidate:e2c0996ea0acb3c8": "admin.login.sign-in",
+      "candidate:e2c422fce10d6bd2": "admin.nav.tab-spotlight",
+      "candidate:e322989e05e908e6": "ui.dossier-share.copy-link",
+      "candidate:e3b8456ba9fde1cc": "menu.weekly-ops.gauntlet-protocol",
+      "candidate:e49fe88afe1ce776": "menu.deploy.privacy-link",
+      "candidate:e52abe2375cac8f1": "menu.tabs.operations",
+      "candidate:e5463f6849b4cbcb": "replay.viewer.exit",
+      "candidate:e5965a7a78a61a9b": "game.ghost.open",
+      "candidate:e5f9fba6fc310670": "replay.controls.play",
+      "candidate:e66c126296bb15bb": "ui.modal.dialog-*",
+      "candidate:eaf8d2955b5c1542": "admin.run-detail.dialog",
+      "candidate:eb697c44e89234fb": "admin.explorer.build",
+      "candidate:ec46ba5865145843": "admin.run-inspector.verify",
+      "candidate:ec836ef527475fda": "admin.nav.tab-insights",
+      "candidate:ed7d2e49a731f955": "admin.nav.tab-overview",
+      "candidate:ef5bc1e8a15bd2c1": "game.gauntlet-relic.select-*",
+      "candidate:f5554fabafe74ce4": "menu.commander.replay-of-day-watch",
+      "candidate:f749ad80f4e52540": "menu.commander.rank",
+      "candidate:fa00b01c2e6d9b1d": "admin.run-inspector.backdrop",
+      "candidate:fcd8742bebe3b159": "admin.daily-override.twist",
+      "candidate:fd9e4c7a854799b8": "game.upgrade.target-filter-*",
+      "candidate:fd9fb70eccc18db7": "replay.controls.restart",
+      "candidate:fdcb450d610b702f": "game.upgrade.collapse",
+      "candidate:fe0e7d3f0105fc39": "admin.difficulty-model.curve",
+      "candidate:fe35c1c6e7616c53": "menu.dossier.rank-strip",
+      "candidate:fea1bc3bfde76581": "menu.footer.link-github",
+      "candidate:febc25be5786d43d": "menu.tabs.deploy",
+      "candidate:ff3f24692320e293": "menu.commander.yakkob-dwarf",
+      "candidate:ff7946de7564f1f1": "game.shop.mode-standard"
+    }
   },
   "journeyReferences": [
     "app.age-gate.birth-month",
@@ -322,7 +576,7 @@
     {
       "id": "admin.balance-canary.protocol",
       "file": "src/AdminDashboard.tsx",
-      "line": 1509,
+      "line": 1510,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -333,7 +587,7 @@
     {
       "id": "admin.balance-canary.sector",
       "file": "src/AdminDashboard.tsx",
-      "line": 1506,
+      "line": 1507,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -344,7 +598,7 @@
     {
       "id": "admin.balance-curve.protocol",
       "file": "src/AdminDashboard.tsx",
-      "line": 320,
+      "line": 321,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -355,7 +609,7 @@
     {
       "id": "admin.balance-curve.sector",
       "file": "src/AdminDashboard.tsx",
-      "line": 317,
+      "line": 318,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -366,7 +620,7 @@
     {
       "id": "admin.balance-editor.enemy",
       "file": "src/AdminDashboard.tsx",
-      "line": 1031,
+      "line": 1032,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -377,7 +631,7 @@
     {
       "id": "admin.balance-editor.preview-tower",
       "file": "src/AdminDashboard.tsx",
-      "line": 1103,
+      "line": 1104,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -388,7 +642,7 @@
     {
       "id": "admin.balance-editor.protocol",
       "file": "src/AdminDashboard.tsx",
-      "line": 1048,
+      "line": 1049,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -399,7 +653,7 @@
     {
       "id": "admin.balance-editor.publish",
       "file": "src/AdminDashboard.tsx",
-      "line": 994,
+      "line": 995,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -410,7 +664,7 @@
     {
       "id": "admin.balance-editor.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 993,
+      "line": 994,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -421,7 +675,7 @@
     {
       "id": "admin.balance-editor.reset-identity",
       "file": "src/AdminDashboard.tsx",
-      "line": 995,
+      "line": 996,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -432,7 +686,7 @@
     {
       "id": "admin.balance-editor.tower",
       "file": "src/AdminDashboard.tsx",
-      "line": 1014,
+      "line": 1015,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -443,7 +697,7 @@
     {
       "id": "admin.balance-editor.version",
       "file": "src/AdminDashboard.tsx",
-      "line": 1006,
+      "line": 1007,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -456,7 +710,7 @@
     {
       "id": "admin.combat.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2679,
+      "line": 2680,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -467,7 +721,7 @@
     {
       "id": "admin.daily-ops.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 3301,
+      "line": 3302,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -478,7 +732,7 @@
     {
       "id": "admin.daily-override.arsenal",
       "file": "src/AdminDashboard.tsx",
-      "line": 3314,
+      "line": 3315,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -489,7 +743,7 @@
     {
       "id": "admin.daily-override.boon",
       "file": "src/AdminDashboard.tsx",
-      "line": 3326,
+      "line": 3327,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -500,7 +754,7 @@
     {
       "id": "admin.daily-override.clear",
       "file": "src/AdminDashboard.tsx",
-      "line": 3339,
+      "line": 3340,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -511,7 +765,7 @@
     {
       "id": "admin.daily-override.date",
       "file": "src/AdminDashboard.tsx",
-      "line": 3313,
+      "line": 3314,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -523,7 +777,7 @@
     {
       "id": "admin.daily-override.note",
       "file": "src/AdminDashboard.tsx",
-      "line": 3332,
+      "line": 3333,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -536,7 +790,7 @@
     {
       "id": "admin.daily-override.publish",
       "file": "src/AdminDashboard.tsx",
-      "line": 3338,
+      "line": 3339,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -547,7 +801,7 @@
     {
       "id": "admin.daily-override.twist",
       "file": "src/AdminDashboard.tsx",
-      "line": 3320,
+      "line": 3321,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -558,7 +812,7 @@
     {
       "id": "admin.difficulty-model.curve",
       "file": "src/AdminDashboard.tsx",
-      "line": 1254,
+      "line": 1255,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -569,7 +823,7 @@
     {
       "id": "admin.difficulty-model.target",
       "file": "src/AdminDashboard.tsx",
-      "line": 1257,
+      "line": 1258,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -580,7 +834,7 @@
     {
       "id": "admin.explorer.build",
       "file": "src/AdminDashboard.tsx",
-      "line": 2567,
+      "line": 2568,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -591,7 +845,7 @@
     {
       "id": "admin.explorer.cohort",
       "file": "src/AdminDashboard.tsx",
-      "line": 2561,
+      "line": 2562,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -602,7 +856,7 @@
     {
       "id": "admin.explorer.domain",
       "file": "src/AdminDashboard.tsx",
-      "line": 2575,
+      "line": 2576,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -613,7 +867,7 @@
     {
       "id": "admin.explorer.export-csv",
       "file": "src/AdminDashboard.tsx",
-      "line": 2572,
+      "line": 2573,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -624,7 +878,7 @@
     {
       "id": "admin.explorer.metric",
       "file": "src/AdminDashboard.tsx",
-      "line": 2578,
+      "line": 2579,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -635,7 +889,7 @@
     {
       "id": "admin.explorer.mode",
       "file": "src/AdminDashboard.tsx",
-      "line": 2552,
+      "line": 2553,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -646,7 +900,7 @@
     {
       "id": "admin.explorer.outcome",
       "file": "src/AdminDashboard.tsx",
-      "line": 2555,
+      "line": 2556,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -657,7 +911,7 @@
     {
       "id": "admin.explorer.protocol",
       "file": "src/AdminDashboard.tsx",
-      "line": 2549,
+      "line": 2550,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -668,7 +922,7 @@
     {
       "id": "admin.explorer.range",
       "file": "src/AdminDashboard.tsx",
-      "line": 2543,
+      "line": 2544,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -679,7 +933,7 @@
     {
       "id": "admin.explorer.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2571,
+      "line": 2572,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -690,7 +944,7 @@
     {
       "id": "admin.explorer.schema",
       "file": "src/AdminDashboard.tsx",
-      "line": 2564,
+      "line": 2565,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -701,7 +955,7 @@
     {
       "id": "admin.explorer.sector",
       "file": "src/AdminDashboard.tsx",
-      "line": 2546,
+      "line": 2547,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -712,7 +966,7 @@
     {
       "id": "admin.explorer.uid-search",
       "file": "src/AdminDashboard.tsx",
-      "line": 2570,
+      "line": 2571,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -725,7 +979,7 @@
     {
       "id": "admin.explorer.wave-bucket",
       "file": "src/AdminDashboard.tsx",
-      "line": 2558,
+      "line": 2559,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -736,7 +990,7 @@
     {
       "id": "admin.freeplay.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 3132,
+      "line": 3133,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -747,7 +1001,7 @@
     {
       "id": "admin.gauntlet.callsign",
       "file": "src/AdminDashboard.tsx",
-      "line": 3469,
+      "line": 3470,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -760,7 +1014,7 @@
     {
       "id": "admin.gauntlet.crown",
       "file": "src/AdminDashboard.tsx",
-      "line": 3464,
+      "line": 3465,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -771,7 +1025,7 @@
     {
       "id": "admin.gauntlet.kills",
       "file": "src/AdminDashboard.tsx",
-      "line": 3474,
+      "line": 3475,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -783,7 +1037,7 @@
     {
       "id": "admin.gauntlet.map",
       "file": "src/AdminDashboard.tsx",
-      "line": 3470,
+      "line": 3471,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -794,7 +1048,7 @@
     {
       "id": "admin.gauntlet.protocol",
       "file": "src/AdminDashboard.tsx",
-      "line": 3471,
+      "line": 3472,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -805,7 +1059,7 @@
     {
       "id": "admin.gauntlet.publish",
       "file": "src/AdminDashboard.tsx",
-      "line": 3477,
+      "line": 3478,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -816,7 +1070,7 @@
     {
       "id": "admin.gauntlet.run-id",
       "file": "src/AdminDashboard.tsx",
-      "line": 3468,
+      "line": 3469,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -829,7 +1083,7 @@
     {
       "id": "admin.gauntlet.seed",
       "file": "src/AdminDashboard.tsx",
-      "line": 3472,
+      "line": 3473,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -841,7 +1095,7 @@
     {
       "id": "admin.gauntlet.wave",
       "file": "src/AdminDashboard.tsx",
-      "line": 3473,
+      "line": 3474,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -853,7 +1107,7 @@
     {
       "id": "admin.gauntlet.week",
       "file": "src/AdminDashboard.tsx",
-      "line": 3467,
+      "line": 3468,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -866,7 +1120,7 @@
     {
       "id": "admin.insights.build",
       "file": "src/AdminDashboard.tsx",
-      "line": 2238,
+      "line": 2239,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -877,7 +1131,7 @@
     {
       "id": "admin.insights.compare-build",
       "file": "src/AdminDashboard.tsx",
-      "line": 2241,
+      "line": 2242,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -888,7 +1142,7 @@
     {
       "id": "admin.insights.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2244,
+      "line": 2245,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -899,7 +1153,7 @@
     {
       "id": "admin.journey.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 3027,
+      "line": 3028,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -910,7 +1164,7 @@
     {
       "id": "admin.login.back-to-game",
       "file": "src/AdminDashboard.tsx",
-      "line": 3639,
+      "line": 3640,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -921,7 +1175,7 @@
     {
       "id": "admin.login.sign-in",
       "file": "src/AdminDashboard.tsx",
-      "line": 3635,
+      "line": 3636,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -932,7 +1186,7 @@
     {
       "id": "admin.login.sign-out",
       "file": "src/AdminDashboard.tsx",
-      "line": 3630,
+      "line": 3631,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -943,7 +1197,7 @@
     {
       "id": "admin.nav.tab-balance",
       "file": "src/AdminDashboard.tsx",
-      "line": 3838,
+      "line": 3839,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -954,7 +1208,7 @@
     {
       "id": "admin.nav.tab-combat",
       "file": "src/AdminDashboard.tsx",
-      "line": 3844,
+      "line": 3845,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -965,7 +1219,7 @@
     {
       "id": "admin.nav.tab-daily",
       "file": "src/AdminDashboard.tsx",
-      "line": 3835,
+      "line": 3836,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -976,7 +1230,7 @@
     {
       "id": "admin.nav.tab-explore",
       "file": "src/AdminDashboard.tsx",
-      "line": 3841,
+      "line": 3842,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -987,7 +1241,7 @@
     {
       "id": "admin.nav.tab-freeplay",
       "file": "src/AdminDashboard.tsx",
-      "line": 3846,
+      "line": 3847,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -998,7 +1252,7 @@
     {
       "id": "admin.nav.tab-inbox",
       "file": "src/AdminDashboard.tsx",
-      "line": 3833,
+      "line": 3834,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1009,7 +1263,7 @@
     {
       "id": "admin.nav.tab-insights",
       "file": "src/AdminDashboard.tsx",
-      "line": 3834,
+      "line": 3835,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1020,7 +1274,7 @@
     {
       "id": "admin.nav.tab-journey",
       "file": "src/AdminDashboard.tsx",
-      "line": 3843,
+      "line": 3844,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1031,7 +1285,7 @@
     {
       "id": "admin.nav.tab-overview",
       "file": "src/AdminDashboard.tsx",
-      "line": 3842,
+      "line": 3843,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1042,7 +1296,7 @@
     {
       "id": "admin.nav.tab-spotlight",
       "file": "src/AdminDashboard.tsx",
-      "line": 3837,
+      "line": 3838,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1053,7 +1307,7 @@
     {
       "id": "admin.nav.tab-systems",
       "file": "src/AdminDashboard.tsx",
-      "line": 3845,
+      "line": 3846,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1064,7 +1318,7 @@
     {
       "id": "admin.nav.tab-telemetry",
       "file": "src/AdminDashboard.tsx",
-      "line": 3840,
+      "line": 3841,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1075,7 +1329,7 @@
     {
       "id": "admin.nav.tab-towers",
       "file": "src/AdminDashboard.tsx",
-      "line": 3839,
+      "line": 3840,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1086,7 +1340,7 @@
     {
       "id": "admin.nav.tab-ux-perf",
       "file": "src/AdminDashboard.tsx",
-      "line": 3847,
+      "line": 3848,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1097,7 +1351,7 @@
     {
       "id": "admin.nav.tab-weekly",
       "file": "src/AdminDashboard.tsx",
-      "line": 3836,
+      "line": 3837,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1108,7 +1362,7 @@
     {
       "id": "admin.overview.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2880,
+      "line": 2881,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1119,7 +1373,7 @@
     {
       "id": "admin.run-detail.backdrop",
       "file": "src/AdminDashboard.tsx",
-      "line": 2634,
+      "line": 2635,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1130,7 +1384,7 @@
     {
       "id": "admin.run-detail.close",
       "file": "src/AdminDashboard.tsx",
-      "line": 2639,
+      "line": 2640,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1141,7 +1395,7 @@
     {
       "id": "admin.run-detail.dialog",
       "file": "src/AdminDashboard.tsx",
-      "line": 2635,
+      "line": 2636,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "aside",
@@ -1152,7 +1406,7 @@
     {
       "id": "admin.run-detail.watch",
       "file": "src/AdminDashboard.tsx",
-      "line": 2638,
+      "line": 2639,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1163,7 +1417,7 @@
     {
       "id": "admin.run-inspector.backdrop",
       "file": "src/AdminDashboard.tsx",
-      "line": 2036,
+      "line": 2037,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1174,7 +1428,7 @@
     {
       "id": "admin.run-inspector.close",
       "file": "src/AdminDashboard.tsx",
-      "line": 2040,
+      "line": 2041,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1185,7 +1439,7 @@
     {
       "id": "admin.run-inspector.dialog",
       "file": "src/AdminDashboard.tsx",
-      "line": 2037,
+      "line": 2038,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "aside",
@@ -1196,7 +1450,7 @@
     {
       "id": "admin.run-inspector.verify",
       "file": "src/AdminDashboard.tsx",
-      "line": 2054,
+      "line": 2055,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1207,7 +1461,7 @@
     {
       "id": "admin.spotlight.clear-pin",
       "file": "src/AdminDashboard.tsx",
-      "line": 3567,
+      "line": 3568,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1218,7 +1472,7 @@
     {
       "id": "admin.spotlight.inspect-by-id",
       "file": "src/AdminDashboard.tsx",
-      "line": 3581,
+      "line": 3582,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1229,7 +1483,7 @@
     {
       "id": "admin.spotlight.inspect-pinned",
       "file": "src/AdminDashboard.tsx",
-      "line": 3566,
+      "line": 3567,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "RunIdButton"
@@ -1237,7 +1491,7 @@
     {
       "id": "admin.spotlight.pin-by-id",
       "file": "src/AdminDashboard.tsx",
-      "line": 3582,
+      "line": 3583,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1248,7 +1502,7 @@
     {
       "id": "admin.spotlight.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 3555,
+      "line": 3556,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1259,7 +1513,7 @@
     {
       "id": "admin.spotlight.run-id",
       "file": "src/AdminDashboard.tsx",
-      "line": 3580,
+      "line": 3581,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -1272,7 +1526,7 @@
     {
       "id": "admin.spotlight.watch-pinned",
       "file": "src/AdminDashboard.tsx",
-      "line": 3565,
+      "line": 3566,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -1283,7 +1537,7 @@
     {
       "id": "admin.systems.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2728,
+      "line": 2729,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1294,7 +1548,7 @@
     {
       "id": "admin.telemetry-filters.build",
       "file": "src/AdminDashboard.tsx",
-      "line": 1442,
+      "line": 1443,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1305,7 +1559,7 @@
     {
       "id": "admin.telemetry-filters.export-csv",
       "file": "src/AdminDashboard.tsx",
-      "line": 1450,
+      "line": 1451,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1316,7 +1570,7 @@
     {
       "id": "admin.telemetry-filters.mode",
       "file": "src/AdminDashboard.tsx",
-      "line": 1438,
+      "line": 1439,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1327,7 +1581,7 @@
     {
       "id": "admin.telemetry-filters.protocol",
       "file": "src/AdminDashboard.tsx",
-      "line": 1435,
+      "line": 1436,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1338,7 +1592,7 @@
     {
       "id": "admin.telemetry-filters.range",
       "file": "src/AdminDashboard.tsx",
-      "line": 1428,
+      "line": 1429,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1349,7 +1603,7 @@
     {
       "id": "admin.telemetry-filters.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 1449,
+      "line": 1450,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1360,7 +1614,7 @@
     {
       "id": "admin.telemetry-filters.sector",
       "file": "src/AdminDashboard.tsx",
-      "line": 1432,
+      "line": 1433,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1371,7 +1625,7 @@
     {
       "id": "admin.topbar.exit",
       "file": "src/AdminDashboard.tsx",
-      "line": 3852,
+      "line": 3853,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1382,7 +1636,7 @@
     {
       "id": "admin.topbar.sign-out",
       "file": "src/AdminDashboard.tsx",
-      "line": 3851,
+      "line": 3852,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1393,7 +1647,7 @@
     {
       "id": "admin.tower-tweak.copy-config",
       "file": "src/AdminDashboard.tsx",
-      "line": 684,
+      "line": 685,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1404,7 +1658,7 @@
     {
       "id": "admin.tower-tweak.reset",
       "file": "src/AdminDashboard.tsx",
-      "line": 683,
+      "line": 684,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1415,7 +1669,7 @@
     {
       "id": "admin.ux-perf.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2800,
+      "line": 2801,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1426,7 +1680,7 @@
     {
       "id": "admin.weekly-ops.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 3443,
+      "line": 3444,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1437,7 +1691,7 @@
     {
       "id": "admin.weekly-override.arsenal",
       "file": "src/AdminDashboard.tsx",
-      "line": 3450,
+      "line": 3451,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1448,7 +1702,7 @@
     {
       "id": "admin.weekly-override.boon",
       "file": "src/AdminDashboard.tsx",
-      "line": 3454,
+      "line": 3455,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1459,7 +1713,7 @@
     {
       "id": "admin.weekly-override.publish",
       "file": "src/AdminDashboard.tsx",
-      "line": 3457,
+      "line": 3458,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1470,7 +1724,7 @@
     {
       "id": "admin.weekly-override.week",
       "file": "src/AdminDashboard.tsx",
-      "line": 3449,
+      "line": 3450,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -1623,7 +1877,7 @@
     {
       "id": "app.comeback.dialog",
       "file": "src/App.tsx",
-      "line": 273,
+      "line": 274,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -1631,7 +1885,7 @@
     {
       "id": "app.comeback.resume",
       "file": "src/App.tsx",
-      "line": 279,
+      "line": 280,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1642,7 +1896,7 @@
     {
       "id": "app.error-boundary.reload",
       "file": "src/main.tsx",
-      "line": 49,
+      "line": 50,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1752,7 +2006,7 @@
     {
       "id": "app.update-toast.dismiss",
       "file": "src/App.tsx",
-      "line": 263,
+      "line": 264,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1763,7 +2017,7 @@
     {
       "id": "app.update-toast.reload",
       "file": "src/App.tsx",
-      "line": 262,
+      "line": 263,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1774,7 +2028,7 @@
     {
       "id": "app.update-toast.root",
       "file": "src/App.tsx",
-      "line": 260,
+      "line": 261,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1783,7 +2037,7 @@
     {
       "id": "game.board.canvas",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1328,
+      "line": 1340,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "canvas",
@@ -1794,7 +2048,7 @@
     {
       "id": "game.briefing.acknowledge",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1662,
+      "line": 1674,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1805,7 +2059,7 @@
     {
       "id": "game.briefing.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1657,
+      "line": 1669,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -1813,7 +2067,7 @@
     {
       "id": "game.cloak-tip.dismiss",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1427,
+      "line": 1439,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1824,7 +2078,7 @@
     {
       "id": "game.coach.chip",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1393,
+      "line": 1405,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1833,7 +2087,7 @@
     {
       "id": "game.coach.skip",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1400,
+      "line": 1412,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1844,7 +2098,7 @@
     {
       "id": "game.debrief.callsign",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1988,
+      "line": 2000,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -1857,7 +2111,7 @@
     {
       "id": "game.debrief.meta-reward",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1803,
+      "line": 1815,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1866,7 +2120,7 @@
     {
       "id": "game.debrief.submit-score",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1990,
+      "line": 2002,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1877,7 +2131,7 @@
     {
       "id": "game.debrief.unlocks",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1755,
+      "line": 1767,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1886,7 +2140,7 @@
     {
       "id": "game.debrief.veteran-nudge",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1746,
+      "line": 1758,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1895,7 +2149,7 @@
     {
       "id": "game.debrief.yakkob-local-rank",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1873,
+      "line": 1885,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1904,7 +2158,7 @@
     {
       "id": "game.freeplay-contract.back",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1604,
+      "line": 1616,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1915,7 +2169,7 @@
     {
       "id": "game.freeplay-contract.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1592,
+      "line": 1604,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -1923,7 +2177,7 @@
     {
       "id": "game.freeplay-relic.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1613,
+      "line": 1625,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -1931,7 +2185,7 @@
     {
       "id": "game.freeplay.bank",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1578,
+      "line": 1590,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1942,7 +2196,7 @@
     {
       "id": "game.freeplay.hide",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1545,
+      "line": 1557,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1953,7 +2207,7 @@
     {
       "id": "game.freeplay.reopen",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1535,
+      "line": 1547,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1964,7 +2218,7 @@
     {
       "id": "game.freeplay.risk-accept",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1573,
+      "line": 1585,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1975,7 +2229,7 @@
     {
       "id": "game.freeplay.risk-skip",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1574,
+      "line": 1586,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1986,7 +2240,7 @@
     {
       "id": "game.gauntlet-relic.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1632,
+      "line": 1644,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2024,7 +2278,7 @@
     {
       "id": "game.hud.abort",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1256,
+      "line": 1268,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2035,7 +2289,7 @@
     {
       "id": "game.hud.auto-next",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1301,
+      "line": 1313,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2046,7 +2300,7 @@
     {
       "id": "game.hud.launch-wave",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1387,
+      "line": 1399,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2057,7 +2311,7 @@
     {
       "id": "game.hud.music",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1700,
+      "line": 1712,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2068,7 +2322,7 @@
     {
       "id": "game.hud.pause",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1312,
+      "line": 1324,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2079,7 +2333,7 @@
     {
       "id": "game.hud.sound",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1319,
+      "line": 1331,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2090,7 +2344,7 @@
     {
       "id": "game.result.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2024,
+      "line": 2036,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2098,7 +2352,7 @@
     {
       "id": "game.screen.root",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1238,
+      "line": 1250,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2107,7 +2361,7 @@
     {
       "id": "game.screen.rotate-notice",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1239,
+      "line": 1251,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2116,7 +2370,7 @@
     {
       "id": "game.shop.collapse",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2072,
+      "line": 2084,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2127,7 +2381,7 @@
     {
       "id": "game.shop.grid",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2082,
+      "line": 2094,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2136,7 +2390,7 @@
     {
       "id": "game.shop.mode-standard",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2076,
+      "line": 2088,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2147,7 +2401,7 @@
     {
       "id": "game.shop.mode-veteran",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2078,
+      "line": 2090,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2158,7 +2412,7 @@
     {
       "id": "game.sidebar.expand",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1501,
+      "line": 1513,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2169,7 +2423,7 @@
     {
       "id": "game.sidebar.root",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1484,
+      "line": 1496,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2178,7 +2432,7 @@
     {
       "id": "game.unlock.deploy",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1460,
+      "line": 1472,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2189,7 +2443,7 @@
     {
       "id": "game.unlock.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1444,
+      "line": 1456,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2197,7 +2451,7 @@
     {
       "id": "game.upgrade.back",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2229,
+      "line": 2241,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2208,7 +2462,7 @@
     {
       "id": "game.upgrade.collapse",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2230,
+      "line": 2242,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2219,7 +2473,7 @@
     {
       "id": "game.upgrade.sell",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2290,
+      "line": 2302,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2230,7 +2484,7 @@
     {
       "id": "game.veteran-intro.acknowledge",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1691,
+      "line": 1703,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2241,7 +2495,7 @@
     {
       "id": "game.veteran-intro.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1678,
+      "line": 1690,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2249,7 +2503,7 @@
     {
       "id": "menu.atlas.field",
       "file": "src/menu/MainMenu.tsx",
-      "line": 349,
+      "line": 350,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2258,7 +2512,7 @@
     {
       "id": "menu.atlas.root",
       "file": "src/menu/MainMenu.tsx",
-      "line": 348,
+      "line": 349,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "section",
@@ -2267,7 +2521,7 @@
     {
       "id": "menu.atlas.weekly-ops-beacon",
       "file": "src/menu/MainMenu.tsx",
-      "line": 406,
+      "line": 407,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2297,7 +2551,7 @@
     {
       "id": "menu.commander.rail",
       "file": "src/menu/MainMenu.tsx",
-      "line": 135,
+      "line": 136,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "aside",
@@ -2306,7 +2560,7 @@
     {
       "id": "menu.commander.rank",
       "file": "src/menu/MainMenu.tsx",
-      "line": 136,
+      "line": 137,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2317,7 +2571,7 @@
     {
       "id": "menu.commander.replay-of-day-watch",
       "file": "src/menu/MainMenu.tsx",
-      "line": 126,
+      "line": 127,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2339,7 +2593,7 @@
     {
       "id": "menu.deploy.launch",
       "file": "src/menu/MainMenu.tsx",
-      "line": 722,
+      "line": 723,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2350,7 +2604,7 @@
     {
       "id": "menu.deploy.privacy-link",
       "file": "src/menu/MainMenu.tsx",
-      "line": 690,
+      "line": 691,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2361,7 +2615,7 @@
     {
       "id": "menu.dock.challenges",
       "file": "src/menu/MainMenu.tsx",
-      "line": 491,
+      "line": 492,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2370,7 +2624,7 @@
     {
       "id": "menu.dock.daily-challenge",
       "file": "src/menu/MainMenu.tsx",
-      "line": 494,
+      "line": 495,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2381,7 +2635,7 @@
     {
       "id": "menu.dock.protocols",
       "file": "src/menu/MainMenu.tsx",
-      "line": 456,
+      "line": 457,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2390,7 +2644,7 @@
     {
       "id": "menu.dock.root",
       "file": "src/menu/MainMenu.tsx",
-      "line": 427,
+      "line": 428,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "aside",
@@ -2399,7 +2653,7 @@
     {
       "id": "menu.dock.tab-challenges",
       "file": "src/menu/MainMenu.tsx",
-      "line": 449,
+      "line": 450,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2410,7 +2664,7 @@
     {
       "id": "menu.dock.tab-protocols",
       "file": "src/menu/MainMenu.tsx",
-      "line": 442,
+      "line": 443,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2421,7 +2675,7 @@
     {
       "id": "menu.dossier.rank-strip",
       "file": "src/menu/MainMenu.tsx",
-      "line": 614,
+      "line": 615,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2432,7 +2686,7 @@
     {
       "id": "menu.footer.link-agent-handles",
       "file": "src/menu/MainMenu.tsx",
-      "line": 785,
+      "line": 786,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2443,7 +2697,7 @@
     {
       "id": "menu.footer.link-fathom",
       "file": "src/menu/MainMenu.tsx",
-      "line": 783,
+      "line": 784,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2454,7 +2708,7 @@
     {
       "id": "menu.footer.link-gatesai",
       "file": "src/menu/MainMenu.tsx",
-      "line": 781,
+      "line": 782,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2465,7 +2719,7 @@
     {
       "id": "menu.footer.link-github",
       "file": "src/menu/MainMenu.tsx",
-      "line": 789,
+      "line": 790,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2476,7 +2730,7 @@
     {
       "id": "menu.footer.link-n2k-almanac",
       "file": "src/menu/MainMenu.tsx",
-      "line": 787,
+      "line": 788,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2487,7 +2741,7 @@
     {
       "id": "menu.footer.link-projects",
       "file": "src/menu/MainMenu.tsx",
-      "line": 779,
+      "line": 780,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2517,7 +2771,7 @@
     {
       "id": "menu.leaderboard.mode-campaign",
       "file": "src/menu/LeaderboardTab.tsx",
-      "line": 108,
+      "line": 109,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2528,7 +2782,7 @@
     {
       "id": "menu.leaderboard.mode-daily",
       "file": "src/menu/LeaderboardTab.tsx",
-      "line": 110,
+      "line": 111,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2539,7 +2793,7 @@
     {
       "id": "menu.leaderboard.mode-freeplay",
       "file": "src/menu/LeaderboardTab.tsx",
-      "line": 109,
+      "line": 110,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2550,7 +2804,7 @@
     {
       "id": "menu.leaderboard.mode-gauntlet",
       "file": "src/menu/LeaderboardTab.tsx",
-      "line": 112,
+      "line": 113,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2561,7 +2815,7 @@
     {
       "id": "menu.leaderboard.mode-weekly",
       "file": "src/menu/LeaderboardTab.tsx",
-      "line": 111,
+      "line": 112,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2572,7 +2826,7 @@
     {
       "id": "menu.leaderboard.ritual-board",
       "file": "src/menu/LeaderboardTab.tsx",
-      "line": 116,
+      "line": 117,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2581,7 +2835,7 @@
     {
       "id": "menu.ops.board",
       "file": "src/OperationsBoard.tsx",
-      "line": 166,
+      "line": 167,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2590,7 +2844,7 @@
     {
       "id": "menu.ops.claim-all",
       "file": "src/OperationsBoard.tsx",
-      "line": 156,
+      "line": 157,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2601,7 +2855,7 @@
     {
       "id": "menu.ops.map-themes",
       "file": "src/OperationsBoard.tsx",
-      "line": 145,
+      "line": 146,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2610,7 +2864,7 @@
     {
       "id": "menu.ops.rank-bar",
       "file": "src/OperationsBoard.tsx",
-      "line": 61,
+      "line": 62,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2619,7 +2873,7 @@
     {
       "id": "menu.ops.root",
       "file": "src/OperationsBoard.tsx",
-      "line": 59,
+      "line": 60,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2701,7 +2955,7 @@
     {
       "id": "menu.tabs.deploy",
       "file": "src/menu/MainMenu.tsx",
-      "line": 571,
+      "line": 572,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2712,7 +2966,7 @@
     {
       "id": "menu.tabs.leaderboard",
       "file": "src/menu/MainMenu.tsx",
-      "line": 572,
+      "line": 573,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2723,7 +2977,7 @@
     {
       "id": "menu.tabs.operations",
       "file": "src/menu/MainMenu.tsx",
-      "line": 573,
+      "line": 574,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2734,7 +2988,7 @@
     {
       "id": "menu.utility.bestiary",
       "file": "src/menu/MainMenu.tsx",
-      "line": 577,
+      "line": 578,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2745,7 +2999,7 @@
     {
       "id": "menu.utility.help",
       "file": "src/menu/MainMenu.tsx",
-      "line": 582,
+      "line": 583,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2756,7 +3010,7 @@
     {
       "id": "menu.utility.settings",
       "file": "src/menu/MainMenu.tsx",
-      "line": 585,
+      "line": 586,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2767,7 +3021,7 @@
     {
       "id": "menu.weekly-ops.champion-gauntlet",
       "file": "src/menu/MainMenu.tsx",
-      "line": 201,
+      "line": 202,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2778,7 +3032,7 @@
     {
       "id": "menu.weekly-ops.gauntlet-protocol",
       "file": "src/menu/MainMenu.tsx",
-      "line": 212,
+      "line": 213,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2789,7 +3043,7 @@
     {
       "id": "menu.weekly-ops.strip",
       "file": "src/menu/MainMenu.tsx",
-      "line": 172,
+      "line": 173,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2798,7 +3052,7 @@
     {
       "id": "menu.weekly-ops.weekly-mutation",
       "file": "src/menu/MainMenu.tsx",
-      "line": 190,
+      "line": 191,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2809,7 +3063,7 @@
     {
       "id": "menu.weekly-ops.yakkob",
       "file": "src/menu/MainMenu.tsx",
-      "line": 178,
+      "line": 179,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2820,7 +3074,7 @@
     {
       "id": "privacy.controls.delete",
       "file": "src/PrivacyView.tsx",
-      "line": 162,
+      "line": 177,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2831,7 +3085,7 @@
     {
       "id": "privacy.controls.export",
       "file": "src/PrivacyView.tsx",
-      "line": 150,
+      "line": 164,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2842,7 +3096,7 @@
     {
       "id": "privacy.controls.opt-out",
       "file": "src/PrivacyView.tsx",
-      "line": 140,
+      "line": 154,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2853,7 +3107,7 @@
     {
       "id": "privacy.page.back",
       "file": "src/PrivacyView.tsx",
-      "line": 80,
+      "line": 82,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2864,7 +3118,7 @@
     {
       "id": "replay.controls.next",
       "file": "src/ReplayViewer.tsx",
-      "line": 1024,
+      "line": 1025,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2875,7 +3129,7 @@
     {
       "id": "replay.controls.play",
       "file": "src/ReplayViewer.tsx",
-      "line": 1023,
+      "line": 1024,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2886,7 +3140,7 @@
     {
       "id": "replay.controls.previous",
       "file": "src/ReplayViewer.tsx",
-      "line": 1022,
+      "line": 1023,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2897,7 +3151,7 @@
     {
       "id": "replay.controls.restart",
       "file": "src/ReplayViewer.tsx",
-      "line": 1025,
+      "line": 1026,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2908,7 +3162,7 @@
     {
       "id": "replay.hint.dismiss",
       "file": "src/ReplayViewer.tsx",
-      "line": 993,
+      "line": 994,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2919,7 +3173,7 @@
     {
       "id": "replay.timeline.scrubber",
       "file": "src/ReplayViewer.tsx",
-      "line": 999,
+      "line": 1000,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2931,7 +3185,7 @@
     {
       "id": "replay.viewer.exit",
       "file": "src/ReplayViewer.tsx",
-      "line": 941,
+      "line": 942,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2942,7 +3196,7 @@
     {
       "id": "replay.viewer.loading",
       "file": "src/ReplayViewer.tsx",
-      "line": 525,
+      "line": 526,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2951,7 +3205,7 @@
     {
       "id": "replay.viewer.next-leg",
       "file": "src/ReplayViewer.tsx",
-      "line": 947,
+      "line": 948,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2962,7 +3216,7 @@
     {
       "id": "replay.viewer.return",
       "file": "src/ReplayViewer.tsx",
-      "line": 536,
+      "line": 537,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2973,7 +3227,7 @@
     {
       "id": "replay.viewer.root",
       "file": "src/ReplayViewer.tsx",
-      "line": 939,
+      "line": 940,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2982,7 +3236,7 @@
     {
       "id": "replay.viewer.unavailable",
       "file": "src/ReplayViewer.tsx",
-      "line": 532,
+      "line": 533,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -3057,7 +3311,7 @@
     {
       "pattern": "admin.balance-editor.mult-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 899,
+      "line": 900,
       "attribute": "data-testid",
       "tag": "input",
       "actions": [
@@ -3068,7 +3322,7 @@
     {
       "pattern": "admin.efficiency.row-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 817,
+      "line": 818,
       "attribute": "data-testid",
       "tag": "tr",
       "actions": [
@@ -3078,14 +3332,14 @@
     {
       "pattern": "admin.explorer.inspect-run-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 2611,
+      "line": 2612,
       "attribute": "testId",
       "tag": "RunIdButton"
     },
     {
       "pattern": "admin.explorer.open-run-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 2618,
+      "line": 2619,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3095,7 +3349,7 @@
     {
       "pattern": "admin.explorer.sort-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 2602,
+      "line": 2603,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3105,7 +3359,7 @@
     {
       "pattern": "admin.inbox.archive-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3753,
+      "line": 3754,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3115,7 +3369,7 @@
     {
       "pattern": "admin.inbox.filter-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3705,
+      "line": 3706,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3125,7 +3379,7 @@
     {
       "pattern": "admin.inbox.reopen-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3750,
+      "line": 3751,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3135,7 +3389,7 @@
     {
       "pattern": "admin.inbox.reply-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3737,
+      "line": 3738,
       "attribute": "data-testid",
       "tag": "textarea",
       "actions": [
@@ -3147,7 +3401,7 @@
     {
       "pattern": "admin.inbox.save-reply-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3746,
+      "line": 3747,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3157,7 +3411,7 @@
     {
       "pattern": "admin.run-detail.section-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 2648,
+      "line": 2649,
       "attribute": "data-testid",
       "tag": "summary",
       "actions": [
@@ -3167,7 +3421,7 @@
     {
       "pattern": "admin.run-link.inspect-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 1953,
+      "line": 1954,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3177,14 +3431,14 @@
     {
       "pattern": "admin.spotlight.inspect-run-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3595,
+      "line": 3596,
       "attribute": "testId",
       "tag": "RunIdButton"
     },
     {
       "pattern": "admin.spotlight.pin-run-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3597,
+      "line": 3598,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3194,7 +3448,7 @@
     {
       "pattern": "admin.spotlight.watch-run-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3596,
+      "line": 3597,
       "attribute": "data-testid",
       "tag": "a",
       "actions": [
@@ -3204,7 +3458,7 @@
     {
       "pattern": "admin.tower-lab.tower-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 456,
+      "line": 457,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3214,7 +3468,7 @@
     {
       "pattern": "admin.tower-ranking.tower-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 621,
+      "line": 622,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3224,7 +3478,7 @@
     {
       "pattern": "admin.tower-summary.row-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 719,
+      "line": 720,
       "attribute": "data-testid",
       "tag": "tr",
       "actions": [
@@ -3233,17 +3487,6 @@
     },
     {
       "pattern": "admin.tower-tweak.slider-*",
-      "file": "src/AdminDashboard.tsx",
-      "line": 551,
-      "attribute": "data-testid",
-      "tag": "input",
-      "actions": [
-        "fill",
-        "press"
-      ]
-    },
-    {
-      "pattern": "admin.tower-tweak.value-*",
       "file": "src/AdminDashboard.tsx",
       "line": 552,
       "attribute": "data-testid",
@@ -3254,9 +3497,20 @@
       ]
     },
     {
+      "pattern": "admin.tower-tweak.value-*",
+      "file": "src/AdminDashboard.tsx",
+      "line": 553,
+      "attribute": "data-testid",
+      "tag": "input",
+      "actions": [
+        "fill",
+        "press"
+      ]
+    },
+    {
       "pattern": "admin.weekly-override.twist-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3452,
+      "line": 3453,
       "attribute": "data-testid",
       "tag": "select",
       "actions": [
@@ -3276,7 +3530,7 @@
     {
       "pattern": "game.abilities.cast-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1347,
+      "line": 1359,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3286,7 +3540,7 @@
     {
       "pattern": "game.freeplay-contract.select-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1597,
+      "line": 1609,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3296,7 +3550,7 @@
     {
       "pattern": "game.freeplay-relic.select-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1618,
+      "line": 1630,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3306,7 +3560,7 @@
     {
       "pattern": "game.gauntlet-relic.select-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1637,
+      "line": 1649,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3326,7 +3580,7 @@
     {
       "pattern": "game.hud.speed-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1307,
+      "line": 1319,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3336,7 +3590,7 @@
     {
       "pattern": "game.result.action-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2035,
+      "line": 2047,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3346,7 +3600,7 @@
     {
       "pattern": "game.shop.tower-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2105,
+      "line": 2117,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3356,7 +3610,7 @@
     {
       "pattern": "game.upgrade.buy-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2203,
+      "line": 2215,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3366,7 +3620,7 @@
     {
       "pattern": "game.upgrade.target-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2265,
+      "line": 2277,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3376,7 +3630,7 @@
     {
       "pattern": "game.upgrade.target-filter-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2281,
+      "line": 2293,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3386,7 +3640,7 @@
     {
       "pattern": "menu.atlas.map-node-*",
       "file": "src/menu/MainMenu.tsx",
-      "line": 367,
+      "line": 368,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3406,7 +3660,7 @@
     {
       "pattern": "menu.dock.protocol-*",
       "file": "src/menu/MainMenu.tsx",
-      "line": 478,
+      "line": 479,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3416,7 +3670,7 @@
     {
       "pattern": "menu.leaderboard.watch-*",
       "file": "src/menu/LeaderboardTab.tsx",
-      "line": 32,
+      "line": 33,
       "attribute": "data-testid",
       "tag": "a",
       "actions": [
@@ -3426,7 +3680,7 @@
     {
       "pattern": "menu.ops.claim-*",
       "file": "src/OperationsBoard.tsx",
-      "line": 196,
+      "line": 197,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3436,7 +3690,7 @@
     {
       "pattern": "menu.ops.palette-*",
       "file": "src/OperationsBoard.tsx",
-      "line": 106,
+      "line": 107,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3446,7 +3700,7 @@
     {
       "pattern": "menu.ops.quest-*",
       "file": "src/OperationsBoard.tsx",
-      "line": 182,
+      "line": 183,
       "attribute": "data-testid",
       "tag": "div",
       "actions": []
@@ -3454,7 +3708,7 @@
     {
       "pattern": "replay.controls.speed-*",
       "file": "src/ReplayViewer.tsx",
-      "line": 1028,
+      "line": 1029,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3717,53 +3971,44 @@
     {
       "id": "candidate:607da67ce7000167",
       "file": "src/AdminDashboard.tsx",
-      "line": 317,
+      "line": 318,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.balance-curve.sector",
       "disposition": "identified"
     },
     {
       "id": "candidate:405fe2fbc9913243",
       "file": "src/AdminDashboard.tsx",
-      "line": 320,
+      "line": 321,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.balance-curve.protocol",
       "disposition": "identified"
     },
     {
       "id": "candidate:2aaa89b6137e3ba7",
       "file": "src/AdminDashboard.tsx",
-      "line": 456,
+      "line": 457,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.tower-lab.tower-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:9912b96950751075",
-      "file": "src/AdminDashboard.tsx",
-      "line": 551,
-      "element": "input",
-      "classification": "definite",
-      "evidence": [
-        "native:input"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:8e008595cb024c60",
       "file": "src/AdminDashboard.tsx",
       "line": 552,
       "element": "input",
@@ -3772,34 +4017,37 @@
         "native:input"
       ],
       "identified": true,
+      "identity": "admin.tower-tweak.slider-*",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:8e008595cb024c60",
+      "file": "src/AdminDashboard.tsx",
+      "line": 553,
+      "element": "input",
+      "classification": "definite",
+      "evidence": [
+        "native:input"
+      ],
+      "identified": true,
+      "identity": "admin.tower-tweak.value-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:c7ae2af50cf5da3f",
       "file": "src/AdminDashboard.tsx",
-      "line": 621,
+      "line": 622,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.tower-ranking.tower-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:25ace996456a734a",
-      "file": "src/AdminDashboard.tsx",
-      "line": 683,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:40e1d81f59280ac7",
       "file": "src/AdminDashboard.tsx",
       "line": 684,
       "element": "button",
@@ -3808,58 +4056,63 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.tower-tweak.reset",
       "disposition": "identified"
     },
     {
-      "id": "candidate:49a341d3c271a401",
+      "id": "candidate:40e1d81f59280ac7",
       "file": "src/AdminDashboard.tsx",
-      "line": 719,
-      "element": "tr",
-      "classification": "review-required",
-      "evidence": [
-        "handler:onClick"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:deaca5148de1fa2d",
-      "file": "src/AdminDashboard.tsx",
-      "line": 817,
-      "element": "tr",
-      "classification": "review-required",
-      "evidence": [
-        "handler:onClick"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:0c48f9243d2693d7",
-      "file": "src/AdminDashboard.tsx",
-      "line": 899,
-      "element": "input",
-      "classification": "definite",
-      "evidence": [
-        "native:input"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:a871b9621fc22b52",
-      "file": "src/AdminDashboard.tsx",
-      "line": 993,
+      "line": 685,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.tower-tweak.copy-config",
       "disposition": "identified"
     },
     {
-      "id": "candidate:a16d24dd918878e7",
+      "id": "candidate:49a341d3c271a401",
+      "file": "src/AdminDashboard.tsx",
+      "line": 720,
+      "element": "tr",
+      "classification": "review-required",
+      "evidence": [
+        "handler:onClick"
+      ],
+      "identified": true,
+      "identity": "admin.tower-summary.row-*",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:deaca5148de1fa2d",
+      "file": "src/AdminDashboard.tsx",
+      "line": 818,
+      "element": "tr",
+      "classification": "review-required",
+      "evidence": [
+        "handler:onClick"
+      ],
+      "identified": true,
+      "identity": "admin.efficiency.row-*",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:0c48f9243d2693d7",
+      "file": "src/AdminDashboard.tsx",
+      "line": 900,
+      "element": "input",
+      "classification": "definite",
+      "evidence": [
+        "native:input"
+      ],
+      "identified": true,
+      "identity": "admin.balance-editor.mult-*",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:a871b9621fc22b52",
       "file": "src/AdminDashboard.tsx",
       "line": 994,
       "element": "button",
@@ -3868,10 +4121,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.balance-editor.refresh",
       "disposition": "identified"
     },
     {
-      "id": "candidate:4d5622e4dd850ff3",
+      "id": "candidate:a16d24dd918878e7",
       "file": "src/AdminDashboard.tsx",
       "line": 995,
       "element": "button",
@@ -3880,166 +4134,180 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.balance-editor.publish",
       "disposition": "identified"
     },
     {
-      "id": "candidate:2778fc5105e5fb88",
+      "id": "candidate:4d5622e4dd850ff3",
       "file": "src/AdminDashboard.tsx",
-      "line": 1006,
-      "element": "input",
-      "classification": "definite",
-      "evidence": [
-        "native:input"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:b92a459a77b1bfe8",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1014,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:b9f27fa8234ac7fe",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1031,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:dbec89c5b33b9b22",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1048,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:7b6a137afa2c924f",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1103,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:fe0e7d3f0105fc39",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1254,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:73a497721b37bca6",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1257,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:4a707aea50f5c34e",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1428,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:b1a2319737a9dcad",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1432,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:262277f938a00069",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1435,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:48178f669a8e1feb",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1438,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:d5ea9f55fdb38e2e",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1442,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:b187b707742fcc8a",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1449,
+      "line": 996,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.balance-editor.reset-identity",
       "disposition": "identified"
     },
     {
-      "id": "candidate:252e36c74a1ec820",
+      "id": "candidate:2778fc5105e5fb88",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1007,
+      "element": "input",
+      "classification": "definite",
+      "evidence": [
+        "native:input"
+      ],
+      "identified": true,
+      "identity": "admin.balance-editor.version",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:b92a459a77b1bfe8",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1015,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.balance-editor.tower",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:b9f27fa8234ac7fe",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1032,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.balance-editor.enemy",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:dbec89c5b33b9b22",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1049,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.balance-editor.protocol",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:7b6a137afa2c924f",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1104,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.balance-editor.preview-tower",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:fe0e7d3f0105fc39",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1255,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.difficulty-model.curve",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:73a497721b37bca6",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1258,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.difficulty-model.target",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:4a707aea50f5c34e",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1429,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.telemetry-filters.range",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:b1a2319737a9dcad",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1433,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.telemetry-filters.sector",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:262277f938a00069",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1436,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.telemetry-filters.protocol",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:48178f669a8e1feb",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1439,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.telemetry-filters.mode",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:d5ea9f55fdb38e2e",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1443,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.telemetry-filters.build",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:b187b707742fcc8a",
       "file": "src/AdminDashboard.tsx",
       "line": 1450,
       "element": "button",
@@ -4048,262 +4316,284 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.telemetry-filters.refresh",
       "disposition": "identified"
     },
     {
-      "id": "candidate:9ab2dc43f9a8bcd7",
+      "id": "candidate:252e36c74a1ec820",
       "file": "src/AdminDashboard.tsx",
-      "line": 1506,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:70ab11a91b419187",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1509,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:997e12c6aafec8ea",
-      "file": "src/AdminDashboard.tsx",
-      "line": 1953,
+      "line": 1451,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.telemetry-filters.export-csv",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:9ab2dc43f9a8bcd7",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1507,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.balance-canary.sector",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:70ab11a91b419187",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1510,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.balance-canary.protocol",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:997e12c6aafec8ea",
+      "file": "src/AdminDashboard.tsx",
+      "line": 1954,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "admin.run-link.inspect-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:fa00b01c2e6d9b1d",
       "file": "src/AdminDashboard.tsx",
-      "line": 2036,
+      "line": 2037,
       "element": "div",
       "classification": "review-required",
       "evidence": [
         "handler:onClick"
       ],
       "identified": true,
+      "identity": "admin.run-inspector.backdrop",
       "disposition": "identified"
     },
     {
       "id": "candidate:1dccb4d2b4e6463a",
       "file": "src/AdminDashboard.tsx",
-      "line": 2037,
+      "line": 2038,
       "element": "aside",
       "classification": "review-required",
       "evidence": [
         "handler:onClick"
       ],
       "identified": true,
+      "identity": "admin.run-inspector.dialog",
       "disposition": "identified"
     },
     {
       "id": "candidate:3da6829b8b863e51",
       "file": "src/AdminDashboard.tsx",
-      "line": 2040,
+      "line": 2041,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.run-inspector.close",
       "disposition": "identified"
     },
     {
       "id": "candidate:ec46ba5865145843",
       "file": "src/AdminDashboard.tsx",
-      "line": 2054,
+      "line": 2055,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.run-inspector.verify",
       "disposition": "identified"
     },
     {
       "id": "candidate:3afa3a77ec1d84d4",
       "file": "src/AdminDashboard.tsx",
-      "line": 2238,
+      "line": 2239,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.insights.build",
       "disposition": "identified"
     },
     {
       "id": "candidate:805d9442a41cf8c6",
       "file": "src/AdminDashboard.tsx",
-      "line": 2241,
+      "line": 2242,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.insights.compare-build",
       "disposition": "identified"
     },
     {
       "id": "candidate:bf237847aa299fe0",
       "file": "src/AdminDashboard.tsx",
-      "line": 2244,
+      "line": 2245,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.insights.refresh",
       "disposition": "identified"
     },
     {
       "id": "candidate:0c6b1b5565f8a1c4",
       "file": "src/AdminDashboard.tsx",
-      "line": 2543,
+      "line": 2544,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.range",
       "disposition": "identified"
     },
     {
       "id": "candidate:1e2c126f6cb5378f",
       "file": "src/AdminDashboard.tsx",
-      "line": 2546,
+      "line": 2547,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.sector",
       "disposition": "identified"
     },
     {
       "id": "candidate:82d2f6b85bf2fa63",
       "file": "src/AdminDashboard.tsx",
-      "line": 2549,
+      "line": 2550,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.protocol",
       "disposition": "identified"
     },
     {
       "id": "candidate:6a559161e639265e",
       "file": "src/AdminDashboard.tsx",
-      "line": 2552,
+      "line": 2553,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.mode",
       "disposition": "identified"
     },
     {
       "id": "candidate:1acb344fab92f58f",
       "file": "src/AdminDashboard.tsx",
-      "line": 2555,
+      "line": 2556,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.outcome",
       "disposition": "identified"
     },
     {
       "id": "candidate:695da9018c2ffe60",
       "file": "src/AdminDashboard.tsx",
-      "line": 2558,
+      "line": 2559,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.wave-bucket",
       "disposition": "identified"
     },
     {
       "id": "candidate:4dacc63022dc8c3f",
       "file": "src/AdminDashboard.tsx",
-      "line": 2561,
+      "line": 2562,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.cohort",
       "disposition": "identified"
     },
     {
       "id": "candidate:238524d82d6c85c6",
       "file": "src/AdminDashboard.tsx",
-      "line": 2564,
+      "line": 2565,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.schema",
       "disposition": "identified"
     },
     {
       "id": "candidate:eb697c44e89234fb",
       "file": "src/AdminDashboard.tsx",
-      "line": 2567,
+      "line": 2568,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.build",
       "disposition": "identified"
     },
     {
       "id": "candidate:b65405fa703cb690",
       "file": "src/AdminDashboard.tsx",
-      "line": 2570,
+      "line": 2571,
       "element": "input",
       "classification": "definite",
       "evidence": [
         "native:input"
       ],
       "identified": true,
+      "identity": "admin.explorer.uid-search",
       "disposition": "identified"
     },
     {
       "id": "candidate:a12a9d952f91bc84",
-      "file": "src/AdminDashboard.tsx",
-      "line": 2571,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:bd0282ded7b3da70",
       "file": "src/AdminDashboard.tsx",
       "line": 2572,
       "element": "button",
@@ -4312,94 +4602,102 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.explorer.refresh",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:bd0282ded7b3da70",
+      "file": "src/AdminDashboard.tsx",
+      "line": 2573,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "admin.explorer.export-csv",
       "disposition": "identified"
     },
     {
       "id": "candidate:1d261e86d3267c1c",
       "file": "src/AdminDashboard.tsx",
-      "line": 2575,
+      "line": 2576,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.domain",
       "disposition": "identified"
     },
     {
       "id": "candidate:48a792f3d65981a0",
       "file": "src/AdminDashboard.tsx",
-      "line": 2578,
+      "line": 2579,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.explorer.metric",
       "disposition": "identified"
     },
     {
       "id": "candidate:1acc5f75b64148a9",
       "file": "src/AdminDashboard.tsx",
-      "line": 2602,
+      "line": 2603,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.explorer.sort-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:a7402fdf5d62d62c",
       "file": "src/AdminDashboard.tsx",
-      "line": 2618,
+      "line": 2619,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.explorer.open-run-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:d951dfd0628f2621",
       "file": "src/AdminDashboard.tsx",
-      "line": 2634,
+      "line": 2635,
       "element": "div",
       "classification": "review-required",
       "evidence": [
         "handler:onClick"
       ],
       "identified": true,
+      "identity": "admin.run-detail.backdrop",
       "disposition": "identified"
     },
     {
       "id": "candidate:eaf8d2955b5c1542",
       "file": "src/AdminDashboard.tsx",
-      "line": 2635,
+      "line": 2636,
       "element": "aside",
       "classification": "review-required",
       "evidence": [
         "handler:onClick"
       ],
       "identified": true,
+      "identity": "admin.run-detail.dialog",
       "disposition": "identified"
     },
     {
       "id": "candidate:91ed41e97a0e7670",
-      "file": "src/AdminDashboard.tsx",
-      "line": 2638,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:04e66daec885773f",
       "file": "src/AdminDashboard.tsx",
       "line": 2639,
       "element": "button",
@@ -4408,178 +4706,193 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.run-detail.watch",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:04e66daec885773f",
+      "file": "src/AdminDashboard.tsx",
+      "line": 2640,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "admin.run-detail.close",
       "disposition": "identified"
     },
     {
       "id": "candidate:21a3233beab10af3",
       "file": "src/AdminDashboard.tsx",
-      "line": 2648,
+      "line": 2649,
       "element": "summary",
       "classification": "definite",
       "evidence": [
         "summary"
       ],
       "identified": true,
+      "identity": "admin.run-detail.section-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:1bec8ad6b23bde4f",
       "file": "src/AdminDashboard.tsx",
-      "line": 2679,
+      "line": 2680,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.combat.refresh",
       "disposition": "identified"
     },
     {
       "id": "candidate:d9f0d49dbf7a202e",
       "file": "src/AdminDashboard.tsx",
-      "line": 2728,
+      "line": 2729,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.systems.refresh",
       "disposition": "identified"
     },
     {
       "id": "candidate:75c95c10b504a5b7",
       "file": "src/AdminDashboard.tsx",
-      "line": 2800,
+      "line": 2801,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.ux-perf.refresh",
       "disposition": "identified"
     },
     {
       "id": "candidate:cd42c515b8491e16",
       "file": "src/AdminDashboard.tsx",
-      "line": 2880,
+      "line": 2881,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.overview.refresh",
       "disposition": "identified"
     },
     {
       "id": "candidate:481ffd17927933f6",
       "file": "src/AdminDashboard.tsx",
-      "line": 3027,
+      "line": 3028,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.journey.refresh",
       "disposition": "identified"
     },
     {
       "id": "candidate:62de68207dd3b0c4",
       "file": "src/AdminDashboard.tsx",
-      "line": 3132,
+      "line": 3133,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.freeplay.refresh",
       "disposition": "identified"
     },
     {
       "id": "candidate:5ce30628a27eccaf",
       "file": "src/AdminDashboard.tsx",
-      "line": 3301,
+      "line": 3302,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.daily-ops.refresh",
       "disposition": "identified"
     },
     {
       "id": "candidate:b9736c6c2e77072e",
       "file": "src/AdminDashboard.tsx",
-      "line": 3313,
+      "line": 3314,
       "element": "input",
       "classification": "definite",
       "evidence": [
         "native:input"
       ],
       "identified": true,
+      "identity": "admin.daily-override.date",
       "disposition": "identified"
     },
     {
       "id": "candidate:b11d5b9d4e50c71b",
       "file": "src/AdminDashboard.tsx",
-      "line": 3314,
+      "line": 3315,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.daily-override.arsenal",
       "disposition": "identified"
     },
     {
       "id": "candidate:fcd8742bebe3b159",
       "file": "src/AdminDashboard.tsx",
-      "line": 3320,
+      "line": 3321,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.daily-override.twist",
       "disposition": "identified"
     },
     {
       "id": "candidate:59c9c4fe536247c1",
       "file": "src/AdminDashboard.tsx",
-      "line": 3326,
+      "line": 3327,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.daily-override.boon",
       "disposition": "identified"
     },
     {
       "id": "candidate:b697ca88a4245cd1",
       "file": "src/AdminDashboard.tsx",
-      "line": 3332,
+      "line": 3333,
       "element": "input",
       "classification": "definite",
       "evidence": [
         "native:input"
       ],
       "identified": true,
+      "identity": "admin.daily-override.note",
       "disposition": "identified"
     },
     {
       "id": "candidate:809c1b512c464472",
-      "file": "src/AdminDashboard.tsx",
-      "line": 3338,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:236d28eebc795f68",
       "file": "src/AdminDashboard.tsx",
       "line": 3339,
       "element": "button",
@@ -4588,106 +4901,115 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.daily-override.publish",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:236d28eebc795f68",
+      "file": "src/AdminDashboard.tsx",
+      "line": 3340,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "admin.daily-override.clear",
       "disposition": "identified"
     },
     {
       "id": "candidate:9992af6d469b93af",
       "file": "src/AdminDashboard.tsx",
-      "line": 3443,
+      "line": 3444,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.weekly-ops.refresh",
       "disposition": "identified"
     },
     {
       "id": "candidate:ab792c7f4d153a08",
       "file": "src/AdminDashboard.tsx",
-      "line": 3449,
+      "line": 3450,
       "element": "input",
       "classification": "definite",
       "evidence": [
         "native:input"
       ],
       "identified": true,
+      "identity": "admin.weekly-override.week",
       "disposition": "identified"
     },
     {
       "id": "candidate:0db71d145e0b5d82",
       "file": "src/AdminDashboard.tsx",
-      "line": 3450,
+      "line": 3451,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.weekly-override.arsenal",
       "disposition": "identified"
     },
     {
       "id": "candidate:9c07f207170e8ffd",
       "file": "src/AdminDashboard.tsx",
-      "line": 3452,
+      "line": 3453,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.weekly-override.twist-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:1cce3930654ecb5b",
       "file": "src/AdminDashboard.tsx",
-      "line": 3454,
+      "line": 3455,
       "element": "select",
       "classification": "definite",
       "evidence": [
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.weekly-override.boon",
       "disposition": "identified"
     },
     {
       "id": "candidate:a0d13ea2a82b8bf9",
       "file": "src/AdminDashboard.tsx",
-      "line": 3457,
+      "line": 3458,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.weekly-override.publish",
       "disposition": "identified"
     },
     {
       "id": "candidate:13359d6f99822671",
       "file": "src/AdminDashboard.tsx",
-      "line": 3464,
+      "line": 3465,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.gauntlet.crown",
       "disposition": "identified"
     },
     {
       "id": "candidate:4fe20cc6e484ab83",
-      "file": "src/AdminDashboard.tsx",
-      "line": 3467,
-      "element": "input",
-      "classification": "definite",
-      "evidence": [
-        "native:input"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:9145b3dddbc8fcb1",
       "file": "src/AdminDashboard.tsx",
       "line": 3468,
       "element": "input",
@@ -4696,10 +5018,11 @@
         "native:input"
       ],
       "identified": true,
+      "identity": "admin.gauntlet.week",
       "disposition": "identified"
     },
     {
-      "id": "candidate:4e65eea818ce8a3c",
+      "id": "candidate:9145b3dddbc8fcb1",
       "file": "src/AdminDashboard.tsx",
       "line": 3469,
       "element": "input",
@@ -4708,22 +5031,24 @@
         "native:input"
       ],
       "identified": true,
+      "identity": "admin.gauntlet.run-id",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:4e65eea818ce8a3c",
+      "file": "src/AdminDashboard.tsx",
+      "line": 3470,
+      "element": "input",
+      "classification": "definite",
+      "evidence": [
+        "native:input"
+      ],
+      "identified": true,
+      "identity": "admin.gauntlet.callsign",
       "disposition": "identified"
     },
     {
       "id": "candidate:cef5902ccd8f4468",
-      "file": "src/AdminDashboard.tsx",
-      "line": 3470,
-      "element": "select",
-      "classification": "definite",
-      "evidence": [
-        "native:select"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:40e59c48aeff6098",
       "file": "src/AdminDashboard.tsx",
       "line": 3471,
       "element": "select",
@@ -4732,22 +5057,24 @@
         "native:select"
       ],
       "identified": true,
+      "identity": "admin.gauntlet.map",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:40e59c48aeff6098",
+      "file": "src/AdminDashboard.tsx",
+      "line": 3472,
+      "element": "select",
+      "classification": "definite",
+      "evidence": [
+        "native:select"
+      ],
+      "identified": true,
+      "identity": "admin.gauntlet.protocol",
       "disposition": "identified"
     },
     {
       "id": "candidate:ac76ba45cb37f6b8",
-      "file": "src/AdminDashboard.tsx",
-      "line": 3472,
-      "element": "input",
-      "classification": "definite",
-      "evidence": [
-        "native:input"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:1be743e274e8e648",
       "file": "src/AdminDashboard.tsx",
       "line": 3473,
       "element": "input",
@@ -4756,10 +5083,11 @@
         "native:input"
       ],
       "identified": true,
+      "identity": "admin.gauntlet.seed",
       "disposition": "identified"
     },
     {
-      "id": "candidate:585b2fa5f2194c96",
+      "id": "candidate:1be743e274e8e648",
       "file": "src/AdminDashboard.tsx",
       "line": 3474,
       "element": "input",
@@ -4768,82 +5096,89 @@
         "native:input"
       ],
       "identified": true,
+      "identity": "admin.gauntlet.wave",
       "disposition": "identified"
     },
     {
-      "id": "candidate:ab1e0228a7b0fc8b",
+      "id": "candidate:585b2fa5f2194c96",
       "file": "src/AdminDashboard.tsx",
-      "line": 3477,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:a8cc5d37d4498aef",
-      "file": "src/AdminDashboard.tsx",
-      "line": 3555,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:5b1b22a890714468",
-      "file": "src/AdminDashboard.tsx",
-      "line": 3565,
-      "element": "a",
-      "classification": "definite",
-      "evidence": [
-        "a[href]"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:1de3a11e9178241a",
-      "file": "src/AdminDashboard.tsx",
-      "line": 3567,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:0267e13bf071a85f",
-      "file": "src/AdminDashboard.tsx",
-      "line": 3580,
+      "line": 3475,
       "element": "input",
       "classification": "definite",
       "evidence": [
         "native:input"
       ],
       "identified": true,
+      "identity": "admin.gauntlet.kills",
       "disposition": "identified"
     },
     {
-      "id": "candidate:4b7538508723b8b4",
+      "id": "candidate:ab1e0228a7b0fc8b",
       "file": "src/AdminDashboard.tsx",
-      "line": 3581,
+      "line": 3478,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.gauntlet.publish",
       "disposition": "identified"
     },
     {
-      "id": "candidate:d96208cb33fbd33b",
+      "id": "candidate:a8cc5d37d4498aef",
+      "file": "src/AdminDashboard.tsx",
+      "line": 3556,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "admin.spotlight.refresh",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:5b1b22a890714468",
+      "file": "src/AdminDashboard.tsx",
+      "line": 3566,
+      "element": "a",
+      "classification": "definite",
+      "evidence": [
+        "a[href]"
+      ],
+      "identified": true,
+      "identity": "admin.spotlight.watch-pinned",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:1de3a11e9178241a",
+      "file": "src/AdminDashboard.tsx",
+      "line": 3568,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "admin.spotlight.clear-pin",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:0267e13bf071a85f",
+      "file": "src/AdminDashboard.tsx",
+      "line": 3581,
+      "element": "input",
+      "classification": "definite",
+      "evidence": [
+        "native:input"
+      ],
+      "identified": true,
+      "identity": "admin.spotlight.run-id",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:4b7538508723b8b4",
       "file": "src/AdminDashboard.tsx",
       "line": 3582,
       "element": "button",
@@ -4852,142 +5187,154 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.spotlight.inspect-by-id",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:d96208cb33fbd33b",
+      "file": "src/AdminDashboard.tsx",
+      "line": 3583,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "admin.spotlight.pin-by-id",
       "disposition": "identified"
     },
     {
       "id": "candidate:d9ac66b115328bdb",
       "file": "src/AdminDashboard.tsx",
-      "line": 3596,
+      "line": 3597,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "admin.spotlight.watch-run-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:64f4c38ed9e3ddf7",
       "file": "src/AdminDashboard.tsx",
-      "line": 3597,
+      "line": 3598,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.spotlight.pin-run-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:8ce248e0134fb095",
       "file": "src/AdminDashboard.tsx",
-      "line": 3630,
+      "line": 3631,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.login.sign-out",
       "disposition": "identified"
     },
     {
       "id": "candidate:e2c0996ea0acb3c8",
       "file": "src/AdminDashboard.tsx",
-      "line": 3635,
+      "line": 3636,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.login.sign-in",
       "disposition": "identified"
     },
     {
       "id": "candidate:4a7baf91dbe45777",
       "file": "src/AdminDashboard.tsx",
-      "line": 3639,
+      "line": 3640,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.login.back-to-game",
       "disposition": "identified"
     },
     {
       "id": "candidate:3d1e749876cb905b",
       "file": "src/AdminDashboard.tsx",
-      "line": 3705,
+      "line": 3706,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.inbox.filter-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:c688f988a6394e33",
       "file": "src/AdminDashboard.tsx",
-      "line": 3737,
+      "line": 3738,
       "element": "textarea",
       "classification": "definite",
       "evidence": [
         "native:textarea"
       ],
       "identified": true,
+      "identity": "admin.inbox.reply-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:721031ba68dc6317",
       "file": "src/AdminDashboard.tsx",
-      "line": 3746,
+      "line": 3747,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.inbox.save-reply-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:9767fc47932c4380",
       "file": "src/AdminDashboard.tsx",
-      "line": 3750,
+      "line": 3751,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.inbox.reopen-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:cb4da0ed93c4d3ca",
       "file": "src/AdminDashboard.tsx",
-      "line": 3753,
+      "line": 3754,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.inbox.archive-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:02ed9b506afc7b38",
-      "file": "src/AdminDashboard.tsx",
-      "line": 3833,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:ec836ef527475fda",
       "file": "src/AdminDashboard.tsx",
       "line": 3834,
       "element": "button",
@@ -4996,10 +5343,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-inbox",
       "disposition": "identified"
     },
     {
-      "id": "candidate:1fa29c170e219f91",
+      "id": "candidate:ec836ef527475fda",
       "file": "src/AdminDashboard.tsx",
       "line": 3835,
       "element": "button",
@@ -5008,10 +5356,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-insights",
       "disposition": "identified"
     },
     {
-      "id": "candidate:018fe43c6d97d69d",
+      "id": "candidate:1fa29c170e219f91",
       "file": "src/AdminDashboard.tsx",
       "line": 3836,
       "element": "button",
@@ -5020,10 +5369,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-daily",
       "disposition": "identified"
     },
     {
-      "id": "candidate:e2c422fce10d6bd2",
+      "id": "candidate:018fe43c6d97d69d",
       "file": "src/AdminDashboard.tsx",
       "line": 3837,
       "element": "button",
@@ -5032,10 +5382,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-weekly",
       "disposition": "identified"
     },
     {
-      "id": "candidate:d2019296696169ca",
+      "id": "candidate:e2c422fce10d6bd2",
       "file": "src/AdminDashboard.tsx",
       "line": 3838,
       "element": "button",
@@ -5044,10 +5395,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-spotlight",
       "disposition": "identified"
     },
     {
-      "id": "candidate:34aa567bb5c019be",
+      "id": "candidate:d2019296696169ca",
       "file": "src/AdminDashboard.tsx",
       "line": 3839,
       "element": "button",
@@ -5056,10 +5408,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-balance",
       "disposition": "identified"
     },
     {
-      "id": "candidate:b577b01f4b089d54",
+      "id": "candidate:34aa567bb5c019be",
       "file": "src/AdminDashboard.tsx",
       "line": 3840,
       "element": "button",
@@ -5068,10 +5421,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-towers",
       "disposition": "identified"
     },
     {
-      "id": "candidate:a86afb055cb2c125",
+      "id": "candidate:b577b01f4b089d54",
       "file": "src/AdminDashboard.tsx",
       "line": 3841,
       "element": "button",
@@ -5080,10 +5434,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-telemetry",
       "disposition": "identified"
     },
     {
-      "id": "candidate:ed7d2e49a731f955",
+      "id": "candidate:a86afb055cb2c125",
       "file": "src/AdminDashboard.tsx",
       "line": 3842,
       "element": "button",
@@ -5092,10 +5447,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-explore",
       "disposition": "identified"
     },
     {
-      "id": "candidate:cf812dba9f17a140",
+      "id": "candidate:ed7d2e49a731f955",
       "file": "src/AdminDashboard.tsx",
       "line": 3843,
       "element": "button",
@@ -5104,10 +5460,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-overview",
       "disposition": "identified"
     },
     {
-      "id": "candidate:a858307b8fc6c595",
+      "id": "candidate:cf812dba9f17a140",
       "file": "src/AdminDashboard.tsx",
       "line": 3844,
       "element": "button",
@@ -5116,10 +5473,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-journey",
       "disposition": "identified"
     },
     {
-      "id": "candidate:1ed5bcdf2dc2b8f7",
+      "id": "candidate:a858307b8fc6c595",
       "file": "src/AdminDashboard.tsx",
       "line": 3845,
       "element": "button",
@@ -5128,10 +5486,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-combat",
       "disposition": "identified"
     },
     {
-      "id": "candidate:0cd1efa169d84a02",
+      "id": "candidate:1ed5bcdf2dc2b8f7",
       "file": "src/AdminDashboard.tsx",
       "line": 3846,
       "element": "button",
@@ -5140,10 +5499,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-systems",
       "disposition": "identified"
     },
     {
-      "id": "candidate:b307a4f51f5fa050",
+      "id": "candidate:0cd1efa169d84a02",
       "file": "src/AdminDashboard.tsx",
       "line": 3847,
       "element": "button",
@@ -5152,22 +5512,24 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-freeplay",
       "disposition": "identified"
     },
     {
-      "id": "candidate:861f4e72e58d7000",
+      "id": "candidate:b307a4f51f5fa050",
       "file": "src/AdminDashboard.tsx",
-      "line": 3851,
+      "line": 3848,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.nav.tab-ux-perf",
       "disposition": "identified"
     },
     {
-      "id": "candidate:16e96203b975aebe",
+      "id": "candidate:861f4e72e58d7000",
       "file": "src/AdminDashboard.tsx",
       "line": 3852,
       "element": "button",
@@ -5176,6 +5538,20 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "admin.topbar.sign-out",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:16e96203b975aebe",
+      "file": "src/AdminDashboard.tsx",
+      "line": 3853,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "admin.topbar.exit",
       "disposition": "identified"
     },
     {
@@ -5188,6 +5564,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.age-gate.enter",
       "disposition": "identified"
     },
     {
@@ -5200,6 +5577,7 @@
         "native:select"
       ],
       "identified": true,
+      "identity": "app.age-gate.birth-month",
       "disposition": "identified"
     },
     {
@@ -5212,6 +5590,7 @@
         "native:select"
       ],
       "identified": true,
+      "identity": "app.age-gate.birth-year",
       "disposition": "identified"
     },
     {
@@ -5224,6 +5603,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.age-gate.confirm",
       "disposition": "identified"
     },
     {
@@ -5236,22 +5616,11 @@
         "a[href]"
       ],
       "identified": true,
+      "identity": "app.age-gate.privacy-link",
       "disposition": "identified"
     },
     {
       "id": "candidate:b04702c49c7c2f90",
-      "file": "src/App.tsx",
-      "line": 262,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:1f0012b58d94c0b4",
       "file": "src/App.tsx",
       "line": 263,
       "element": "button",
@@ -5260,18 +5629,33 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.update-toast.reload",
       "disposition": "identified"
     },
     {
-      "id": "candidate:ae0b629bf511a140",
+      "id": "candidate:1f0012b58d94c0b4",
       "file": "src/App.tsx",
-      "line": 279,
+      "line": 264,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "app.update-toast.dismiss",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:ae0b629bf511a140",
+      "file": "src/App.tsx",
+      "line": 280,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "app.comeback.resume",
       "disposition": "identified"
     },
     {
@@ -5284,6 +5668,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.bestiary.close",
       "disposition": "identified"
     },
     {
@@ -5296,6 +5681,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.bestiary.filter-*",
       "disposition": "identified"
     },
     {
@@ -5308,6 +5694,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "game.ghost.open",
       "disposition": "identified"
     },
     {
@@ -5320,6 +5707,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "game.ghost.close",
       "disposition": "identified"
     },
     {
@@ -5332,6 +5720,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "game.ghost.profile-*",
       "disposition": "identified"
     },
     {
@@ -5344,6 +5733,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "ui.dossier-share.share",
       "disposition": "identified"
     },
     {
@@ -5356,6 +5746,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "ui.dossier-share.copy-card",
       "disposition": "identified"
     },
     {
@@ -5368,6 +5759,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "ui.dossier-share.copy-link",
       "disposition": "identified"
     },
     {
@@ -5380,58 +5772,37 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "ui.dossier-share.save-png",
       "disposition": "identified"
     },
     {
       "id": "candidate:22c9ff50dbfcff86",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1254,
+      "line": 1266,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.hud.abort",
       "disposition": "identified"
     },
     {
       "id": "candidate:ca55b831313194d2",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1299,
+      "line": 1311,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.hud.auto-next",
       "disposition": "identified"
     },
     {
       "id": "candidate:cfe8ae652e8a310f",
-      "file": "src/game-ui/GameScreen.tsx",
-      "line": 1307,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:ca9ff96b58855a87",
-      "file": "src/game-ui/GameScreen.tsx",
-      "line": 1312,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:c99d37acfabbf331",
       "file": "src/game-ui/GameScreen.tsx",
       "line": 1319,
       "element": "button",
@@ -5440,402 +5811,462 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "game.hud.speed-*",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:ca9ff96b58855a87",
+      "file": "src/game-ui/GameScreen.tsx",
+      "line": 1324,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "game.hud.pause",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:c99d37acfabbf331",
+      "file": "src/game-ui/GameScreen.tsx",
+      "line": 1331,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "game.hud.sound",
       "disposition": "identified"
     },
     {
       "id": "candidate:87f3aeff496250e7",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1327,
+      "line": 1339,
       "element": "canvas",
       "classification": "review-required",
       "evidence": [
         "handler:onClick"
       ],
       "identified": true,
+      "identity": "game.board.canvas",
       "disposition": "identified"
     },
     {
       "id": "candidate:c8c82dc62f67690a",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1345,
+      "line": 1357,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.abilities.cast-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:c2bd76188e8def7c",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1387,
+      "line": 1399,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.hud.launch-wave",
       "disposition": "identified"
     },
     {
       "id": "candidate:49ec2e58a7e6df54",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1400,
+      "line": 1412,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.coach.skip",
       "disposition": "identified"
     },
     {
       "id": "candidate:c5ba6c169edd2e00",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1427,
+      "line": 1439,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.cloak-tip.dismiss",
       "disposition": "identified"
     },
     {
       "id": "candidate:8934831f9384a9ec",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1460,
+      "line": 1472,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.unlock.deploy",
       "disposition": "identified"
     },
     {
       "id": "candidate:b5e738cd4a01d004",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1501,
+      "line": 1513,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.sidebar.expand",
       "disposition": "identified"
     },
     {
       "id": "candidate:ce0576210d4e91ba",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1535,
+      "line": 1547,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.freeplay.reopen",
       "disposition": "identified"
     },
     {
       "id": "candidate:9a4c1dedc11478d3",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1545,
+      "line": 1557,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.freeplay.hide",
       "disposition": "identified"
     },
     {
       "id": "candidate:d31c2b0db6bb9dc2",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1573,
+      "line": 1585,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.freeplay.risk-accept",
       "disposition": "identified"
     },
     {
       "id": "candidate:a2c08bc205a26e1b",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1574,
+      "line": 1586,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.freeplay.risk-skip",
       "disposition": "identified"
     },
     {
       "id": "candidate:30853ec013f2af96",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1578,
+      "line": 1590,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.freeplay.bank",
       "disposition": "identified"
     },
     {
       "id": "candidate:217f430c256ba529",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1597,
+      "line": 1609,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.freeplay-contract.select-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:514cb20408c3773e",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1604,
+      "line": 1616,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.freeplay-contract.back",
       "disposition": "identified"
     },
     {
       "id": "candidate:c694dc690db5229f",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1618,
+      "line": 1630,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.freeplay-relic.select-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:ef5bc1e8a15bd2c1",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1637,
+      "line": 1649,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.gauntlet-relic.select-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:633f17ee146208a2",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1662,
+      "line": 1674,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.briefing.acknowledge",
       "disposition": "identified"
     },
     {
       "id": "candidate:ca47075f4bd67584",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1691,
+      "line": 1703,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.veteran-intro.acknowledge",
       "disposition": "identified"
     },
     {
       "id": "candidate:831fbe10185af1c3",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1700,
+      "line": 1712,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.hud.music",
       "disposition": "identified"
     },
     {
       "id": "candidate:7cf16e7393cb57cd",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1988,
+      "line": 2000,
       "element": "input",
       "classification": "definite",
       "evidence": [
         "native:input"
       ],
       "identified": true,
+      "identity": "game.debrief.callsign",
       "disposition": "identified"
     },
     {
       "id": "candidate:d20f20c197e4b862",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1990,
+      "line": 2002,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.debrief.submit-score",
       "disposition": "identified"
     },
     {
       "id": "candidate:334da5a95870d952",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2035,
+      "line": 2047,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.result.action-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:09aead6627d4888b",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2072,
+      "line": 2084,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.shop.collapse",
       "disposition": "identified"
     },
     {
       "id": "candidate:ff7946de7564f1f1",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2076,
+      "line": 2088,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.shop.mode-standard",
       "disposition": "identified"
     },
     {
       "id": "candidate:322211c362b191b3",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2078,
+      "line": 2090,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.shop.mode-veteran",
       "disposition": "identified"
     },
     {
       "id": "candidate:4ca03d6b6a240493",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2089,
+      "line": 2101,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.shop.tower-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:3c4c41979d765ca1",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2102,
+      "line": 2114,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.shop.tower-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:cb59b9c37d681fe9",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2201,
+      "line": 2213,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.upgrade.buy-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:2014a5594cf5e606",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2229,
+      "line": 2241,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.upgrade.back",
       "disposition": "identified"
     },
     {
       "id": "candidate:fdcb450d610b702f",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2230,
+      "line": 2242,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.upgrade.collapse",
       "disposition": "identified"
     },
     {
       "id": "candidate:9c98e03e28243c0a",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2265,
+      "line": 2277,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.upgrade.target-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:fd9e4c7a854799b8",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2275,
+      "line": 2287,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.upgrade.target-filter-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:0533f67cbea56662",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2290,
+      "line": 2302,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "game.upgrade.sell",
       "disposition": "identified"
     },
     {
@@ -5848,6 +6279,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.how-to-play.done",
       "disposition": "identified"
     },
     {
@@ -5860,6 +6292,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.settings.toggle",
       "disposition": "identified"
     },
     {
@@ -5872,6 +6305,7 @@
         "native:select"
       ],
       "identified": true,
+      "identity": "menu.settings.music-pack",
       "disposition": "identified"
     },
     {
@@ -5884,46 +6318,37 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.settings.done",
       "disposition": "identified"
     },
     {
       "id": "candidate:12bee9640c42b47e",
       "file": "src/main.tsx",
-      "line": 48,
+      "line": 49,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "app.error-boundary.reload",
       "disposition": "identified"
     },
     {
       "id": "candidate:9ae044684727ea51",
       "file": "src/menu/LeaderboardTab.tsx",
-      "line": 32,
+      "line": 33,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "menu.leaderboard.watch-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:8af60954eaedae45",
-      "file": "src/menu/LeaderboardTab.tsx",
-      "line": 108,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:85019b3786d2af17",
       "file": "src/menu/LeaderboardTab.tsx",
       "line": 109,
       "element": "button",
@@ -5932,10 +6357,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.leaderboard.mode-campaign",
       "disposition": "identified"
     },
     {
-      "id": "candidate:89bb30f755cd2b35",
+      "id": "candidate:85019b3786d2af17",
       "file": "src/menu/LeaderboardTab.tsx",
       "line": 110,
       "element": "button",
@@ -5944,10 +6370,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.leaderboard.mode-freeplay",
       "disposition": "identified"
     },
     {
-      "id": "candidate:0a668504194567aa",
+      "id": "candidate:89bb30f755cd2b35",
       "file": "src/menu/LeaderboardTab.tsx",
       "line": 111,
       "element": "button",
@@ -5956,10 +6383,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.leaderboard.mode-daily",
       "disposition": "identified"
     },
     {
-      "id": "candidate:a476c493fa745997",
+      "id": "candidate:0a668504194567aa",
       "file": "src/menu/LeaderboardTab.tsx",
       "line": 112,
       "element": "button",
@@ -5968,178 +6396,193 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.leaderboard.mode-weekly",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:a476c493fa745997",
+      "file": "src/menu/LeaderboardTab.tsx",
+      "line": 113,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "menu.leaderboard.mode-gauntlet",
       "disposition": "identified"
     },
     {
       "id": "candidate:f5554fabafe74ce4",
       "file": "src/menu/MainMenu.tsx",
-      "line": 126,
+      "line": 127,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "menu.commander.replay-of-day-watch",
       "disposition": "identified"
     },
     {
       "id": "candidate:f749ad80f4e52540",
       "file": "src/menu/MainMenu.tsx",
-      "line": 136,
+      "line": 137,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.commander.rank",
       "disposition": "identified"
     },
     {
       "id": "candidate:08be14ed314d1e62",
       "file": "src/menu/MainMenu.tsx",
-      "line": 176,
+      "line": 177,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.weekly-ops.yakkob",
       "disposition": "identified"
     },
     {
       "id": "candidate:2f8453d745f4ccd3",
       "file": "src/menu/MainMenu.tsx",
-      "line": 188,
+      "line": 189,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.weekly-ops.weekly-mutation",
       "disposition": "identified"
     },
     {
       "id": "candidate:d43fe0fb281c631a",
       "file": "src/menu/MainMenu.tsx",
-      "line": 199,
+      "line": 200,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.weekly-ops.champion-gauntlet",
       "disposition": "identified"
     },
     {
       "id": "candidate:e3b8456ba9fde1cc",
       "file": "src/menu/MainMenu.tsx",
-      "line": 210,
+      "line": 211,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.weekly-ops.gauntlet-protocol",
       "disposition": "identified"
     },
     {
       "id": "candidate:857b684e7fe4bade",
       "file": "src/menu/MainMenu.tsx",
-      "line": 362,
+      "line": 363,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.atlas.map-node-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:10b25d304e7b874f",
       "file": "src/menu/MainMenu.tsx",
-      "line": 402,
+      "line": 403,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.atlas.weekly-ops-beacon",
       "disposition": "identified"
     },
     {
       "id": "candidate:83e949a263fdcf0e",
       "file": "src/menu/MainMenu.tsx",
-      "line": 440,
+      "line": 441,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.dock.tab-protocols",
       "disposition": "identified"
     },
     {
       "id": "candidate:525cf60a3d6ef65b",
       "file": "src/menu/MainMenu.tsx",
-      "line": 447,
+      "line": 448,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.dock.tab-challenges",
       "disposition": "identified"
     },
     {
       "id": "candidate:e1030f9e49f79bd0",
       "file": "src/menu/MainMenu.tsx",
-      "line": 466,
+      "line": 467,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.dock.protocol-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:498742c9ade025c7",
       "file": "src/menu/MainMenu.tsx",
-      "line": 475,
+      "line": 476,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.dock.protocol-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:64bd2472f2e7a4f1",
       "file": "src/menu/MainMenu.tsx",
-      "line": 492,
+      "line": 493,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.dock.daily-challenge",
       "disposition": "identified"
     },
     {
       "id": "candidate:febc25be5786d43d",
-      "file": "src/menu/MainMenu.tsx",
-      "line": 571,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:94161dccf36928ad",
       "file": "src/menu/MainMenu.tsx",
       "line": 572,
       "element": "button",
@@ -6148,10 +6591,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.tabs.deploy",
       "disposition": "identified"
     },
     {
-      "id": "candidate:e52abe2375cac8f1",
+      "id": "candidate:94161dccf36928ad",
       "file": "src/menu/MainMenu.tsx",
       "line": 573,
       "element": "button",
@@ -6160,150 +6604,176 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.tabs.leaderboard",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:e52abe2375cac8f1",
+      "file": "src/menu/MainMenu.tsx",
+      "line": 574,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "menu.tabs.operations",
       "disposition": "identified"
     },
     {
       "id": "candidate:1205b13681c25dfa",
       "file": "src/menu/MainMenu.tsx",
-      "line": 576,
+      "line": 577,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.utility.bestiary",
       "disposition": "identified"
     },
     {
       "id": "candidate:c0f7affb085109a0",
       "file": "src/menu/MainMenu.tsx",
-      "line": 582,
+      "line": 583,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.utility.help",
       "disposition": "identified"
     },
     {
       "id": "candidate:87e17bb81f3403b5",
       "file": "src/menu/MainMenu.tsx",
-      "line": 585,
+      "line": 586,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.utility.settings",
       "disposition": "identified"
     },
     {
       "id": "candidate:fe35c1c6e7616c53",
       "file": "src/menu/MainMenu.tsx",
-      "line": 614,
+      "line": 615,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.dossier.rank-strip",
       "disposition": "identified"
     },
     {
       "id": "candidate:e49fe88afe1ce776",
       "file": "src/menu/MainMenu.tsx",
-      "line": 690,
+      "line": 691,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "menu.deploy.privacy-link",
       "disposition": "identified"
     },
     {
       "id": "candidate:b73117ea8565ef2f",
       "file": "src/menu/MainMenu.tsx",
-      "line": 722,
+      "line": 723,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.deploy.launch",
       "disposition": "identified"
     },
     {
       "id": "candidate:1a879a0684bd65ee",
       "file": "src/menu/MainMenu.tsx",
-      "line": 779,
+      "line": 780,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "menu.footer.link-projects",
       "disposition": "identified"
     },
     {
       "id": "candidate:da85380d71dad377",
       "file": "src/menu/MainMenu.tsx",
-      "line": 781,
+      "line": 782,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "menu.footer.link-gatesai",
       "disposition": "identified"
     },
     {
       "id": "candidate:166a27f6dd19e5b9",
       "file": "src/menu/MainMenu.tsx",
-      "line": 783,
+      "line": 784,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "menu.footer.link-fathom",
       "disposition": "identified"
     },
     {
       "id": "candidate:4ec88271ba8b4bca",
       "file": "src/menu/MainMenu.tsx",
-      "line": 785,
+      "line": 786,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "menu.footer.link-agent-handles",
       "disposition": "identified"
     },
     {
       "id": "candidate:d9d28849ced8c3ac",
       "file": "src/menu/MainMenu.tsx",
-      "line": 787,
+      "line": 788,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "menu.footer.link-n2k-almanac",
       "disposition": "identified"
     },
     {
       "id": "candidate:fea1bc3bfde76581",
       "file": "src/menu/MainMenu.tsx",
-      "line": 789,
+      "line": 790,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "menu.footer.link-github",
       "disposition": "identified"
     },
     {
@@ -6316,6 +6786,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.commander.yakkob-dwarf",
       "disposition": "identified"
     },
     {
@@ -6328,6 +6799,7 @@
         "handler:onClick"
       ],
       "identified": true,
+      "identity": "ui.modal.backdrop",
       "disposition": "identified"
     },
     {
@@ -6342,144 +6814,156 @@
         "handler:onKeyDown"
       ],
       "identified": true,
+      "identity": "ui.modal.dialog-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:1cdb747ce225e35e",
       "file": "src/OperationsBoard.tsx",
-      "line": 106,
+      "line": 107,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.ops.palette-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:6a8b07abf9995f2b",
       "file": "src/OperationsBoard.tsx",
-      "line": 155,
+      "line": 156,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.ops.claim-all",
       "disposition": "identified"
     },
     {
       "id": "candidate:6c1e3438f5bc41b9",
       "file": "src/OperationsBoard.tsx",
-      "line": 196,
+      "line": 197,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "menu.ops.claim-*",
       "disposition": "identified"
     },
     {
       "id": "candidate:ad9f961036e789e1",
       "file": "src/PrivacyView.tsx",
-      "line": 80,
+      "line": 82,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "privacy.page.back",
       "disposition": "identified"
     },
     {
       "id": "candidate:bf55007e2c97f13c",
       "file": "src/PrivacyView.tsx",
-      "line": 140,
+      "line": 154,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "privacy.controls.opt-out",
       "disposition": "identified"
     },
     {
       "id": "candidate:1cb9fab54ff458cd",
       "file": "src/PrivacyView.tsx",
-      "line": 150,
+      "line": 164,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "privacy.controls.export",
       "disposition": "identified"
     },
     {
       "id": "candidate:454608b48fa56dd1",
       "file": "src/PrivacyView.tsx",
-      "line": 162,
+      "line": 177,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "privacy.controls.delete",
       "disposition": "identified"
     },
     {
       "id": "candidate:a4a9085705678c45",
       "file": "src/ReplayViewer.tsx",
-      "line": 536,
+      "line": 537,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "replay.viewer.return",
       "disposition": "identified"
     },
     {
       "id": "candidate:e5463f6849b4cbcb",
       "file": "src/ReplayViewer.tsx",
-      "line": 941,
+      "line": 942,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "replay.viewer.exit",
       "disposition": "identified"
     },
     {
       "id": "candidate:aab92e02e4fc0a44",
       "file": "src/ReplayViewer.tsx",
-      "line": 947,
+      "line": 948,
       "element": "a",
       "classification": "definite",
       "evidence": [
         "a[href]"
       ],
       "identified": true,
+      "identity": "replay.viewer.next-leg",
       "disposition": "identified"
     },
     {
       "id": "candidate:aa6846a495adcdf2",
       "file": "src/ReplayViewer.tsx",
-      "line": 993,
+      "line": 994,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "replay.hint.dismiss",
       "disposition": "identified"
     },
     {
       "id": "candidate:cd3430c2a1f66921",
       "file": "src/ReplayViewer.tsx",
-      "line": 998,
+      "line": 999,
       "element": "div",
       "classification": "review-required",
       "evidence": [
@@ -6489,22 +6973,11 @@
         "handler:onPointerDown"
       ],
       "identified": true,
+      "identity": "replay.timeline.scrubber",
       "disposition": "identified"
     },
     {
       "id": "candidate:1dfc155c2aef3070",
-      "file": "src/ReplayViewer.tsx",
-      "line": 1022,
-      "element": "button",
-      "classification": "definite",
-      "evidence": [
-        "native:button"
-      ],
-      "identified": true,
-      "disposition": "identified"
-    },
-    {
-      "id": "candidate:e5f9fba6fc310670",
       "file": "src/ReplayViewer.tsx",
       "line": 1023,
       "element": "button",
@@ -6513,10 +6986,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "replay.controls.previous",
       "disposition": "identified"
     },
     {
-      "id": "candidate:1b7b37cd5b34b065",
+      "id": "candidate:e5f9fba6fc310670",
       "file": "src/ReplayViewer.tsx",
       "line": 1024,
       "element": "button",
@@ -6525,10 +6999,11 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "replay.controls.play",
       "disposition": "identified"
     },
     {
-      "id": "candidate:fd9fb70eccc18db7",
+      "id": "candidate:1b7b37cd5b34b065",
       "file": "src/ReplayViewer.tsx",
       "line": 1025,
       "element": "button",
@@ -6537,18 +7012,33 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "replay.controls.next",
       "disposition": "identified"
     },
     {
-      "id": "candidate:26d61b95e3933dfa",
+      "id": "candidate:fd9fb70eccc18db7",
       "file": "src/ReplayViewer.tsx",
-      "line": 1028,
+      "line": 1026,
       "element": "button",
       "classification": "definite",
       "evidence": [
         "native:button"
       ],
       "identified": true,
+      "identity": "replay.controls.restart",
+      "disposition": "identified"
+    },
+    {
+      "id": "candidate:26d61b95e3933dfa",
+      "file": "src/ReplayViewer.tsx",
+      "line": 1029,
+      "element": "button",
+      "classification": "definite",
+      "evidence": [
+        "native:button"
+      ],
+      "identified": true,
+      "identity": "replay.controls.speed-*",
       "disposition": "identified"
     },
     {
@@ -6561,6 +7051,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "ui.map-theme-picker.theme-*",
       "disposition": "identified"
     },
     {
@@ -6573,6 +7064,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.ai-help.new-chat",
       "disposition": "identified"
     },
     {
@@ -6585,6 +7077,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.ai-help.close",
       "disposition": "identified"
     },
     {
@@ -6597,6 +7090,7 @@
         "handler:onSubmit"
       ],
       "identified": true,
+      "identity": "app.ai-help.form",
       "disposition": "identified"
     },
     {
@@ -6609,6 +7103,7 @@
         "native:input"
       ],
       "identified": true,
+      "identity": "app.ai-help.question",
       "disposition": "identified"
     },
     {
@@ -6621,6 +7116,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.ai-help.send",
       "disposition": "identified"
     },
     {
@@ -6633,6 +7129,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.ai-help.toggle",
       "disposition": "identified"
     },
     {
@@ -6645,6 +7142,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.feedback.close",
       "disposition": "identified"
     },
     {
@@ -6657,6 +7155,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.feedback.tab-inbox",
       "disposition": "identified"
     },
     {
@@ -6669,6 +7168,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.feedback.tab-send",
       "disposition": "identified"
     },
     {
@@ -6681,6 +7181,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.feedback.check-replies",
       "disposition": "identified"
     },
     {
@@ -6693,6 +7194,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.feedback.dismiss-*",
       "disposition": "identified"
     },
     {
@@ -6705,6 +7207,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.feedback.restore-dismissed",
       "disposition": "identified"
     },
     {
@@ -6717,6 +7220,7 @@
         "native:textarea"
       ],
       "identified": true,
+      "identity": "app.feedback.message",
       "disposition": "identified"
     },
     {
@@ -6729,6 +7233,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.feedback.send",
       "disposition": "identified"
     },
     {
@@ -6741,6 +7246,7 @@
         "native:button"
       ],
       "identified": true,
+      "identity": "app.feedback.toggle",
       "disposition": "identified"
     }
   ],

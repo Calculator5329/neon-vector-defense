@@ -6,11 +6,13 @@
 // Contract (do not drift):
 //   localStorage 'nvd-consent-v1' = { ageBand, birthYear?, sell, gpc, ts }
 //   consentTier() === 'full'  iff  ageBand==='adult' && sell!=='optout' && !gpc
-//   canWriteAnalytics()       === consentTier()==='full'   (gates heavy writes + telemetry)
+//   canWriteAnalytics()       requires full consent and a non-portal build
 //   canSubmitScore()          === ageBand==='adult'        (under-13 may PLAY, never post)
 //   run replay is gated on canSubmitScore (score-tier), NOT canWriteAnalytics, so a
 //   privacy-conscious adult (opted out of sale / GPC on) can still post a verifiable score.
 //   under-13 => permanent restricted COPPA-safe path; 'unknown' => restricted until answered.
+
+import { IS_PORTAL_BUILD } from './portal';
 
 const KEY = 'nvd-consent-v1';
 
@@ -137,7 +139,7 @@ export function consentTier(): ConsentTier {
 
 /** Gate for heavy analytics writes: runCheckpoints, runAnalytics, AND telemetry. */
 export function canWriteAnalytics(): boolean {
-  return consentTier() === 'full';
+  return !IS_PORTAL_BUILD && consentTier() === 'full';
 }
 
 /** Gate for posting to any public leaderboard, persisting a callsign, AND the run replay

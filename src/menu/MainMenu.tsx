@@ -688,7 +688,7 @@ export function MainMenu(props: {
       {tab === 'deploy' && <div className="deploy-bar">
         <div className="deploy-bar-inner">
           <div className="menu-legal">
-            {!IS_PORTAL_BUILD && <a href={appUrl('?view=privacy')} data-testid="menu.deploy.privacy-link">Privacy &amp; Data Choices</a>}
+            <a href={appUrl('?view=privacy')} data-testid="menu.deploy.privacy-link">Privacy &amp; Data Choices</a>
           </div>
           <div className="deploy-bar-sel">
             <span className="dbar-label">DEPLOYING TO</span>
@@ -760,7 +760,7 @@ export function MainMenu(props: {
           </button>
         </div>
       </div>}
-      <footer
+      {!IS_PORTAL_BUILD && <footer
         className="more-by-ethan"
         aria-label="More by Ethan"
         style={{
@@ -788,7 +788,7 @@ export function MainMenu(props: {
         <a href="https://n2k-almanac-v3.web.app" data-testid="menu.footer.link-n2k-almanac" title="An equation almanac and solver for the N2K dice game, served from a compact binary file in a Web Worker." style={{ color: 'var(--accent)' }}>N2K Almanac</a>{' '}
         ·{' '}
         <a href="https://github.com/Calculator5329" data-testid="menu.footer.link-github" style={{ color: 'var(--accent)' }}>GitHub</a>
-      </footer>
+      </footer>}
     </div>
   );
 }

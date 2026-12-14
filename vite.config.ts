@@ -1,5 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react-swc';
+import { cpSync } from 'node:fs';
+import { join } from 'node:path';
 
 // Only a missing sibling checkout ("Cannot find package 'agent-handles' ...").
 // A file missing inside a present checkout reports "Cannot find module
@@ -43,7 +45,7 @@ const BASE_CSP = [
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob:",
   "media-src 'self'",
-  "connect-src 'self' https://*.googleapis.com https://accounts.google.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://*.workers.dev",
+  "connect-src 'self' https://*.googleapis.com https://accounts.google.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net",
   "frame-src https://www.google.com/recaptcha/ https://apis.google.com https://accounts.google.com https://*.firebaseapp.com",
   "manifest-src 'self'",
   "worker-src 'self'",
@@ -83,6 +85,18 @@ export default defineConfig(async () => ({
     },
     {
       name: 'nvd-portal-csp',
+      apply: 'build',
+      generateBundle(_options, bundle) {
+        // Keep validation, omit its developer-only index from the portal archive.
+        if (PORTAL !== 'none') delete bundle['testid-registry.json'];
+      },
+      writeBundle({ dir }) {
+        if (PORTAL === 'none' || !dir) return;
+        // Keep local admin reports and simulation exports out of player uploads.
+        for (const entry of ['art', 'audio', 'fonts', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'site.webmanifest', 'sw.js']) {
+          cpSync(join('public', entry), join(dir, entry), { recursive: true });
+        }
+      },
       transformIndexHtml() {
         if (PORTAL === 'none') return [];
         return [{
@@ -98,8 +112,12 @@ export default defineConfig(async () => ({
   ],
   define: {
     __BUILD_TAG__: JSON.stringify(BUILD_TAG),
+    // Firebase reads the Vite environment object. Keep even unused helper
+    // URLs out of portal uploads, where external resources need review.
+    ...(PORTAL === 'none' ? {} : { 'import.meta.env.VITE_AI_HELP_URL': '""' }),
   },
   build: {
+    copyPublicDir: PORTAL === 'none',
     rollupOptions: {
       output: {
         manualChunks(id) {

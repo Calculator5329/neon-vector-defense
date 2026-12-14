@@ -1,4 +1,5 @@
 import { appUrl } from './appUrl';
+import { IS_PORTAL_BUILD } from './game/portal';
 import { useState } from 'react';
 import { consentState, setSell, gpcActive, resetConsent } from './game/consent';
 import { sfx } from './game/sound';
@@ -80,8 +81,19 @@ export default function PrivacyView() {
       <div className="privacy-box">
         <button className="privacy-back" data-testid="privacy.page.back" onClick={() => { location.href = appUrl(); }}>← BACK TO GAME</button>
         <h1 className="privacy-title">PRIVACY POLICY</h1>
-        <p className="privacy-meta">Lantern 7 · last updated 2026 · US players</p>
+        <p className="privacy-meta">Lantern 7 · last updated 2026 · {IS_PORTAL_BUILD ? 'Portal players' : 'US players'}</p>
 
+        {IS_PORTAL_BUILD ? <section>
+          <h2>Playing on a portal</h2>
+          <p>This browser stores progress, settings, age choices and local IDs. The birth month
+            and year stay here. Players under 13 cannot post scores or request game ad breaks.</p>
+          <p>Google Firebase serves challenges, replays and rankings. It can receive network
+            information such as your IP address. For eligible players, the game uses anonymous
+            sign-in and saves replay actions, run IDs and progress needed to check scores.
+            Callsigns, submitted scores and replays can be public. Avoid real names.</p>
+          <p>Game analytics, AI help and feedback are off here. Your host receives loading
+            and play events and handles advertising under its own privacy policy.</p>
+        </section> : <>
         <section>
           <h2>The short version</h2>
           <p>Lantern 7 is a browser game. You don't make an account and we don't ask for
@@ -126,10 +138,11 @@ export default function PrivacyView() {
             callsign and no usage data collection at all.</p>
         </section>
 
+        </>}
         <section>
           <h2>Your choices (California / CCPA and everyone)</h2>
           <div className="privacy-controls">
-            <div className="privacy-control">
+            {!IS_PORTAL_BUILD && <div className="privacy-control">
               <div>
                 <div className="privacy-control-name">Do Not Sell or Share My Info</div>
                 <div className="privacy-control-sub">
@@ -141,7 +154,7 @@ export default function PrivacyView() {
               <button className={`privacy-toggle ${sold ? 'on' : ''}`} aria-pressed={sold} disabled={gpc} data-testid="privacy.controls.opt-out" onClick={toggleSell}>
                 {sold ? 'OPTED OUT' : 'OPT OUT'}
               </button>
-            </div>
+            </div>}
 
             <div className="privacy-control">
               <div>
@@ -157,6 +170,7 @@ export default function PrivacyView() {
                 <div className="privacy-control-sub">
                   {cleared
                     ? 'Done — local data for this browser has been erased.'
+                    : IS_PORTAL_BUILD ? 'Erase local progress and settings. This does not erase server records.'
                     : 'Erase all local game data, including progress, rank, cosmetics, privacy choices, and private feedback reply receipts. For anonymous server-record deletion, send a request with the in-game feedback button.'}
                 </div>
               </div>
@@ -170,8 +184,9 @@ export default function PrivacyView() {
 
         <section>
           <h2>Contact</h2>
-          <p>Use the in-game feedback button (✉) to reach the developer about anything, including a
-            data request.</p>
+          {IS_PORTAL_BUILD ? <p>For data requests, contact the portal’s support team and
+            identify the game as Lantern 7.</p> : <p>Use the in-game feedback button (✉) to reach the developer about anything, including a
+            data request.</p>}
         </section>
       </div>
     </div>

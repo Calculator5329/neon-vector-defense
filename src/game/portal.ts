@@ -31,11 +31,13 @@ export const PORTAL_DOC_URLS = {
   poki: 'https://sdk.poki.com/html5',
 } as const;
 
-const requestedPortal = import.meta.env.VITE_PORTAL;
+const requestedPortal = import.meta.env?.VITE_PORTAL;
 export const PORTAL_ID: PortalId = requestedPortal === 'crazygames' || requestedPortal === 'poki'
   ? requestedPortal
   : 'none';
 export const IS_PORTAL_BUILD = PORTAL_ID !== 'none';
+// Neither portal should mount the AI worker client or poll the feedback inbox.
+export const SUPPORT_WIDGETS_ENABLED = !IS_PORTAL_BUILD;
 
 type MaybePromise<T = void> = T | Promise<T>;
 
@@ -343,8 +345,8 @@ function errorMessage(error: unknown): string {
   return 'unknown_error';
 }
 
-export const portal: PortalAdapter = import.meta.env.VITE_PORTAL === 'crazygames'
+export const portal: PortalAdapter = PORTAL_ID === 'crazygames'
   ? new CrazyGamesPortal()
-  : import.meta.env.VITE_PORTAL === 'poki'
+  : PORTAL_ID === 'poki'
     ? new PokiPortal()
     : new NoopPortal();

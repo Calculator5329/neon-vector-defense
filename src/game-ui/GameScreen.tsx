@@ -56,7 +56,7 @@ import {
 } from '../game/gauntletProtocol';
 
 import { sfx, setMuted, isMuted, setMusic, isMusicOn, playBriefing, playSectorTheme } from '../game/sound';
-import { portal, type AdBreakResult, type AdBreakType } from '../game/portal';
+import { portal, SUPPORT_WIDGETS_ENABLED, type AdBreakResult, type AdBreakType } from '../game/portal';
 import DossierShare from '../DossierShare';
 import BotGhostHud from '../BotGhostHud';
 import Modal from '../Modal';
@@ -89,7 +89,7 @@ const GHOST_CURVES: GhostCurve[] = buildGhostCurves(GHOST_CURVES_RAW);
 const REWARDED_AD_BREAKS_ENABLED = false;
 const AD_BREAK_TIMEOUT_MS = 45_000;
 
-type AdBreakPlacement = 'gameover' | 'return_to_menu' | 'rewarded_stub';
+type AdBreakPlacement = 'gameover' | 'return_to_menu' | 'resume' | 'rewarded_stub';
 
 interface VeteranProjection {
   baseCost: number;
@@ -493,6 +493,9 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
 
   const requestPortalAdBreak = useCallback(async (type: AdBreakType, placement: AdBreakPlacement): Promise<AdBreakResult> => {
     if (!portal.isPortal) return skippedAdBreak(type, 'no_portal');
+    if (portal.portalId === 'poki' && type === 'midgame' && placement !== 'resume') {
+      return skippedAdBreak(type, 'not_resuming');
+    }
     if (type === 'rewarded' && !REWARDED_AD_BREAKS_ENABLED) return skippedAdBreak(type, 'rewarded_disabled');
 
     const payload = { adType: type, portal: portal.portalId, placement };
@@ -1014,6 +1017,15 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     return () => window.clearTimeout(id);
   }, [abortConfirm]);
 
+  const togglePause = useCallback(() => {
+    if (adBreakBusyRef.current) return;
+    game.paused = !game.paused;
+    game.recorder.recordControl(METRIC_EVENTS.FIRST_PAUSE, game.time);
+    // Poki wants the break only on the way back into play. The guard pauses
+    // synchronously and restores this requested state when the SDK finishes.
+    if (!game.paused && portal.portalId === 'poki') void requestPortalAdBreak('midgame', 'resume');
+  }, [game, requestPortalAdBreak]);
+
   // keyboard shortcuts
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -1073,8 +1085,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
           game.recorder.recordControl(METRIC_EVENTS.WAVE_LAUNCH_KEY);
           game.startWave();
         } else {
-          game.paused = !game.paused;
-          game.recorder.recordControl(METRIC_EVENTS.FIRST_PAUSE, game.time);
+          togglePause();
         }
       }
       const ab = { q: 'strike', w: 'chrono', e: 'overdrive', r: 'salvage', t: 'cascade', y: 'mirror', u: 'recalibrate' } as const;
@@ -1095,7 +1106,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [game, muted]);
+  }, [game, muted, togglePause]);
 
   const selected = selectedRef.current;
   const abortRisk = game.phase !== 'build' || game.wave > 0 || game.towers.length > 0 || game.totalKills > 0;
@@ -1242,7 +1253,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
         <b>Rotate for command view</b>
         <span>Landscape gives the lane, arsenal, and wave controls room to breathe.</span>
       </div>
-      {AI_HELP_ENABLED && (
+      {SUPPORT_WIDGETS_ENABLED && AI_HELP_ENABLED && (
         <AIHelpWidget
           placement="game"
           blocked={blockingOverlay}
@@ -1250,7 +1261,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
           getContext={() => buildAIHelpContext({ screen: 'game', map, diff, game, selectedTower: selectedRef.current })}
         />
       )}
-      <FeedbackWidget ctx="game" blocked={blockingOverlay} sideOpen={sideOpen} />
+      {SUPPORT_WIDGETS_ENABLED && <FeedbackWidget ctx="game" blocked={blockingOverlay} sideOpen={sideOpen} />}
       <div className="topbar" aria-label="Run status and controls">
         <button
           className={`tb-btn exit ${abortConfirm ? 'confirm' : ''}`}
@@ -1313,7 +1324,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
         <button className={`tb-btn ${game.paused ? 'on' : ''}`} data-testid="game.hud.pause"
           title={game.paused ? 'Resume game' : 'Pause game'}
           aria-label={game.paused ? 'Resume game' : 'Pause game'}
-          onClick={() => { game.paused = !game.paused; game.recorder.recordControl(METRIC_EVENTS.FIRST_PAUSE, game.time); sfx.click(); }}>
+          onClick={() => { togglePause(); sfx.click(); }}>
           {game.paused ? '▶' : '⏸'}
         </button>
         <MusicButton />
