@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern 7 · Store media</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080d18;color:#edf5ff;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+main,header,aside{max-width:1220px;margin:auto;padding:22px clamp(16px,4vw,52px)}
+header{padding-top:52px}h1{font-size:clamp(40px,7vw,86px);letter-spacing:-.065em;line-height:1;margin:8px 0 16px}
+h1 span,small,output,.kicker{color:#7bf3eb}p{margin:8px 0;max-width:68ch;color:#adbed6}
+.kicker,small{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}
+nav,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px}nav{margin-top:22px}
+a{color:#acd5ff;text-underline-offset:4px}nav a{margin-right:12px}
+aside{background:#101a2c;border-block:1px solid #283a53;padding-block:16px}
+button{cursor:pointer;border:1px solid #455b79;background:#15263e;color:#edf5ff;padding:9px 14px;font:inherit;font-size:14px;font-weight:600;border-radius:8px;min-height:42px}
+button:hover,button:focus-visible{border-color:#7bf3eb}button.primary{background:#7bf3eb;color:#071827}
+output{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;display:block;margin-top:12px;overflow-wrap:anywhere}
+section{margin:0 0 52px}h2{font-size:24px;letter-spacing:-.035em;margin:6px 0 17px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+article{min-width:0;background:#101a2c;border:1px solid #273951;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+article:has(:checked){border-color:#7bf3eb;box-shadow:0 0 0 1px #7bf3eb}
+img,video{display:block;max-width:100%;width:100%;height:auto}video{height:270px;background:#050812}
+label{cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px 14px 8px;font-weight:650;overflow-wrap:anywhere}
+input{width:19px;height:19px;accent-color:#7bf3eb;flex-shrink:0;margin:0}
+footer{display:flex;justify-content:space-between;align-items:center;padding:5px 14px 12px;gap:10px;color:#a8b7d0;font-size:14px}
+dialog{background:#080d18;border:1px solid #496681;color:white;width:96vw;height:94dvh;max-width:none;max-height:none;padding:0}
+dialog::backdrop{background:#040811e8}dialog .bar{padding:10px;justify-content:space-between;min-height:64px}
+#detail{height:calc(100% - 70px);overflow:auto}#detail>*{width:auto;max-width:none;height:auto;max-height:none;margin:auto}
+@media(max-width:840px){.grid{grid-template-columns:1fr}header{padding-top:28px}h2{font-size:21px}section{margin-bottom:32px}video{height:auto;max-height:66vh}}
+@media print{body,aside,output,h1,h1 span{background:white;color:black}h1{font-size:36px}main,nav,.bar,header p,.kicker,dialog{display:none}aside{border:0}}
+</style>
+</head>
+<body>
+<header>
+<div class="kicker">Portal media · 2026 / 12</div>
+<h1>Lantern <span>7</span></h1>
+<p>Choose one set for CrazyGames and a square tile for Poki. Strike matches the opening frames of all three videos. Compare each image at 1:1, then print the filenames for upload.</p>
+<nav><a href="#landscape">Covers</a><a href="#poki">Poki tiles</a><a href="#play">Screenshots</a><a href="#preview">Videos</a></nav>
+</header>
+<aside id="picks">
+<div class="bar"><strong id="count"></strong><button class="primary" id="recommended">Select Strike kit</button><button id="clear">Clear</button><button id="print">Print names</button></div>
+<output id="names" aria-live="polite"></output>
+</aside>
+<main>
+<div id="groups"></div>
+<a href="#picks">Back to selected files ↑</a>
+</main>
+<dialog id="viewer" aria-label="Native size preview">
+<div class="bar"><strong id="caption"></strong><button id="close">Close ×</button></div>
+<div id="detail"></div>
+</dialog>
+<script>
+const el=id=>document.getElementById(id)
+const styles=['strike','chase','crossfire']
+const groups=[
+ ['landscape','CrazyGames','Landscape covers',styles,'1920 × 1080'],
+ ['portrait','CrazyGames','Portrait covers',styles,'800 × 1200'],
+ ['square','CrazyGames','Square covers',styles,'800 × 800'],
+ ['poki','Poki','Text-free thumbnails',styles,'628 × 628'],
+ ['play','Poki application','Three gameplay captures',['reactor','orbital','cinder'],'1920 × 1080'],
+ ['preview','CrazyGames and Poki','Silent gameplay previews',['landscape','portrait','poki'],['1920 × 1080','1080 × 1620','1080 × 1080']]
+]
+const boxes=[]
+const key='lantern7-media-v1'
+let saved=[]
+try{saved=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
+function update(){
+ const picked=boxes.filter(b=>b.checked).map(b=>b.value)
+ el('count').textContent=picked.length+' selected'
+ el('names').textContent=picked.join('\n')||'Select any image or video below.'
+ try{localStorage.setItem(key,JSON.stringify(picked))}catch{}
+}
+for(const [id,portal,title,items,dimensions] of groups){
+ const section=document.createElement('section')
+ section.id=id
+ section.innerHTML='<small>'+portal+'</small><h2>'+title+'</h2><div class="grid"></div>'
+ el('groups').append(section)
+ items.forEach((item,i)=>{
+   const film=id==='preview', file=id+'-'+item+(film?'.mp4':id==='play'?'.png':'.jpg')
+   const size=Array.isArray(dimensions)?dimensions[i]:dimensions
+   const card=document.createElement('article')
+   const path='media/'+file
+   card.innerHTML=(film?'<video controls muted playsinline preload="metadata" src="'+path+'" poster="media/'+item+'-strike.jpg"></video>':'<img src="'+path+'" alt="'+title+' · '+item+'">')+
+     '<label><input type="checkbox">'+file+'</label><footer>'+size+'<button>View 1:1</button></footer>'
+   const box=card.querySelector('input')
+   box.value=path;box.checked=saved.includes(path);box.onchange=update;boxes.push(box)
+   card.querySelector('button').onclick=()=>{
+     el('caption').textContent=file
+     el('detail').replaceChildren(card.firstChild.cloneNode(true))
+     el('viewer').showModal()
+     el('detail').scrollTo(0,0)
+   }
+   section.lastChild.append(card)
+ })
+}
+el('close').onclick=()=>el('viewer').close()
+el('viewer').onclose=()=>el('detail').replaceChildren()
+el('clear').onclick=()=>{boxes.forEach(b=>b.checked=false);update()}
+el('recommended').onclick=()=>{
+ boxes.forEach(b=>b.checked=/-strike\.jpg$|\.mp4$|\.png$/.test(b.value));update()
+}
+el('print').onclick=()=>window.print()
+update()
+</script>
+</body>
+</html>

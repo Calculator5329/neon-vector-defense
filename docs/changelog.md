@@ -2,6 +2,41 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-14: portal preparation
+
+Portal players could reach the paid helper and feedback inbox while the
+privacy notice was hidden. Both flavors now keep public scores and replays,
+show a local privacy notice, and exclude support widgets, game analytics,
+external promotions, developer exports and the owner route. Poki requests
+commercial breaks on resume. CrazyGames retains game-over and menu breaks.
+The [store kit](store/manifest.md) includes real game captures, covers and
+silent previews. [Owner steps](store/owner-packet.md) include host QA,
+network approvals and a cost model. Nothing was published.
+
+The browser backlog described ten failures still reproducible on 5483ed3.
+The existing September repair handles the alternate unlocked challenge in
+demo, the normal weekly card in regular play, all 16 atlas nodes, unobstructed
+mobile challenges and server-granted palettes. The current default suite
+passed 90 cases with 37 existing exclusions. The portal suites each passed
+three cases with the existing desktop-only lifecycle exclusion on mobile.
+
+Runtime dependencies carried six npm audit findings. Firestore's Node gRPC
+dependency, re2js and websocket-driver are updated. The Functions audit fell
+from 14 to zero and the Worker tooling audit from five to zero. The patched
+tar dependency requires Node 22, so tooling and workflows now use 22 or newer.
+No combat math, replay schema or action encoding changed.
+
+The full root audit fell from 57 to 27 moderate development findings. The
+remaining glob and minimatch chains span Jest and Firebase CLI tooling.
+Affected packages reported by npm are @jest/core, @jest/expect, @jest/globals,
+@jest/reporters, @jest/transform, archiver, archiver-utils, babel-jest,
+babel-plugin-istanbul, exegesis, firebase-tools, gaxios, gcp-metadata, glob,
+googleapis-common, jest, jest-circus, jest-cli, jest-config,
+jest-resolve-dependencies, jest-runner, jest-runtime, jest-snapshot,
+minimatch, rimraf, test-exclude and zip-stream. Revisit with upstream
+updates. A forced CLI downgrade or broad cross-major glob replacement needs
+separate compatibility testing.
+
 ## 2026-11-07: mobile preview under a directory
 
 Runtime art, audio, build checks, privacy and return links used root paths, so a

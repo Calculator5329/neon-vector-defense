@@ -3,7 +3,7 @@
 Current build status and near-term priorities. For the full historical 80-idea
 audit backlog, see [idea_backlog.md](./idea_backlog.md).
 
-Last updated: 2026-07-26 (agent-guide hygiene)
+Last updated: 2026-12-14 (portal preparation)
 
 ## Repository hygiene
 
@@ -291,6 +291,12 @@ site, majors only; the full report lists 14 more minor items:
 - [x] <!-- workspace:id=work:526f0f27-072e-54de-b910-35d63dc9d5f5 --> Build-tag reload toast (conservative shell precache retained by design)
 - [x] <!-- workspace:id=work:d989eb44-648c-58c2-a0df-be7ebd16ad31 --> CrazyGames/Poki SDK adapter and portal build flavors
 - [ ] <!-- workspace:id=work:8b1ea672-f61f-57b9-975e-4d1fc5a2a490 --> [ETHAN] Portal account setup, store copy, thumbnails, screenshots, and external-request approvals
+  *(2026-12-14: Ethan unparked Lantern 7 for CrazyGames first and Poki second
+  in the Games and money ruling, planning/decisions/RULINGS.md, 2026-12-14.
+  Portal builds, the [store kit](store/gallery.html), cost estimate and
+  [owner packet](store/owner-packet.md) are ready for review. Account setup,
+  media rights confirmation, external-request approval, portal QA and submission
+  remain owner actions. No listing or deployment.)*
   *(Ethan 2026-08-16: took recommendation via waiting-on-you packet, ask
   2426f25f: agents may draft the store copy, thumbnails and screenshots now
   so they are waiting; the portal ACCOUNT and the upload stay owner-only, and
@@ -430,7 +436,11 @@ flip to real entitlements when the Monetization MVP (priority #2) lands.
 
 - [x] <!-- workspace:id=work:a5e09a61-4443-5ae8-8749-c3b4d642b4a9 --> Investigate freeplay replay drift: unchanged seed-337 fixture disagrees on live versus replay kills/cash. Preserve the exact replay-equality assertion; see `archive/anti-slop-20260904/replay-base.log`. *(done 2026-09-25: same float-seconds extra-tick bug as "Replay re-sim determinism", fixed in 7b0655c; the deep-run test asserts exact kills, credits and final tick.)*
 
-- [ ] <!-- workspace:id=work:b63d410e-4bd0-58f4-b04d-afe983db0b47 --> Diagnose the 10 browser failures measured during anti-slop verification (weekly card, atlas/recruiter flow, palette purchase); preserve assertions and classify against original behavior. See `archive/anti-slop-20260904/e2e.log`.
+- [x] <!-- workspace:id=work:b63d410e-4bd0-58f4-b04d-afe983db0b47 --> Diagnose the 10 browser failures measured during anti-slop verification (weekly card, atlas/recruiter flow, palette purchase); preserve assertions and classify against original behavior. See `archive/anti-slop-20260904/e2e.log`.
+  *(2026-12-14: reproduced all ten at 5483ed3. Existing repair 7b0655c
+  corrects the weekly slot and focus, atlas count, mobile dock overlap and
+  mocked server purchase. All 12 applicable focused cases passed, including
+  rejection. No assertion changes required.)*
 
 ## Mobile hub integration
 
@@ -439,4 +449,9 @@ flip to real entitlements when the Monetization MVP (priority #2) lands.
 
 ## Dependency follow-up, 2026-11-07
 
-- [ ] <!-- workspace:id=work:732642a2-b8fe-5628-978b-301486daeaf0 --> Triage GitHub's dependency alerts reported on push (61 total, including 2 critical and 26 high). Determine affected runtime versus development packages before proposing fixes; this notification is not an exploitability measurement. Preexisting alerts are separate from the reviewed subpath changes.
+- [x] <!-- workspace:id=work:732642a2-b8fe-5628-978b-301486daeaf0 --> Triage GitHub's dependency alerts reported on push (61 total, including 2 critical and 26 high). Determine affected runtime versus development packages before proposing fixes; this notification is not an exploitability measurement. Preexisting alerts are separate from the reviewed subpath changes.
+  *(2026-12-14: npm audit found 57 root, 6 production-only, 14 Functions
+  and 5 Worker findings before updates. Production, Functions and Worker now
+  report zero. The root has 27 moderate development findings, detailed in
+  the [changelog](changelog.md). GitHub's historical notification is a
+  different inventory. No public push or remote alert closure claimed.)*
