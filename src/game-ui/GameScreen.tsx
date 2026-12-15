@@ -9,7 +9,7 @@ import { BRIEFING, ABILITY_LORE } from '../game/lore';
 import { progress } from '../game/storage';
 import { Bot } from '../game/bot';
 import { isMilestoneWave } from '../game/writePolicy';
-import { ageBand, canSubmitScore } from '../game/consent';
+import { ageBand, canSubmitScore, canWriteAnalytics } from '../game/consent';
 import {
   boardId,
   submitScore,
@@ -475,8 +475,9 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   }, [submitCheckpointNow]);
 
   const flushReplayStreamBoundary = useCallback(() => {
-    // The live replay mirror is not used by score verification, so portals skip it.
-    if (!ANALYTICS_ENABLED || PERF_MAP !== null || DEMO_MODE || replayStreamBusyRef.current) return;
+    // The live replay mirror is not used by score verification: full consent only, so
+    // portals and opted-out or GPC players skip it (streamRunReplayChunk checks too).
+    if (!canWriteAnalytics() || PERF_MAP !== null || DEMO_MODE || replayStreamBusyRef.current) return;
     const chunk = game.recorder.buildReplayActionStreamChunk(replayStreamAckRef.current, replayStreamSeqRef.current);
     if (!chunk) return;
     replayStreamBusyRef.current = true;

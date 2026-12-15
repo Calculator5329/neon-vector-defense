@@ -9,7 +9,6 @@ import { firestore, type FirestoreNS } from './firestoreLazy';
 import { cachedServerUid, ensureServerUid, restoredServerUid } from './anonAuth';
 import { ALL_MAPS, DIFFICULTIES } from './maps';
 import { canSubmitScore, canWriteAnalytics } from './consent';
-import { ANALYTICS_ENABLED } from './portal';
 import { isSampledRun } from './writePolicy';
 import { sanitizeFirestoreData } from './firestoreSanitize';
 import { normalizeRunAnalyticsDoc, type NormalizedRunAnalytics } from './analyticsSchema';
@@ -583,8 +582,11 @@ function sameReplayDoc(existing: PublicRunDoc | null, run: PublicRunDoc): boolea
     && JSON.stringify(existing.manifest ?? null) === JSON.stringify(run.manifest ?? null);
 }
 
+/** Live replay mirror: one chunk per wave boundary to replayStreams. Score verification
+ *  does not read it, so it is analytics-tier: full consent only. An opted-out or GPC
+ *  adult is never signed in for it and posts with the score-tier replay alone. */
 export async function streamRunReplayChunk(chunk: RunEventChunkDoc, build: string): Promise<boolean> {
-  if (!canSubmitScore()) return false;
+  if (!canWriteAnalytics()) return false;
   if (!isValidRunId(chunk.runId) || !validActionPack(chunk.actions)) return false;
   const serverUid = await ensureServerUid();
   if (!serverUid) return false;
@@ -659,8 +661,8 @@ export async function submitRunReplay(bundle: RunUploadBundle): Promise<RunRepla
     // stream exhausted maximum allowed queued writes") and time out the whole submit.
     const batch = fs.writeBatch(db);
     batch.set(fs.doc(db, 'replayOwners', serverUid, 'runs', run.runId), ownerDoc);
-    // Seals the live replay mirror; portal builds never open one.
-    if (ANALYTICS_ENABLED) batch.set(fs.doc(db, 'replayStreams', serverUid, 'runs', run.runId), streamSealDoc, { merge: true });
+    // Seals the live replay mirror, which only a full-consent hosted player opens.
+    if (canWriteAnalytics()) batch.set(fs.doc(db, 'replayStreams', serverUid, 'runs', run.runId), streamSealDoc, { merge: true });
     batch.set(fs.doc(db, 'runs', run.runId), run);
     for (const chunk of chunks) {
       batch.set(fs.doc(db, 'runs', run.runId, 'chunks', `c${chunk.chunk}`), chunk);

@@ -8,8 +8,11 @@
 //   consentTier() === 'full'  iff  ageBand==='adult' && sell!=='optout' && !gpc
 //   canWriteAnalytics()       requires full consent and a non-portal build
 //   canSubmitScore()          === ageBand==='adult'        (under-13 may PLAY, never post)
-//   run replay is gated on canSubmitScore (score-tier), NOT canWriteAnalytics, so a
-//   privacy-conscious adult (opted out of sale / GPC on) can still post a verifiable score.
+//   the replay submitted with a score is gated on canSubmitScore (score-tier), NOT
+//   canWriteAnalytics, so a privacy-conscious adult (opted out of sale / GPC on) can still
+//   post a verifiable score. The live replay mirror (replayStreams, streamed at wave
+//   boundaries) is NOT read by verification, so it is analytics-tier (canWriteAnalytics):
+//   an opted-out or GPC adult is signed in only when they post a score or buy a theme.
 //   under-13 => permanent restricted COPPA-safe path; 'unknown' => restricted until answered.
 
 import { ANALYTICS_ENABLED } from './portal';
@@ -137,7 +140,7 @@ export function consentTier(): ConsentTier {
     : 'restricted';
 }
 
-/** Gate for heavy analytics writes: runCheckpoints, runAnalytics, AND telemetry. */
+/** Gate for heavy analytics writes: runCheckpoints, runAnalytics, telemetry AND the live replay mirror. */
 export function canWriteAnalytics(): boolean {
   return ANALYTICS_ENABLED && consentTier() === 'full';
 }
