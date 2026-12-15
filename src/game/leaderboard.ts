@@ -6,7 +6,7 @@ import { app } from './firebaseClient';
 // The Firestore SDK (~88KB gzip) loads lazily on first data access — every
 // entry point below is already async, so each grabs { fs, db } on demand.
 import { firestore, type FirestoreNS } from './firestoreLazy';
-import { ensureServerUid } from './anonAuth';
+import { cachedServerUid, ensureServerUid, restoredServerUid } from './anonAuth';
 import { ALL_MAPS, DIFFICULTIES } from './maps';
 import { canSubmitScore, canWriteAnalytics } from './consent';
 import { ANALYTICS_ENABLED } from './portal';
@@ -350,6 +350,31 @@ const callFetchFeedbackReplies =
   callable<{ receipts: { id: string; token: string }[] }, FeedbackRepliesResult>('fetchFeedbackReplies');
 const callVerifyRun =
   callable<{ runId: string }, RunVerifyResult>('verifyRun');
+// deleteMyData runs with a 300 s function timeout; wait past it.
+const DELETE_CALL_TIMEOUT_MS = 310_000;
+const callDeleteMyData =
+  callable<Record<string, never>, { ok?: boolean }>('deleteMyData', DELETE_CALL_TIMEOUT_MS);
+
+/**
+ * Erase the signed-in player's records on the server (deleteMyData in
+ * functions/src/index.ts: board rows, the replays it can tie to them, telemetry,
+ * run analytics, the live replay mirror, feedback, map theme grants, rate limits,
+ * then the anonymous account). True only when every phase succeeded. It acts only
+ * for the session already on this device and never signs a new player in, so a
+ * false leaves the session in place for a retry.
+ */
+export async function deleteMyServerData(): Promise<boolean> {
+  const expected = cachedServerUid();
+  const uid = await restoredServerUid();
+  if (!uid || uid !== expected) return false;
+  try {
+    const res = await withTimeout(callDeleteMyData({}), DELETE_CALL_TIMEOUT_MS);
+    return res.data?.ok === true;
+  } catch (error) {
+    console.warn('Server data delete failed', error);
+    return false;
+  }
+}
 
 export async function verifyRun(runId: string): Promise<RunVerifyResult> {
   if (!isValidRunId(runId)) return { runId, verdict: 'unverifiable', reason: 'invalid run id' };

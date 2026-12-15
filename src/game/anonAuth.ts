@@ -50,21 +50,40 @@ export function cachedServerUid(): string | null {
  * user every session instead of reusing the persisted one.
  * Returns null (and allows a later retry) when auth is unavailable.
  */
+async function restoreUser(): Promise<User | null> {
+  const { getAuth, onAuthStateChanged } = await import('firebase/auth');
+  return new Promise<User | null>((resolve) => {
+    const unsub = onAuthStateChanged(getAuth(app), (user) => {
+      unsub();
+      resolve(user);
+    }, () => {
+      unsub();
+      resolve(null);
+    });
+  });
+}
+
+/**
+ * The uid of the session persisted on this device, or null, never signing in. The
+ * privacy screen's server delete uses it: it must act for the existing player, and
+ * minting a fresh one would erase an empty account instead.
+ */
+export async function restoredServerUid(): Promise<string | null> {
+  try {
+    return (await restoreUser())?.uid ?? null;
+  } catch (error) {
+    console.warn('Anonymous session restore failed', error);
+    return null;
+  }
+}
+
 export function ensureServerUid(): Promise<string | null> {
   if (!signInPromise) {
     signInPromise = (async () => {
       try {
-        const { getAuth, onAuthStateChanged, signInAnonymously } = await import('firebase/auth');
+        const { getAuth, signInAnonymously } = await import('firebase/auth');
         const auth = getAuth(app);
-        const restored = await new Promise<User | null>((resolve) => {
-          const unsub = onAuthStateChanged(auth, (user) => {
-            unsub();
-            resolve(user);
-          }, () => {
-            unsub();
-            resolve(null);
-          });
-        });
+        const restored = await restoreUser();
         // A persisted anonymous session can outlive its account — the user is
         // deleted or expires server-side, but onAuthStateChanged still restores
         // the cached user object. Firestore then can't refresh a valid ID token,
@@ -98,7 +117,8 @@ export function ensureServerUid(): Promise<string | null> {
 
 /**
  * Forget the anonymous session persisted on this device (the privacy screen's
- * delete). The account and anything already posted stay on the server. The auth
+ * delete). The privacy screen first erases the server records with
+ * deleteMyServerData; on its own this leaves the account and its records. The auth
  * SDK is loaded only when its IndexedDB store exists, so a player who never
  * signed in gets no new storage from the delete itself.
  */
