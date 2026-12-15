@@ -2,6 +2,31 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: posts stay with the run, wave and board they were pressed for
+
+Starting the next wave while a freeplay bank was saving banked a mid-wave
+snapshot; pressing CONTINUE FREEPLAY during a campaign upload posted the win
+as freeplay and it was refused; RETRY SECTOR could post the previous game's
+unsent bank; a Protocol RETRY after a loss broke the leg chain; and the
+dossier's WATCH link named the run, not the replay just posted.
+
+- Banks and debrief posts freeze everything they send at the press, an unsent
+  bank belongs to its run, and the dossier is built from the posted replay.
+- A lost Protocol leg ends that run and offers RESTART PROTOCOL: a new run at
+  leg 1.
+- RETRY after a lost acknowledgement finds the stored replay, and reuses the
+  same token when storage is full.
+- On the posting paths, every write checks the age and analytics answers again
+  right before it goes out, and a sign-in that finishes after an under-13
+  answer is dropped.
+- The Operations wallet reads the save again before every change and follows
+  other tabs, including an erase. A purchase the browser cannot store is
+  undone with a one-line note.
+- The admin re-verify waits as long as a score check does.
+- A freeplay debrief shows the score the board will store, cash times the end
+  multiplier, beside the credits, and a long callsign wraps instead of losing
+  its number.
+
 ## 2026-12-15: a run has one mode, freeplay rows store what the game showed, and a deletion holds everything new
 
 Some things the game does were not yet rules on the server: a run has one
@@ -33,7 +58,8 @@ pointers could still be stored for the player while it ran.
   run inspector reads each row back after VERIFY.
 - `deleteMyData` erases nothing when it cannot write the marker; when the row
   lookup fails or a replay is left for review, it keeps the score rows that
-  still name a replay (`runErasure`, `functions/src/deleteHelpers.ts`).
+  still name a replay (`runErasure`, `functions/src/deleteHelpers.ts`). Every
+  row leaves the rankings first, so a kept row is never still ranked.
   Feedback and entitlement grants check the marker in the transaction that
   writes them, and the rules refuse telemetry, analytics, checkpoints and
   replay pointers for a uid that has one.

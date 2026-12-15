@@ -2082,6 +2082,10 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
 
   const board = boardId(map.id, diff.id, game.freeplay);
   const freeplayMeta = game.freeplay ? game.freeplayMeta() : null;
+  // What the freeplay board stores (simulatedFreeplayCash in functions/src/index.ts).
+  const freeplayScore = freeplayMeta
+    ? Math.floor(Math.max(Math.round(game.runStats.cashEarned), Math.floor(game.credits)) * freeplayMeta.scoreMult)
+    : 0;
   const dailyMeta = game.isDailyChallenge ? game.dailyMeta() : null;
   const dailyId = dailyMeta?.daily || freeplayMeta?.daily || '';
   const weeklyId = game.isWeeklyChallenge ? dailyMeta?.weekly || '' : '';
@@ -2213,10 +2217,11 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
       <div className="debrief-section-title">{leaderboardTitle}</div>
       {state !== 'done' && (
         <>
-          <div className="submit-score-preview" aria-label={`Credits earned ${Math.round(game.runStats.cashEarned)}, kills ${game.totalKills}${(game.freeplay || game.isDailyChallenge) ? `, wave ${game.wave}` : ''}`}>
+          <div className="submit-score-preview" aria-label={`Credits earned ${Math.round(game.runStats.cashEarned)}, kills ${game.totalKills}${(game.freeplay || game.isDailyChallenge) ? `, wave ${game.wave}` : ''}${freeplayMeta ? `, score ${freeplayScore}` : ''}`}>
             <span><b>Credits</b> {Math.round(game.runStats.cashEarned).toLocaleString()}</span>
             <span><b>Kills</b> {game.totalKills.toLocaleString()}</span>
             {(game.freeplay || game.isDailyChallenge) && <span><b>Wave</b> {game.wave}</span>}
+            {freeplayMeta && <span data-testid="game.debrief.freeplay-score"><b>Score, {freeplayMeta.scoreMult.toFixed(2)}x</b> {freeplayScore.toLocaleString()}</span>}
           </div>
           {state !== 'closed' && (
             <div className="submit-row">

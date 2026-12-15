@@ -1638,6 +1638,27 @@ describe('deleting a player', () => {
     for (const leg of legs) assert.equal(await adminDocData(`runs/${leg}`), null, `${leg} is deleted`);
   });
 
+  test('a row kept while a replay waits for review is off the rankings', async () => {
+    const uid = `w_${unique('keptrow')}`.slice(0, 40);
+    const [unproven, posted] = [runId('keptleg1'), runId('keptleg2')];
+    for (const leg of [unproven, posted]) await seedReplayRun({ runId: leg, replayToken: `tok_${unique('kept')}`, gauntlet: currentIsoWeekId() });
+    const rowPath = `gauntletProtocolBoards/${currentIsoWeekId()}/scores/${uid}_gp_kept`;
+    await withAdminDb(async (db) => {
+      // only the posted leg is proven the player's: the other has no owner record
+      await setDoc(doc(db, 'runOwners', posted), { schemaVersion: 1, uid, runId: posted, createdAt: 1 });
+      await setDoc(doc(db, rowPath), {
+        name: 'KEPT', cash: 7, kills: 5, wave: 3, freeplay: false, ts: 1, uid, runId: posted, gauntlet: currentIsoWeekId(), gauntletRunId: 'gp_kept', gauntletRunIds: [unproven, posted], verify: 'verified',
+      });
+    });
+    const result = await callCallable<DeleteResult>('deleteMyData', { uid }, adminUser());
+    assert.equal(result.ok, false);
+    assert.equal(result.deleted.skippedRuns, 1);
+    const row = await adminDocData(rowPath);
+    assert.deepEqual(row?.gauntletRunIds, [unproven, posted], 'the row stays as the proof');
+    for (const key of ['cash', 'kills', 'wave']) assert.equal(key in (row ?? {}), false, `${key} no longer ranks the row`);
+    assert.deepEqual(row?.held, { cash: 7, kills: 5, wave: 3 });
+  });
+
   test('a replay the player uploaded is deleted even when it never reached a board', async () => {
     const uid = `w_${unique('unposted')}`.slice(0, 40);
     const rid = runId('unposted');

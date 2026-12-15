@@ -535,6 +535,14 @@ async function pruneGlobalTop(drop: (row: GlobalTopRow) => boolean): Promise<num
 /** The score fields every public board ranks by. */
 const RANK_FIELDS = ['cash', 'kills', 'wave'] as const;
 
+/** The update that takes a ranked row out of every ranking: its rank fields move into `held`. */
+function heldFields(data: DocumentData): Record<string, unknown> {
+  return {
+    held: Object.fromEntries(RANK_FIELDS.map((key) => [key, data[key] ?? 0])),
+    ...Object.fromEntries(RANK_FIELDS.map((key) => [key, FieldValue.delete()])),
+  };
+}
+
 /** A score row as stored when its run has not verified: rank fields held back. */
 function heldRow(row: Record<string, unknown>): Record<string, unknown> {
   const { cash, kills, wave, ...rest } = row;
@@ -617,8 +625,7 @@ async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verd
           for (const key of RANK_FIELDS) update[key] = held[key] ?? 0;
           update.held = FieldValue.delete();
         } else if (verdict !== 'verified' && RANK_FIELDS.some((key) => key in data)) {
-          update.held = Object.fromEntries(RANK_FIELDS.map((key) => [key, data[key] ?? 0]));
-          for (const key of RANK_FIELDS) update[key] = FieldValue.delete();
+          Object.assign(update, heldFields(data));
         }
         if (verdict === 'verified' && result) {
           const simulated = simulatedRowValues(snap.ref.path, result, 'update');
@@ -1538,6 +1545,19 @@ async function deleteRunArtifacts(uid: string, proven: string[], legs: string[])
   return out;
 }
 
+/** Take every score row of a player who is being deleted off the rankings before the
+ *  rest of the deletion runs, so a row kept as proof for a retry or the operator's
+ *  review is never still ranked meanwhile. */
+async function unrankScoreRows(uid: string): Promise<void> {
+  const snap = await db.collectionGroup('scores').where('uid', '==', uid).get();
+  const ranked = snap.docs.filter((d) => RANK_FIELDS.some((key) => key in d.data()));
+  for (let i = 0; i < ranked.length; i += BATCH) {
+    const batch = db.batch();
+    ranked.slice(i, i + BATCH).forEach((d) => batch.update(d.ref, heldFields(d.data())));
+    await batch.commit();
+  }
+}
+
 /** The run IDs a score row names: its own run and, for a Protocol row, every leg. */
 function rowRunIds(data: DocumentData): string[] {
   const legs = data.gauntletRunIds;
@@ -1631,6 +1651,7 @@ export const deleteMyData = onCall(
       },
       rowRuns: () => collectScoreRowRunIds(uid),
       first: [
+        { name: 'unrankScores', run: () => unrankScoreRows(uid) },
         { name: 'telemetry', run: async () => { deleted.telemetry = await deleteByQuery(() => db.collection('telemetry').where('uid', '==', uid)); } },
         { name: 'feedback', run: async () => { deleted.feedback = await deleteByQuery(() => db.collection('feedback').where('uid', '==', uid)); } },
         {

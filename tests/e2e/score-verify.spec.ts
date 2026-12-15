@@ -302,10 +302,30 @@ async function pressOnWhilePosting(page: Page, seen: Seen) {
   // That bank could not reach the server, so it waits unsent for RETRY BANK.
 
   // The run's third post, from the debrief: the dossier's WATCH link names that replay.
+  await page.evaluate(() => { (window as unknown as { game: any }).game.freeplayState.scoreMult = 1.5; });
   await loseRun(page);
+  const shownScore = Number((await page.getByTestId('game.debrief.freeplay-score').innerText()).split(/\s/).at(-1)?.replace(/\D/g, ''));
+  // The longest generated callsign fits its box (it used to lose its number).
+  const fits = await page.getByTestId('game.debrief.callsign').evaluate((box) => {
+    const text = box.firstChild as Text;
+    const name = text.data;
+    text.data = 'NORTHERN LANTERN 77';
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    const [inner, outer] = [range.getBoundingClientRect(), box.getBoundingClientRect()];
+    text.data = name;
+    return inner.right <= outer.right && inner.top >= outer.top && inner.bottom <= outer.bottom;
+  });
+  expect.soft(fits, 'the whole callsign shows').toBe(true);
+  await page.locator('.submit-score').screenshot({ path: test.info().outputPath('freeplay-score.png') });
   await submit.click();
   await expect(page.getByText('Score uploaded. Current board snapshot:')).toBeVisible({ timeout: 15_000 });
   expect.soft((await lastBundle(page))?.run.runId).toBe(`${first}-3`);
+  const posted = (await lastBundle(page))?.run.summary;
+  const endMult = await page.evaluate(() => (window as unknown as { game: any }).game.freeplayMeta().scoreMult as number);
+  expect.soft(endMult, 'the run ends with a multiplier').toBeGreaterThan(1);
+  expect.soft(shownScore, 'the debrief shows the score the freeplay board stores')
+    .toBe(Math.floor(Math.max(posted?.cashEarned ?? 0, posted?.credits ?? 0) * endMult));
   await page.getByTestId('ui.dossier-share.copy-card').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __watchText?: string[] }).__watchText?.at(-1) ?? ''))
     .toMatch(/WATCH/);

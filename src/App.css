@@ -3188,7 +3188,7 @@ body.game-blocking-overlay .fb-root.on-game {
 }
 .name-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 10px rgba(75, 207, 250, 0.3); }
 .callsign-field { display: flex; gap: 6px; min-width: 0; }
-.callsign-shown { flex: 1; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+.callsign-shown { flex: 1; display: flex; align-items: center; min-height: 36px; padding: 3px 12px; line-height: 1.2; }
 .callsign-roll {
   flex: none;
   width: 38px;
