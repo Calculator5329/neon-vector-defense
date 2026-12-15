@@ -24,7 +24,7 @@ export type ScoreSubmitOutcome =
   | { kind: 'accepted' }
   | { kind: 'held'; detail?: HeldDetail }
   | { kind: 'rejected'; reason: string; detail?: HeldDetail }
-  | { kind: 'unreachable' };
+  | { kind: 'unreachable'; busy?: true };
 
 function heldDetail(value: unknown): HeldDetail | undefined {
   return value === 'outdated-client' || value === 'verify-timeout' || value === 'replay-incomplete' ? value : undefined;
@@ -43,6 +43,14 @@ export function scoreOutcome(data: unknown): ScoreSubmitOutcome {
   return { kind: 'unreachable' };
 }
 
+/** Classify a score call that threw instead of answering. Every score callable runs at most
+ *  3 instances; past that the platform refuses the call (HTTP 429), which the callable SDK
+ *  throws as functions/resource-exhausted. That is a busy server, worth a retry. */
+export function thrownOutcome(error: unknown): ScoreSubmitOutcome {
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+  return code === 'functions/resource-exhausted' || code === 'resource-exhausted' ? { kind: 'unreachable', busy: true } : { kind: 'unreachable' };
+}
+
 const OUTDATED = 'Recorded on an older version. Reload to post your next run.';
 const UNVERIFIED = 'Could not verify this run.';
 
@@ -54,7 +62,7 @@ export function outcomeNotice(outcome: ScoreSubmitOutcome): { text: string; retr
     case 'accepted':
       return null;
     case 'unreachable':
-      return { text: 'Could not reach the leaderboard server.', retry: true };
+      return { text: outcome.busy ? 'The leaderboard server is busy. Try again in a minute.' : 'Could not reach the leaderboard server.', retry: true };
     case 'held':
       return {
         text: outcome.detail === 'outdated-client' ? OUTDATED : outcome.detail === 'verify-timeout' ? 'Too long to verify, held for review.' : UNVERIFIED,

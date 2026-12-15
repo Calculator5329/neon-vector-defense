@@ -14,7 +14,7 @@ import { sanitizeFirestoreData } from './firestoreSanitize';
 import { normalizeRunAnalyticsDoc, type NormalizedRunAnalytics } from './analyticsSchema';
 import { type PrivateRunAnalyticsDoc, type RunCheckpointDoc, type RunEvent, type RunEventChunkDoc, type RunUploadBundle, type PublicRunDoc, type RunWaveSnapshot } from './runTelemetry';
 import { actionHash, decodeReplayActionBundle, type ReplayActionPack } from './replayCodec';
-import { scoreOutcome, type ScoreSubmitOutcome, type SubmitScoreResult } from './scoreOutcome';
+import { scoreOutcome, thrownOutcome, type ScoreSubmitOutcome, type SubmitScoreResult } from './scoreOutcome';
 
 export type { ScoreSubmitOutcome } from './scoreOutcome';
 
@@ -396,7 +396,7 @@ async function sendScore(label: string, call: () => Promise<HttpsCallableResult<
     return outcome;
   } catch (error) {
     console.warn(`${label} submit failed`, error);
-    return UNREACHABLE;
+    return thrownOutcome(error);
   }
 }
 

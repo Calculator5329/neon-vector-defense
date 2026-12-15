@@ -16,7 +16,7 @@ const FUNCTIONS_HOST = 'us-central1-neon-vector-defense-7.cloudfunctions.net';
 const OPTED_OUT_ADULT = { ageBand: 'adult', birthYear: 1990, birthMonth: 1, sell: 'optout', gpc: false, ts: 1 };
 const SLOW_MS = 9_500;
 
-type Answer = { delayMs: number; result: object } | 'network-failure';
+type Answer = { delayMs: number; result: object } | 'network-failure' | 'all-instances-busy';
 
 function fakeIdToken(uid: string): string {
   const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -67,6 +67,8 @@ async function installNetwork(page: Page, answers: Answer[]) {
       seen.scoreBodies.push(request.postDataJSON());
       const answer = answers.shift();
       if (!answer || answer === 'network-failure') return route.abort('failed');
+      // What Cloud Run answers when every instance (maxInstances) is busy.
+      if (answer === 'all-instances-busy') return route.fulfill({ status: 429, headers: cors, contentType: 'text/html', body: 'Rate exceeded.' });
       await new Promise((resolve) => setTimeout(resolve, answer.delayMs));
       return route.fulfill(json({ result: answer.result })).catch(() => undefined);
     }
@@ -220,8 +222,9 @@ test('a portal player is asked their age at the first post, and the same press p
   };
 
   // 1. The freeplay bank is the first post: asked there; 13+ banks on that same press.
+  //    Every score instance is busy at first: the bank offers RETRY, and the retry posts.
   const banker = await newPage();
-  const bankSeen = await installNetwork(banker, [ACCEPTED]);
+  const bankSeen = await installNetwork(banker, ['all-instances-busy', ACCEPTED]);
   await banker.goto('/');
   await expect(banker.getByTestId('menu.deploy.launch'), 'no age question at boot').toBeVisible({ timeout: 15_000 });
   await expect(banker.getByTestId('app.age-gate.dialog')).toHaveCount(0);
@@ -232,8 +235,13 @@ test('a portal player is asked their age at the first post, and the same press p
   expect(bankSeen.signUps, 'nothing signs in before the answer').toBe(0);
   await answerAge(banker, 30);
   await expect(banker.getByTestId('app.age-gate.dialog')).toHaveCount(0);
-  await expect(bank, 'the bank goes on with the press that asked').toHaveText('BANKED', { timeout: 10_000 });
-  expect(bankSeen.scoreCalls).toEqual(['/submitScore']);
+  await expect(bank, 'a busy server is worth a retry').toHaveText('RETRY BANK', { timeout: 10_000 });
+  await expect(banker.getByText('The leaderboard server is busy. Try again in a minute.')).toBeVisible();
+  expect(bankSeen.scoreCalls, 'the bank went on with the press that asked').toEqual(['/submitScore']);
+  await bank.click();
+  await expect(bank).toHaveText('BANKED', { timeout: 10_000 });
+  await expect(banker.getByTestId('app.age-gate.dialog')).toHaveCount(0);
+  expect(bankSeen.scoreCalls).toEqual(['/submitScore', '/submitScore']);
   expect(bankSeen.signUps).toBe(1);
   await banker.context().close();
 
