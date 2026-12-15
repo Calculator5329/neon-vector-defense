@@ -2,6 +2,49 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: the server alone decides where a run ranks, and a deletion finishes or says it did not
+
+Parts of a score post were still taken from what the client wrote, the posts
+of one run shared one replay, and a deletion could report success with a
+player's replays still stored.
+
+- Every replay upload writes an ownership record, `runOwners/{runId}`, in the
+  upload's own batch; it names the uploader and never changes. The score
+  callables refuse a claim on a replay whose record names someone else, and
+  `deleteMyData` deletes the replays whose record names the player.
+- The board a run may rank on is judged from the server's re-simulation
+  (`functions/src/scoreRules.ts`): a campaign board takes a win on its map and
+  difficulty, a freeplay board a freeplay overrun or bank, the daily and
+  weekly boards that challenge, the Champion board a win of the crowned run.
+  Re-verification applies the same rule to every row of a run.
+- The server also checks that a run started with the credits and cores live
+  play gives it, that a Gauntlet Protocol run is one chain of legs on the
+  week's route (banks, relics and links included), that a weekly run matches
+  the live override, and that a Champion run is on the crowned map,
+  difficulty and seed.
+- Each post of a run is its own replay: the campaign result keeps the run ID
+  and each freeplay bank adds `-2`, `-3`. A press freezes its replay, claim and
+  token, and a retry resends exactly those. Banking no longer changes the run's
+  score multiplier; a banked run from an older tab is held with the reload
+  notice.
+- A board row's modifier line is written by the server from the
+  re-simulation; the client sends none.
+- Gauntlet Protocol: a finished leg stays queued until its replay uploads and
+  is sent again before the final post; a leg 1 or 2 win offers no post.
+- Every score callable spends the rate limit before it reads anything, and a
+  Protocol post naming more than three legs is refused up front.
+- `deleteMyData` first leaves a two-hour `deletedPlayers/{uid}` marker: while
+  it lasts, the rules refuse that uid's uploads and every server write that
+  publishes a score checks it in the same transaction. A replay it cannot tie
+  to the player is reported and the call returns not complete, so it can be
+  run again.
+- The public Champion doc names no operator. The Firestore sanitizer keeps
+  timestamps and other SDK values as they are.
+- `firestore.indexes.json` adds the collection-group `runId` index on
+  `scores` and the Champion query's composite index.
+  `docs/runbooks/firebase-operations.md` gives the release order (indexes
+  built, then rules, functions, hosting) and the undo.
+
 ## 2026-12-15: short windows can scroll the whole menu
 
 On a window wider than 980 px and under about 1000 px tall, the Operations

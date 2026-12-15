@@ -99,7 +99,34 @@ export interface ReSimResult {
   verdict: ReSimVerdict;
   reason?: string;
   divergence?: ReSimDivergence;
-  summary?: unknown;
+  /** The re-simulated run summary (PublicRunDoc['summary']). */
+  summary?: Record<string, unknown>;
+  /** The re-simulated modifier line, set only on a verified run. */
+  meta?: string;
+}
+
+export interface WeeklyGauntletDoc {
+  week: string;
+  runId: string;
+  callsign: string;
+  map: string;
+  diff: string;
+  seed: number;
+  wave: number;
+  kills: number;
+}
+
+export interface GauntletProtocolLegRecord {
+  runId: string;
+  setup: {
+    map: string;
+    diff: string;
+    seed: number;
+    startingCash: number;
+    startingLives: number;
+    gauntletProtocol?: Record<string, unknown>;
+  };
+  summary: { outcome: string; credits: number; coresLeft: number };
 }
 
 export interface ReSimBundle {
@@ -118,5 +145,9 @@ export function setBalanceDoc(raw: unknown): void;
 export function setDailyOverrideDoc(raw: unknown): void;
 export function setWeeklyOverrideDoc(raw: unknown): void;
 export function dailyChallengeForId(id: string): unknown;
-export function weeklyChallengeForId(id: string): unknown;
+export function weeklyChallengeForId(id: string, override?: unknown): unknown;
+export function getWeeklyOverrideDoc(): unknown;
+export function sanitizeWeeklyGauntletDoc(raw: unknown): WeeklyGauntletDoc | null;
+export function expectedStartingResources(run: Record<string, unknown>): { cash: number; lives: number } | null;
+export function gauntletProtocolChainProblem(week: string, legs: GauntletProtocolLegRecord[]): string | null;
 `);

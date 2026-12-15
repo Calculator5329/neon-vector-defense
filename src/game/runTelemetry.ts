@@ -494,6 +494,7 @@ const PUBLIC_CUSTOM_EVENTS = new Set<string>([
 export class RunRecorder {
   readonly runId = makeRunId();
   readonly createdAt = Date.now();
+  private replaySnapshots = 0;
   private start: RunRecorderStart;
   private endedAt = 0;
   private outcome: RunOutcome | null = null;
@@ -1127,7 +1128,18 @@ export class RunRecorder {
     }
   }
 
-  makePublicRun(state: RunTelemetryState, callsign: string, build: string): RunUploadBundle {
+  /**
+   * The ID for the next replay posted from this run. A run can post more than once
+   * (a campaign win, then each freeplay bank), and every post is a separate,
+   * immutable replay: the first keeps the run ID, later ones add a counter
+   * (`<runId>-2`, `<runId>-3`). Board rows, replay links and deletion key on it.
+   */
+  nextReplayId(): string {
+    this.replaySnapshots += 1;
+    return this.replaySnapshots === 1 ? this.runId : `${this.runId}-${this.replaySnapshots}`;
+  }
+
+  makePublicRun(state: RunTelemetryState, callsign: string, build: string, replayId = this.runId): RunUploadBundle {
     // Firestore rules cap chunkCount <= 100 and eventCount <= 100000; stop emitting overflow
     // chunks at the ceiling so a marathon run's replay (and its score) never gets rejected.
     const MAX_CHUNKS = 100;
@@ -1139,7 +1151,7 @@ export class RunRecorder {
     for (let i = RUN_EVENT_CHUNK_SIZE; i < allActions.length && chunks.length < MAX_CHUNKS; i += RUN_EVENT_CHUNK_SIZE) {
       chunks.push(stripUndefined({
         schemaVersion: RUN_TELEMETRY_SCHEMA,
-        runId: this.runId,
+        runId: replayId,
         chunk: chunks.length,
         actions: encodeReplayActions(allActions.slice(i, i + RUN_EVENT_CHUNK_SIZE), { towerIds }),
       }));
@@ -1148,7 +1160,7 @@ export class RunRecorder {
     const balance = balanceDocSnapshot();
     const run: PublicRunDoc = stripUndefined({
       schemaVersion: RUN_TELEMETRY_SCHEMA,
-      runId: this.runId,
+      runId: replayId,
       createdAt: this.createdAt,
       endedAt: this.endedAt || Date.now(),
       build,
@@ -1472,8 +1484,9 @@ export class RunRecorder {
         break;
       }
       case METRIC_EVENTS.FREEPLAY_CHECKPOINT_SUBMIT:
+        // A bank is not a replay action, so re-simulation never sees it: the ending
+        // multiplier stays the one stamped by replayed play (risk clears, rival kills).
         this.freeplay.checkpointSubmits++;
-        this.freeplay.scoreMultiplierEnd = getNumber(payload, 'multiplier') ?? this.freeplay.scoreMultiplierEnd;
         break;
       case METRIC_EVENTS.FREEPLAY_MUTATOR_WAVE_START:
         for (const id of getStringArray(payload, 'mutators')) bump(this.freeplay.mutatorWaves, id);

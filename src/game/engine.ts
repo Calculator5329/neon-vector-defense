@@ -483,8 +483,10 @@ export class Game {
     };
   }
 
-  buildRunUploadBundle(callsign: string, build: string): RunUploadBundle {
-    return this.recorder.makePublicRun(this.telemetryState(), callsign, build);
+  /** The replay of the run so far, as uploaded. `replayId` names this snapshot
+   *  (RunRecorder.nextReplayId); it defaults to the run ID. */
+  buildRunUploadBundle(callsign: string, build: string, replayId?: string): RunUploadBundle {
+    return this.recorder.makePublicRun(this.telemetryState(), callsign, build, replayId);
   }
 
   buildRunAnalyticsDoc(callsign: string, uid: string, build: string): PrivateRunAnalyticsDoc {

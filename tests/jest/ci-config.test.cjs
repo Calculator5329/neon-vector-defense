@@ -160,7 +160,15 @@ describe('CI/CD guardrails', () => {
   });
 
   test('public replay deletion has a private ownership index', () => {
-    expect(clientLeaderboard).toContain("fs.doc(db, 'replayOwners', serverUid, 'runs', run.runId)");
+    // Current clients write runOwners/{runId} in the run's own batch. Older clients
+    // still write the per-player replayOwners pointer, which deletion also reads.
+    expect(clientLeaderboard).toContain("batch.set(fs.doc(db, 'runOwners', run.runId), ownerDoc)");
+    expect(functionsIndex).toContain("db.collection(RUN_OWNERS).where('uid', '==', uid).get()");
+    const runOwnersRule = /match \/runOwners\/\{runId\} \{[\s\S]*?\n    \}/.exec(firestoreRules)?.[0] ?? '';
+    expect(runOwnersRule).toContain('allow update, delete: if false');
+    expect(runOwnersRule).toContain('request.resource.data.uid == request.auth.uid');
+    expect(runOwnersRule).toContain('request.resource.data.runId == runId');
+    expect(runOwnersRule).toContain('existsAfter(/databases/$(database)/documents/runs/$(runId))');
     expect(functionsIndex).toContain("db.collection(`replayOwners/${uid}/runs`).get()");
     expect(functionsIndex).toContain("db.doc(`replayOwners/${uid}/runs/${runId}`)");
     expect(firestoreRules).toContain('match /replayOwners/{uid}/runs/{runId}');

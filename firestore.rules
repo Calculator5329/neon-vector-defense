@@ -16,6 +16,14 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // deleteMyData leaves deletedPlayers/{uid} while it erases a player; until the
+    // marker expires that uid uploads no replay (the score callables apply the same
+    // window). A TTL policy on expiresAt removes the doc afterwards.
+    function isDeletedPlayer() {
+      let marker = /databases/$(database)/documents/deletedPlayers/$(request.auth.uid);
+      return exists(marker) && get(marker).data.expiresAt > request.time;
+    }
+
     function isValidDailyBoard(daily) {
       return daily.matches('^daily-[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
@@ -68,7 +76,7 @@ service cloud.firestore {
     function isValidWeeklyGauntletDoc(data) {
       return data is map
         && data.keys().hasAll(['week', 'runId', 'callsign', 'map', 'diff', 'seed', 'wave', 'kills'])
-        && data.keys().hasOnly(['week', 'runId', 'callsign', 'map', 'diff', 'seed', 'wave', 'kills', 'crownedAt', 'crownedBy', 'source'])
+        && data.keys().hasOnly(['week', 'runId', 'callsign', 'map', 'diff', 'seed', 'wave', 'kills', 'crownedAt', 'source'])
         && data.week is string && isValidWeeklyBoard(data.week)
         && data.runId is string && isValidRunId(data.runId)
         && data.callsign is string && data.callsign.size() <= 20
@@ -78,7 +86,6 @@ service cloud.firestore {
         && data.wave is int && data.wave >= 0 && data.wave <= 10000
         && data.kills is int && data.kills >= 0 && data.kills < 10000000
         && (!('crownedAt' in data) || (data.crownedAt is int && data.crownedAt > 0))
-        && (!('crownedBy' in data) || (data.crownedBy is string && data.crownedBy.size() <= 120))
         && (!('source' in data) || (data.source is string && data.source.size() <= 30));
     }
 
@@ -458,15 +465,19 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow delete: if false;
       allow create: if isPlayer()
+        && !isDeletedPlayer()
         && isValidRunId(runId)
         && isRunSummary(request.resource.data.summary)
         && isValidPublicRunDoc(runId, request.resource.data);
 
+      // chunks are written only in the batch that creates their run
       match /chunks/{chunkId} {
         allow get: if true;
         allow list: if isAdmin();
         allow delete: if false;
         allow create: if isPlayer()
+          && !exists(/databases/$(database)/documents/runs/$(runId))
+          && existsAfter(/databases/$(database)/documents/runs/$(runId))
           && isValidRunId(runId)
           && chunkId.matches('^c[0-9]{1,4}$')
           && request.resource.data.keys().hasAll(['schemaVersion', 'runId', 'chunk', 'actions'])
@@ -478,8 +489,33 @@ service cloud.firestore {
       }
     }
 
-    // private replay ownership index: lets operator-run deletion find public
-    // replays even if score submission fails after the replay upload.
+    // Who uploaded a replay: one record per runs/{runId}, written in the batch that
+    // creates the run, bound to the uploader and never changed. The score callables
+    // and deleteMyData decide ownership from it. Admin read only.
+    match /runOwners/{runId} {
+      allow read: if isAdmin();
+      allow update, delete: if false;
+      allow create: if isPlayer()
+        && !isDeletedPlayer()
+        && isValidRunId(runId)
+        && request.resource.data.keys().hasAll(['schemaVersion', 'uid', 'runId', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['schemaVersion', 'uid', 'runId', 'createdAt'])
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.runId == runId
+        && request.resource.data.createdAt == request.time
+        && !exists(/databases/$(database)/documents/runs/$(runId))
+        && existsAfter(/databases/$(database)/documents/runs/$(runId));
+    }
+
+    // Server-written by deleteMyData, admin read only (see isDeletedPlayer).
+    match /deletedPlayers/{uid} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Replay pointers an older client writes beside each upload. They are not proof
+    // of ownership (runOwners is); deleteMyData uses them only to find candidates.
     match /replayOwners/{uid}/runs/{runId} {
       allow read: if isAdmin();
       allow update, delete: if false;
@@ -505,6 +541,7 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow delete: if false;
       allow create, update: if isPlayer()
+        && !isDeletedPlayer()
         && isReplayStreamParent(uid, runId, request.resource.data);
 
       match /chunks/{chunkId} {
@@ -512,6 +549,7 @@ service cloud.firestore {
         allow delete: if false;
         allow update: if false;
         allow create: if isPlayer()
+          && !isDeletedPlayer()
           && chunkId.matches('^c[0-9]{1,6}$')
           && isReplayStreamChunk(uid, runId, request.resource.data);
       }

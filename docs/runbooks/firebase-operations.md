@@ -218,11 +218,68 @@ which can lag the hosted site by days of review. So:
    still complete, and the call reports the error under `authAccount`.
    No client calls the self-service path yet.
 
-There is no index change: `firestore.indexes.json` is untouched. The
-collection-group `runId` and `uid` lookups on `scores` were already in use.
-
 Undo either step by redeploying the previous commit's file with the same
 command.
+
+### Launch release: indexes, then rules, then functions, then hosting
+
+This release adds the `runOwners` record the client writes with every replay,
+the `deletedPlayers` marker `deleteMyData` leaves, a collection-group index the
+Functions need, and a TTL policy. Each step must finish before the next starts.
+
+1. **Indexes** (`firebase deploy --only firestore:indexes`). Adds the
+   collection-group `runId` override on `scores` (re-verification and every
+   score submit look up a run's rows by it), keeps the collection-scope
+   indexes on the overridden fields, and adds the composite
+   `scores (freeplay, verify, ts desc)` that `crownWeeklyGauntlet` queries.
+   The deploy lists the TTL policies as field overrides missing from the file
+   and asks whether to delete them: answer **no**, and never pass `--force`.
+   Then wait until every index is built, before step 3:
+   `gcloud firestore indexes composite list --format='table(name,state)'`
+   shows `READY`, and
+   `gcloud firestore indexes fields describe runId --collection-group=scores`
+   shows each index `READY`. A Function deployed before then fails those
+   queries.
+   Then enable the marker's TTL policy:
+   `gcloud firestore fields ttls update expiresAt --collection-group=deletedPlayers --enable-ttl`.
+2. **Rules** (`firebase deploy --only firestore:rules`). Accepts the owner
+   record (only in the batch that creates its run, bound to the uploader),
+   accepts replay chunks only in that batch, refuses uploads from a uid with an
+   unexpired deletion marker, and drops the operator field from the Champion
+   doc. Must be live before step 4: the new client writes the owner record in
+   its upload batch, and the old rules refuse it, which fails the whole upload.
+   Clients already open keep uploading as before (they write no owner record).
+3. **Functions** (`npm --prefix functions run build`, then
+   `firebase deploy --only functions`). The score callables rate-limit first,
+   check the owner record, judge board eligibility from the re-simulated
+   summary, check starting credits and cores, the Champion seed and the weekly
+   override, judge a Protocol run as one chain, and write the server's own
+   modifier line. `deleteMyData` leaves the marker, deletes by owner record,
+   and reports anything left as not complete. `crownWeeklyGauntlet` writes no
+   operator field. Must be live before step 4, because the new client's
+   freeplay banks keep the bank multiplier out of the run, which the old
+   Functions engine re-simulates differently.
+4. **Hosting** (`npm run build`, then `firebase deploy --only hosting`), and the
+   portal zips `npm run build:crazygames` and `npm run build:poki` from the
+   same commit.
+
+After step 3, run the admin `verifyRun` over board rows published before it,
+so a row its run may not rank on stops ranking. The current `config/weeklyGauntlet`
+keeps its old operator field until the next crown; crowning again, or deleting
+that field in the console, removes it.
+
+**A tab opened before the release** keeps working: its uploads carry no owner
+record, and the token alone ties those to the player. Its freeplay banks
+re-simulate to a different end multiplier, so they are held as
+`outdated-client` and the player is told to reload; its campaign, daily,
+weekly and Protocol posts verify as before.
+
+**Undo**, in reverse order, each from the previous commit: hosting (and the
+portal zips), then functions, then rules. Undoing rules while the new hosting
+is live fails every upload. Leave the indexes and the TTL policy; they cost
+nothing to the old code. The old `deleteMyData` does not know `runOwners`
+records, so after an undo they keep the uploader's uid until removed; delete
+`runOwners` docs with the uid of any player erased while undone.
 
 GitHub Actions also includes manual production deploy workflows for
 `hosting-rules` and `functions`. Configure a protected `production` environment

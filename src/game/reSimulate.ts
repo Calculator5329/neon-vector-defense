@@ -4,7 +4,7 @@ import { protocolDrillForId } from './protocolDrills';
 import { Game } from './engine';
 import { ALL_MAPS, DIFFICULTIES } from './maps';
 import { resolveReplayMap } from './mapVersions';
-import { weeklyChallengeForId } from './weeklyChallenge';
+import { getWeeklyOverrideDoc, weeklyChallengeForId } from './weeklyChallenge';
 import { gauntletProtocolRouteForWeek } from './gauntletProtocol';
 import {
   REPLAY_ENGINE_VERSION,
@@ -34,6 +34,9 @@ export interface ReSimResult {
   reason?: string;
   divergence?: ReSimDivergence;
   summary?: PublicRunDoc['summary'];
+  /** The run's modifier line (daily or weekly rules, or freeplay contract and relics)
+   *  as the re-simulated game describes it; boards show it beside the score. */
+  meta?: string;
 }
 
 export interface ReSimBundle {
@@ -65,6 +68,33 @@ export const REPLAY_ACTION_TYPES = new Set([
 // historical run; authenticity of those client-supplied snapshots is the caller's
 // responsibility. Functions verifyRunCore enforces authenticity before trusting a verdict.
 export function setupReplayGame(run: PublicRunDoc): { game: Game } | { error: string } {
+  return buildReplayGame(run, true);
+}
+
+/**
+ * The credits and cores a run must have started with: what live play gives a new
+ * game of this setup (map, difficulty, balance snapshot, daily or weekly rules,
+ * Gauntlet Protocol leg) before its first action. Null when the setup cannot be
+ * built. The server holds a run whose setup.startingCash or startingLives differ.
+ */
+export function expectedStartingResources(run: PublicRunDoc): { cash: number; lives: number } | null {
+  const derive = () => {
+    const built = buildReplayGame(run, false);
+    if ('error' in built) return null;
+    return { cash: Math.max(0, Math.floor(built.game.credits)), lives: Math.max(0, Math.floor(built.game.lives)) };
+  };
+  const balanceSnapshot = run.setup?.balance;
+  if (!balanceSnapshot) return derive();
+  const previous = balanceDocSnapshot();
+  applyBalanceDoc(balanceSnapshot);
+  try {
+    return derive();
+  } finally {
+    applyBalanceDoc(previous);
+  }
+}
+
+function buildReplayGame(run: PublicRunDoc, useRecordedResources: boolean): { game: Game } | { error: string } {
   // Resolve the EXACT geometry the run was recorded on — a re-tuned live map
   // must not silently reject placements that were legal at record time.
   const map = resolveReplayMap(run.setup.map, run.setup.mapHash);
@@ -109,6 +139,7 @@ export function setupReplayGame(run: PublicRunDoc): { game: Game } | { error: st
   game.paused = false;
   game.speed = 1;
   const applyRecordedResources = () => {
+    if (!useRecordedResources) return;
     game.credits = Math.max(0, Math.floor(run.setup.startingCash));
     game.lives = Math.max(1, Math.floor(run.setup.startingLives));
     game.startingLives = game.lives;
@@ -117,7 +148,7 @@ export function setupReplayGame(run: PublicRunDoc): { game: Game } | { error: st
 
   if (run.summary.weekly || run.setup.weekly) {
     const weeklyId = run.summary.weekly ?? run.setup.weekly?.id;
-    const challenge = run.setup.weekly ?? (weeklyId ? weeklyChallengeForId(weeklyId) : null);
+    const challenge = run.setup.weekly ?? (weeklyId ? weeklyChallengeForId(weeklyId, getWeeklyOverrideDoc()) : null);
     if (!challenge) return { error: `unsupported weekly id ${weeklyId}` };
     if (challenge.mapId !== map.id || challenge.diffId !== diff.id) {
       return { error: 'weekly challenge does not match replay setup' };
@@ -282,7 +313,8 @@ function reSimulateCore(bundle: ReSimBundle, hasBalanceSnapshot: boolean, deadli
   if (summaryDivergence) {
     return { verdict: 'divergent', reason: `summary.${summaryDivergence.field}`, divergence: summaryDivergence, summary: simulated.summary };
   }
-  return { verdict: 'verified', summary: simulated.summary };
+  const meta = game.isDailyChallenge ? game.dailyMeta().summary : game.freeplay ? game.freeplayMeta().summary : '';
+  return { verdict: 'verified', summary: simulated.summary, ...(meta ? { meta } : {}) };
 }
 
 function validateChunks(run: PublicRunDoc, chunks: RunEventChunkDoc[]): string | null {
@@ -766,4 +798,5 @@ export function createReplayPlayback(run: PublicRunDoc & { chunks?: RunEventChun
 // config/dailyOverride and config/weeklyOverride docs through these before verifying.
 export { setBalanceDoc } from './balanceConfig';
 export { dailyChallengeForId, setDailyOverrideDoc } from './dailyChallenge';
-export { weeklyChallengeForId, setWeeklyOverrideDoc } from './weeklyChallenge';
+export { getWeeklyOverrideDoc, sanitizeWeeklyGauntletDoc, weeklyChallengeForId, setWeeklyOverrideDoc } from './weeklyChallenge';
+export { gauntletProtocolChainProblem, type GauntletProtocolLegRecord } from './gauntletProtocol';

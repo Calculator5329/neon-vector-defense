@@ -12,6 +12,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  serverTimestamp,
   setDoc,
   updateDoc,
   writeBatch,
@@ -367,24 +368,24 @@ describe('public replay rules', () => {
   test('allow replay chunk create and deny chunk updates', async () => {
     const db = playerDb();
     const ref = doc(db, 'runs', runId, 'chunks', 'c0');
-    await assertSucceeds(setDoc(ref, { schemaVersion: 3, runId, chunk: 0, actions: validActions }));
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'runs', runId), validRun);
+    batch.set(ref, { schemaVersion: 3, runId, chunk: 0, actions: validActions });
+    await assertSucceeds(batch.commit());
     await assertFails(updateDoc(ref, { chunk: 1 }));
-    await assertFails(setDoc(doc(db, 'runs', runId, 'chunks', 'c1'), { schemaVersion: 3, runId, chunk: 1, events: [] }));
+    const malformed = writeBatch(db);
+    malformed.set(doc(db, 'runs', `${runId}bad`), { ...validRun, runId: `${runId}bad` });
+    malformed.set(doc(db, 'runs', `${runId}bad`, 'chunks', 'c1'), { schemaVersion: 3, runId: `${runId}bad`, chunk: 1, events: [] });
+    await assertFails(malformed.commit());
   });
 
   test('allow replay action packs up to the client and function validation cap', async () => {
     const db = playerDb();
     const largeActions = { ...validActions, data: '1'.repeat(50_000) };
-    await assertSucceeds(setDoc(doc(db, 'runs', runId), {
-      ...validRun,
-      actions: largeActions,
-    }));
-    await assertSucceeds(setDoc(doc(db, 'runs', runId, 'chunks', 'c0'), {
-      schemaVersion: 3,
-      runId,
-      chunk: 0,
-      actions: largeActions,
-    }));
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'runs', runId), { ...validRun, actions: largeActions });
+    batch.set(doc(db, 'runs', runId, 'chunks', 'c0'), { schemaVersion: 3, runId, chunk: 0, actions: largeActions });
+    await assertSucceeds(batch.commit());
   });
 
   test('reject replay action packs above the upload cap', async () => {
@@ -470,7 +471,7 @@ describe('public replay rules', () => {
     })));
   });
 
-  test('allow final replay submit batch shape', async () => {
+  test('allow the final replay submit batch an older client sends', async () => {
     const db = playerDb();
     const finalRunId = `${runId}batch`;
     const finalRun = {
@@ -501,6 +502,78 @@ describe('public replay rules', () => {
     }, { merge: true });
     batch.set(doc(db, 'runs', finalRunId), finalRun);
     await assertSucceeds(batch.commit());
+  });
+});
+
+describe('replay ownership records and deletion markers', () => {
+  function ownerRecord(id: string, uid = playerUid) {
+    return { schemaVersion: 1, uid, runId: id, createdAt: serverTimestamp() };
+  }
+
+  test('an owner record is written with its run, bound to the uploader, and only admins read it', async () => {
+    const db = playerDb();
+    const id = `${runId}owned`;
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'runOwners', id), ownerRecord(id));
+    batch.set(doc(db, 'runs', id), { ...validRun, runId: id });
+    batch.set(doc(db, 'runs', id, 'chunks', 'c0'), { schemaVersion: 3, runId: id, chunk: 0, actions: validActions });
+    await assertSucceeds(batch.commit());
+    await assertFails(getDoc(doc(db, 'runOwners', id)));
+    await assertSucceeds(getDoc(doc(adminDb(), 'runOwners', id)));
+    await assertFails(updateDoc(doc(db, 'runOwners', id), { uid: 'w_other99' }));
+    await assertFails(deleteDoc(doc(db, 'runOwners', id)));
+  });
+
+  test('nobody can claim a run that already exists, name another uid, or write a record without its run', async () => {
+    const victimDb = playerDb('w_victim9');
+    const id = `${runId}victim`;
+    await assertSucceeds(setDoc(doc(victimDb, 'runs', id), { ...validRun, runId: id }));
+    await assertFails(setDoc(doc(playerDb(), 'runOwners', id), ownerRecord(id)));
+    const db = playerDb();
+    const other = `${runId}other`;
+    const named = writeBatch(db);
+    named.set(doc(db, 'runOwners', other), ownerRecord(other, 'w_victim9'));
+    named.set(doc(db, 'runs', other), { ...validRun, runId: other });
+    await assertFails(named.commit());
+    await assertFails(setDoc(doc(db, 'runOwners', `${runId}alone`), ownerRecord(`${runId}alone`)));
+  });
+
+  test('replay chunks are written only in the batch that creates their run', async () => {
+    const db = playerDb();
+    const id = `${runId}chunks`;
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'runs', id), { ...validRun, runId: id });
+    batch.set(doc(db, 'runs', id, 'chunks', 'c0'), { schemaVersion: 3, runId: id, chunk: 0, actions: validActions });
+    await assertSucceeds(batch.commit());
+    await assertFails(setDoc(doc(db, 'runs', id, 'chunks', 'c1'), { schemaVersion: 3, runId: id, chunk: 1, actions: validActions }));
+    await assertFails(setDoc(doc(playerDb('w_other99'), 'runs', id, 'chunks', 'c2'), { schemaVersion: 3, runId: id, chunk: 2, actions: validActions }));
+  });
+
+  test('a player whose data is being deleted cannot upload replays or stream them', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'deletedPlayers', playerUid), { schemaVersion: 1, uid: playerUid, deletedAt: 1, expiresAt: new Date(4102444800000) });
+    });
+    const db = playerDb();
+    const id = `${runId}afterdelete`;
+    await assertFails(setDoc(doc(db, 'runs', id), { ...validRun, runId: id }));
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'runOwners', id), ownerRecord(id));
+    batch.set(doc(db, 'runs', id), { ...validRun, runId: id });
+    await assertFails(batch.commit());
+    await assertFails(setDoc(doc(db, 'replayStreams', playerUid, 'runs', runId), validReplayStreamParent()));
+    await assertFails(setDoc(doc(db, 'replayStreams', playerUid, 'runs', runId, 'chunks', 'c0'), validReplayStreamChunk()));
+    await assertFails(getDoc(doc(db, 'deletedPlayers', playerUid)));
+    await assertSucceeds(getDoc(doc(adminDb(), 'deletedPlayers', playerUid)));
+    await assertFails(setDoc(doc(playerDb('w_other99'), 'deletedPlayers', 'w_other99'), { uid: 'w_other99' }));
+    // another player is not affected
+    await assertSucceeds(setDoc(doc(playerDb('w_other99'), 'runs', `${runId}other`), { ...validRun, runId: `${runId}other` }));
+  });
+
+  test('an expired deletion marker no longer blocks uploads', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'deletedPlayers', playerUid), { schemaVersion: 1, deletedAt: 1, expiresAt: new Date(Date.now() - 60_000) });
+    });
+    await assertSucceeds(setDoc(doc(playerDb(), 'runs', `${runId}expired`), { ...validRun, runId: `${runId}expired` }));
   });
 });
 
@@ -740,6 +813,9 @@ describe('feedback and config rules', () => {
     }));
     await assertSucceeds(setDoc(doc(adminDb(), 'config', 'weeklyGauntlet'), validGauntlet));
     await assertFails(setDoc(doc(adminDb(), 'config', 'weeklyGauntlet'), { ...validGauntlet, secret: true }));
+    // the public champion doc carries no operator identity
+    await assertFails(setDoc(doc(adminDb(), 'config', 'weeklyGauntlet'), { ...validGauntlet, crownedAt: 1, crownedBy: 'operator@example.com', source: 'callable' }));
+    await assertSucceeds(setDoc(doc(adminDb(), 'config', 'weeklyGauntlet'), { ...validGauntlet, crownedAt: 1, source: 'callable' }));
     await assertSucceeds(deleteDoc(doc(adminDb(), 'config', 'weeklyOverride')));
     await assertSucceeds(deleteDoc(doc(adminDb(), 'config', 'weeklyGauntlet')));
   });
@@ -856,12 +932,11 @@ describe('real recorder payload end-to-end (regression: prod submit rejected)', 
     // (2) the exact submit batch submitRunReplay() commits
     const run = { ...bundle.run, replayTokenHash: 'a'.repeat(64) };
     const submitBatch = writeBatch(db);
-    submitBatch.set(doc(db, 'replayOwners', uid, 'runs', rid), {
+    submitBatch.set(doc(db, 'runOwners', rid), {
       schemaVersion: 1,
       uid,
       runId: rid,
-      createdAt: run.createdAt,
-      build: run.build,
+      createdAt: serverTimestamp(),
     });
     submitBatch.set(doc(db, 'replayStreams', uid, 'runs', rid), {
       schemaVersion: 1,
@@ -952,6 +1027,26 @@ describe('runs create stays inside the 1000-expression budget', () => {
     });
     const run = await heaviestDailyRun(balance);
     await assertSucceeds(setDoc(doc(playerDb(), 'runs', run.runId), run));
+  });
+
+  test('accepts that replay in the full submit batch: owner record, stream seal, run and 100 chunks', async () => {
+    const balance = fullBalanceDoc();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'config', 'balance'), balance);
+    });
+    const run = await heaviestDailyRun(balance);
+    const db = playerDb();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'runOwners', run.runId), { schemaVersion: 1, uid: playerUid, runId: run.runId, createdAt: serverTimestamp() });
+    batch.set(doc(db, 'replayStreams', playerUid, 'runs', run.runId), {
+      schemaVersion: 1, uid: playerUid, runId: run.runId, build: run.build, updatedAt: 2, submitted: true, sealedAt: 2,
+      chunkCount: run.chunkCount, eventCount: run.eventCount, manifest: run.manifest, summary: run.summary,
+    }, { merge: true });
+    batch.set(doc(db, 'runs', run.runId), run);
+    for (let i = 0; i < 100; i++) {
+      batch.set(doc(db, 'runs', run.runId, 'chunks', `c${i}`), { schemaVersion: 3, runId: run.runId, chunk: i, actions: { codec: 'r3', count: 650, towerIds: [], data: 'x'.repeat(1_000) } });
+    }
+    await assertSucceeds(batch.commit());
   });
 
   test('binds balance and daily snapshots to their authoritative sources', async () => {

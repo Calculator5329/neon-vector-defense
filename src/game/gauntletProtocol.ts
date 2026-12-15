@@ -80,6 +80,71 @@ export function gauntletProtocolRelics(ids: FreeplayRelicId[]): FreeplayRelic[] 
   return ids.map(relicById);
 }
 
+/** One uploaded leg as the server checks it: the run doc's setup and its verified summary. */
+export interface GauntletProtocolLegRecord {
+  runId: string;
+  setup: {
+    map: string;
+    diff: string;
+    seed: number;
+    startingCash: number;
+    startingLives: number;
+    gauntletProtocol?: GauntletProtocolLeg;
+  };
+  summary: {
+    outcome: string;
+    credits: number;
+    coresLeft: number;
+  };
+}
+
+/**
+ * Why a chain of Gauntlet Protocol legs is not one honest run, or null when it is.
+ * Every leg is on the week's route at its leg's difficulty; leg 1 starts with the
+ * leg 1 bank and 150 cores; each later leg starts with 60% of the credits and every
+ * core the leg before it ended with, keeps that leg's relics and adds one relic
+ * from the draft that leg's seed offered; legs name each other both ways; every
+ * leg but the last was won, and a chain shorter than three legs ends overrun.
+ * The summaries must be the re-simulated ones, so the bank is what was earned.
+ */
+export function gauntletProtocolChainProblem(week: string, legs: GauntletProtocolLegRecord[]): string | null {
+  if (legs.length < 1 || legs.length > 3) return 'bad-leg-count';
+  const route = gauntletProtocolRouteForWeek(week).route;
+  const first = legs[0].setup.gauntletProtocol;
+  for (let i = 0; i < legs.length; i++) {
+    const leg = (i + 1) as 1 | 2 | 3;
+    const { setup, summary } = legs[i];
+    const meta = setup.gauntletProtocol;
+    if (!meta || !first) return 'missing-gauntlet-protocol-setup';
+    if (meta.week !== week || meta.leg !== leg || meta.gauntletRunId !== first.gauntletRunId
+      || JSON.stringify(meta.route) !== JSON.stringify(route)) return 'leg-metadata-mismatch';
+    if (setup.map !== route[leg - 1] || setup.diff !== GAUNTLET_PROTOCOL_DIFF_IDS[leg - 1]) return 'leg-route-mismatch';
+    if (setup.startingCash !== Math.max(0, Math.floor(meta.startingCredits))
+      || setup.startingLives !== Math.max(1, Math.floor(meta.startingCores))) return 'leg-start-mismatch';
+    const relics = meta.relicIds ?? [];
+    if (relics.length !== leg - 1) return 'relic-mismatch';
+    if (i === 0) {
+      if (meta.startingCredits !== gauntletProtocolDifficulty(1).cash || meta.startingCores !== GAUNTLET_PROTOCOL_START_CORES) return 'leg-start-mismatch';
+    } else {
+      const prev = legs[i - 1];
+      const prevMeta = prev.setup.gauntletProtocol;
+      if (!prevMeta) return 'missing-gauntlet-protocol-setup';
+      if (meta.previousRunId !== prev.runId || prevMeta.nextRunId !== legs[i].runId) return 'leg-link-mismatch';
+      if (meta.startingCredits !== nextGauntletCredits(prev.summary.credits)
+        || meta.startingCores !== Math.max(1, Math.floor(prev.summary.coresLeft))) return 'bank-mismatch';
+      const kept = prevMeta.relicIds ?? [];
+      if (JSON.stringify(relics.slice(0, -1)) !== JSON.stringify(kept)) return 'relic-mismatch';
+      const offered = gauntletProtocolDraftOffer(prev.setup.seed, leg as 2 | 3, kept).map((relic) => relic.id);
+      if (!offered.includes(relics[relics.length - 1])) return 'relic-not-offered';
+    }
+    const last = i === legs.length - 1;
+    if (!last && summary.outcome !== 'victory') return 'prior-leg-not-victory';
+    if (last && legs.length < 3 && summary.outcome !== 'gameover') return 'incomplete-run-not-overrun';
+    if (last && legs.length === 3 && summary.outcome !== 'victory' && summary.outcome !== 'gameover') return 'run-not-finished';
+  }
+  return null;
+}
+
 function pickMany<T>(items: T[], seed: number, count: number): T[] {
   const pool = [...items];
   const out: T[] = [];

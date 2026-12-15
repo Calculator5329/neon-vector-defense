@@ -4,14 +4,19 @@
  * submitScore / submitDailyScore / submitWeeklyScore / submitGauntletScore:
  *   the ONLY writers to boards/* and ritual board collections.
  *   Clients no longer write board entries directly (firestore.rules: create:if false).
- *   We require a matching runs/{runId} replay to exist and sanity-bound the claimed
- *   score against the run's recorded summary, rate-limit per uid, then re-simulate
- *   the replay before answering. Only a `verified` run ranks on a board or in
+ *   Each call is rate-limited per uid first, then needs a matching runs/{runId}
+ *   replay (and, when its runOwners record exists, one naming the caller), sanity-
+ *   bounds the claimed score against the run's recorded summary, and re-simulates
+ *   the replay before answering. Only a `verified` run that may rank on that board
+ *   (scoreRules.ts, judged from the re-simulated summary) ranks there or in
  *   aggregates/globalTop; any other verdict is stored with its rank fields held
  *   back (see writeScoreVerdict) and the claim is rejected.
  *
  * deleteMyData: cascade-delete all docs keyed by one anonymous uid and its
  *   anonymous Auth account; the operator names any uid, a player erases their own.
+ *   It first leaves a short-lived deletedPlayers/{uid} marker; every server write
+ *   that publishes a player's score checks it in the same transaction, so a score
+ *   in flight during the deletion never lands.
  *
  * Trust model: the player uid is the Firebase Anonymous Auth uid from the
  * callable auth context — payload uids are ignored. Rate limits key on that
@@ -25,10 +30,12 @@ import { getAuth } from 'firebase-admin/auth';
 import {
   getFirestore,
   FieldValue,
+  Timestamp,
   type DocumentData,
   type DocumentReference,
   type Firestore,
   type Query,
+  type Transaction,
 } from 'firebase-admin/firestore';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { setGlobalOptions, type MemoryOption } from 'firebase-functions/v2/options';
@@ -37,13 +44,19 @@ import { mergeGlobalTopRows, strongestRowPerBoard, type GlobalTopRow } from './a
 import { partitionRunDeletions, validDeletedRunIds } from './deleteHelpers.js';
 import {
   dailyChallengeForId,
+  expectedStartingResources,
+  gauntletProtocolChainProblem,
+  getWeeklyOverrideDoc,
   reSimulate,
+  sanitizeWeeklyGauntletDoc,
   setBalanceDoc,
   setDailyOverrideDoc,
   setWeeklyOverrideDoc,
   weeklyChallengeForId,
+  type GauntletProtocolLegRecord,
   type ReSimResult,
 } from './generated/reSimulate.js';
+import { boardIneligibility, boardOfRowPath, type ScoreBoardKind } from './scoreRules.js';
 import { callsignForSeed, isGeneratedCallsign } from './generated/callsign.js';
 import { validateReplayManifest, type ReplayChunkInput } from './replayIntegrity.js';
 import { applySalvagePurchase, readEntitlementState } from './entitlementHelpers.js';
@@ -84,6 +97,13 @@ const WAVE_SLACK = 2;
 const MIN_RUN_DURATION_S = 3;
 const MAX_RUN_DURATION_S = 86_400;
 const VERIFY_REASON_COLLECTION = 'runVerificationReasons';
+/** One immutable record per uploaded replay, naming its uploader (firestore.rules). */
+const RUN_OWNERS = 'runOwners';
+/** Server-written, admin-read marker left by deleteMyData; a TTL policy on expiresAt removes it. */
+const DELETED_PLAYERS = 'deletedPlayers';
+/** Long enough to outlast any score call or ID token issued before the deletion. */
+const DELETION_MARKER_TTL_MS = 2 * 60 * 60 * 1000;
+const MAX_PROTOCOL_LEGS = 3;
 
 const APP_CHECK_ENFORCED = process.env.ENFORCE_APP_CHECK === 'true';
 
@@ -128,7 +148,6 @@ interface ClaimedScore {
   uid: string;
   runId: string;
   replayToken: string;
-  meta?: string;
   daily?: string;
   weekly?: string;
   gauntlet?: string;
@@ -139,7 +158,8 @@ interface ClaimedScore {
  * Why an honest player's run may be held (stored, not ranked), coarse enough to
  * show them and to give a cheater no oracle: `outdated-client` (recorded under a
  * balance, engine or map this server no longer has, or without the live balance
- * snapshot; reloading the game fixes the next run), `verify-timeout` (the replay
+ * snapshot, or a banked freeplay run from a client that recorded the multiplier
+ * differently; reloading the game fixes the next run), `verify-timeout` (the replay
  * took longer than the re-simulation cap) or `replay-incomplete` (anything else).
  */
 type HeldDetail = 'outdated-client' | 'verify-timeout' | 'replay-incomplete';
@@ -156,6 +176,11 @@ interface SubmitResult {
 }
 
 function heldDetail(result: ReSimResult): HeldDetail | undefined {
+  // A freeplay run that matches in everything but its end multiplier (compared last)
+  // was banked on a client from before banking stopped changing it.
+  if (result.verdict === 'divergent' && result.reason === 'summary.scoreMultiplierEnd' && result.summary?.freeplay === true) {
+    return 'outdated-client';
+  }
   if (result.verdict !== 'unverifiable') return undefined;
   const reason = String(result.reason ?? '');
   if (/wall-clock budget exceeded|step limit exceeded/.test(reason)) return 'verify-timeout';
@@ -178,8 +203,6 @@ interface VerifyRunResult {
   divergence?: ReSimResult['divergence'];
   rowsUpdated: number;
 }
-
-type ScoreBoardKind = 'standard' | 'daily' | 'weekly' | 'gauntlet';
 
 interface WeeklyGauntletResult {
   published: boolean;
@@ -289,7 +312,6 @@ function readClaim(raw: unknown): ClaimedScore | null {
     replayToken,
   };
   if (claim.cash >= CASH_MAX || claim.kills >= KILLS_MAX || claim.wave > WAVE_MAX) return null;
-  if (typeof d.meta === 'string') claim.meta = d.meta.slice(0, 240);
   if (typeof d.daily === 'string') claim.daily = d.daily.slice(0, 80);
   if (typeof d.weekly === 'string') claim.weekly = d.weekly.slice(0, 80);
   if (typeof d.gauntlet === 'string') claim.gauntlet = d.gauntlet.slice(0, 80);
@@ -303,15 +325,24 @@ interface RunSummary {
   map: string; diff: string; outcome: string; daily?: string; weekly?: string; gauntlet?: string; scoreMultiplierEnd?: number;
 }
 
-/** Verify runs/{runId} exists and return the replay-derived canonical score. */
-async function checkReplay(claim: ClaimedScore, board: string, kind: ScoreBoardKind): Promise<{ reason?: string; canonical?: CanonicalScore }> {
-  const snap = await db.doc(`runs/${claim.runId}`).get();
+/**
+ * Verify runs/{runId} exists, belongs to the caller and may rank on `board` by its
+ * recorded summary, and return the replay-derived canonical score. `protocol` is the
+ * last leg of a Gauntlet Protocol run, whose eligibility is the chain check.
+ */
+async function checkReplay(claim: ClaimedScore, board: string, kind: ScoreBoardKind | 'protocol'): Promise<{ reason?: string; canonical?: CanonicalScore }> {
+  const [snap, ownerSnap] = await Promise.all([
+    db.doc(`runs/${claim.runId}`).get(),
+    db.doc(`${RUN_OWNERS}/${claim.runId}`).get(),
+  ]);
   if (!snap.exists) return { reason: 'no-replay' };
   const run = snap.data() as Record<string, unknown>;
 
   const storedHash = String(run.replayTokenHash ?? '');
   if (!storedHash) return { reason: 'no-replay-token' };
   if (storedHash !== replayTokenHash(claim.replayToken)) return { reason: 'replay-token-mismatch' };
+  // Replays uploaded by an older client carry no owner record; the token alone binds those.
+  if (ownerSnap.exists && ownerSnap.get('uid') !== claim.uid) return { reason: 'replay-owner-mismatch' };
 
   const eventCount = n(run.eventCount, 0);
   if (eventCount <= 0) return { reason: 'empty-replay' };
@@ -344,8 +375,7 @@ async function checkReplay(claim: ClaimedScore, board: string, kind: ScoreBoardK
   const endedAt = n(run.endedAt);
   if (createdAt <= 0 || endedAt < createdAt) return { reason: 'bad-timestamps' };
 
-  const ritual = kind !== 'standard';
-  const wantFreeplay = !ritual && boardIsFreeplay(board);
+  const wantFreeplay = kind === 'standard' && boardIsFreeplay(board);
   const canonicalCash = canonicalLeaderboardCash(Math.max(recCashEarned, recCredits), wantFreeplay, summary.scoreMultiplierEnd);
   const cashCeiling = Math.max(recCashEarned, recCredits, canonicalCash) * SCORE_SLACK + 5;
   if (claim.cash > cashCeiling) return { reason: 'cash-too-high' };
@@ -354,23 +384,12 @@ async function checkReplay(claim: ClaimedScore, board: string, kind: ScoreBoardK
 
   if (claim.freeplay !== wantFreeplay) return { reason: 'freeplay-mismatch' };
 
-  if (kind === 'standard') {
-    const m = BOARD_RE.exec(board);
-    const setup = (run.setup ?? {}) as { map?: string; diff?: string };
-    const runMap = String(summary.map ?? setup.map ?? '');
-    const runDiff = String(summary.diff ?? setup.diff ?? '');
-    if (m?.groups && runMap && runMap !== m.groups.map) return { reason: 'map-mismatch' };
-    if (m?.groups && runDiff && runDiff !== m.groups.diff) return { reason: 'diff-mismatch' };
-    if (summary.daily || summary.weekly || summary.gauntlet) return { reason: 'ritual-on-board' };
-  } else if (kind === 'daily') {
-    if (summary.freeplay) return { reason: 'daily-is-freeplay' };
-    if (summary.daily !== board) return { reason: 'daily-mismatch' };
-  } else if (kind === 'weekly') {
-    if (summary.freeplay) return { reason: 'weekly-is-freeplay' };
-    if (summary.weekly !== board) return { reason: 'weekly-mismatch' };
-  } else {
+  if (kind === 'protocol') {
     if (summary.freeplay) return { reason: 'gauntlet-is-freeplay' };
     if (summary.gauntlet !== board) return { reason: 'gauntlet-mismatch' };
+  } else {
+    const ineligible = boardIneligibility(kind, board, summary);
+    if (ineligible) return { reason: ineligible };
   }
 
   return {
@@ -382,17 +401,23 @@ async function checkReplay(claim: ClaimedScore, board: string, kind: ScoreBoardK
   };
 }
 
+/** Whether deleteMyData ran for `uid` within the marker's lifetime. Pass the
+ *  transaction that makes a public write, so the write and the check are atomic. */
+async function playerDeleted(uid: string, tx?: Transaction): Promise<boolean> {
+  const ref = db.doc(`${DELETED_PLAYERS}/${uid}`);
+  const snap = tx ? await tx.get(ref) : await ref.get();
+  return snap.exists && millis(snap.get('expiresAt')) > Date.now();
+}
+
+/** Callers rate-limit before this, so a refused call reads nothing. */
 async function processSubmit(claim: ClaimedScore, board: string, kind: ScoreBoardKind): Promise<SubmitResult> {
   const claimed = { cash: claim.cash, kills: claim.kills, wave: claim.wave };
   const acceptedAt = Date.now();
 
+  if (await playerDeleted(claim.uid)) return { accepted: false, reason: 'player-deleted', claimed };
   const replay = await checkReplay(claim, board, kind);
   if (replay.reason || !replay.canonical) return { accepted: false, reason: replay.reason ?? 'bad-replay', claimed };
   const canonical = replay.canonical;
-
-  if (!(await allowRateLimitedAction(claim.uid))) {
-    return { accepted: false, reason: 'rate-limited', claimed };
-  }
 
   const stored: Record<string, unknown> = {
     name: boardName(claim.name, claim.uid),
@@ -406,7 +431,6 @@ async function processSubmit(claim: ClaimedScore, board: string, kind: ScoreBoar
     runId: claim.runId,
     serverTs: FieldValue.serverTimestamp(),
   };
-  if (claim.meta) stored.meta = claim.meta;
   if (claim.checkpoint !== undefined) stored.checkpoint = claim.checkpoint;
   if (kind === 'daily') stored.daily = board;
   if (kind === 'weekly') stored.weekly = board;
@@ -423,18 +447,23 @@ async function processSubmit(claim: ClaimedScore, board: string, kind: ScoreBoar
   const rowRef = db.collection(collPath).doc(docId);
 
   // The summary checkReplay read is client-written, so the re-simulation verdict,
-  // not the claim check, decides what the public sees. It is awaited: Functions
-  // stops background work once the response is sent.
+  // and eligibility judged from the re-simulated summary, decide what the public
+  // sees. It is awaited: Functions stops background work once the response is sent.
   const result = await reSimVerdict(claim.runId);
-  const verdictFields = { verify: result.verdict, verifyTs: FieldValue.serverTimestamp() };
-  await rowRef.set(
-    result.verdict === 'verified' ? { ...stored, ...verdictFields } : { ...heldRow(stored), ...verdictFields },
-    { merge: false },
-  );
+  const verdict = rowVerdict(rowRef.path, result);
+  if (verdict === 'verified' && result.meta) stored.meta = result.meta.slice(0, 240);
+  const verdictFields = { verify: verdict, verifyTs: FieldValue.serverTimestamp() };
+  const written = await db.runTransaction(async (tx) => {
+    if (await playerDeleted(claim.uid, tx)) return false;
+    tx.set(rowRef, verdict === 'verified' ? { ...stored, ...verdictFields } : { ...heldRow(stored), ...verdictFields }, { merge: false });
+    return true;
+  });
+  if (!written) return { accepted: false, reason: 'player-deleted', claimed };
   // Settles every row of this run (an earlier checkpoint included) and the
   // global-top aggregate, then records the reason for the operator.
   await applyVerdict(claim.runId, result, await scoreRowsForRun(claim.runId), 'submit');
-  if (result.verdict !== 'verified') {
+  if (verdict !== 'verified') {
+    if (result.verdict === 'verified') return { accepted: false, reason: 'board-ineligible', claimed, held: true };
     const detail = heldDetail(result);
     return { accepted: false, reason: `replay-${result.verdict}`, claimed, held: true, ...(detail ? { detail } : {}) };
   }
@@ -452,6 +481,7 @@ async function updateGlobalTop(entry: GlobalTopRow): Promise<void> {
   await db.runTransaction(async (tx) => {
     const ref = db.doc(GLOBAL_TOP_PATH);
     const snap = await tx.get(ref);
+    if (await playerDeleted(entry.uid, tx)) return;
     const data = (snap.exists ? snap.data() : {}) as { campaign?: GlobalTopRow[]; freeplay?: GlobalTopRow[] };
     const listKey = entry.freeplay ? 'freeplay' : 'campaign';
     const current = Array.isArray(data[listKey]) ? data[listKey]! : [];
@@ -537,53 +567,89 @@ async function scoreRowsForRun(runId: string): Promise<ScoreRowRef[]> {
  * `held` map; every public board query orders by one of those fields, so a held
  * row drops out of every ranking (it stays readable by path) while its verdict and
  * values stay in place for the operator. A later `verified` verdict restores them.
+ * A row whose player has deleted their data is left alone (it is being removed).
  * Returns the rows written and the standard-board rows now ranked.
  */
-async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verdict']): Promise<{ written: number; ranked: GlobalTopRow[] }> {
-  let written = 0;
+async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verdict']): Promise<{ written: ScoreRowRef[]; ranked: GlobalTopRow[] }> {
+  const written: ScoreRowRef[] = [];
   const ranked: GlobalTopRow[] = [];
-  for (let i = 0; i < rows.length; i += 450) {
-    const slice = rows.slice(i, i + 450);
-    const snaps = await db.getAll(...slice);
-    const batch = db.batch();
-    for (const snap of snaps) {
-      if (!snap.exists) continue;
-      const data = snap.data() as Record<string, unknown>;
-      const update: Record<string, unknown> = { verify: verdict, verifyTs: FieldValue.serverTimestamp() };
-      const held = data.held && typeof data.held === 'object' ? data.held as Record<string, unknown> : null;
-      let values: Record<string, unknown> = data;
-      if (verdict === 'verified' && held) {
-        values = { ...data, ...held };
-        for (const key of RANK_FIELDS) update[key] = held[key] ?? 0;
-        update.held = FieldValue.delete();
-      } else if (verdict !== 'verified' && RANK_FIELDS.some((key) => key in data)) {
-        update.held = Object.fromEntries(RANK_FIELDS.map((key) => [key, data[key] ?? 0]));
-        for (const key of RANK_FIELDS) update[key] = FieldValue.delete();
+  for (let i = 0; i < rows.length; i += 200) {
+    const slice = rows.slice(i, i + 200);
+    const settled = await db.runTransaction(async (tx) => {
+      const out = { written: [] as ScoreRowRef[], ranked: [] as GlobalTopRow[] };
+      const snaps = await tx.getAll(...slice);
+      const uids = new Set(snaps.filter((snap) => snap.exists).map((snap) => String(snap.get('uid') ?? '')));
+      const deleted = new Set<string>();
+      for (const uid of uids) if (validUid(uid) && await playerDeleted(uid, tx)) deleted.add(uid);
+      for (const snap of snaps) {
+        if (!snap.exists) continue;
+        const data = snap.data() as Record<string, unknown>;
+        if (deleted.has(String(data.uid ?? ''))) continue;
+        const update: Record<string, unknown> = { verify: verdict, verifyTs: FieldValue.serverTimestamp() };
+        const held = data.held && typeof data.held === 'object' ? data.held as Record<string, unknown> : null;
+        let values: Record<string, unknown> = data;
+        if (verdict === 'verified' && held) {
+          values = { ...data, ...held };
+          for (const key of RANK_FIELDS) update[key] = held[key] ?? 0;
+          update.held = FieldValue.delete();
+        } else if (verdict !== 'verified' && RANK_FIELDS.some((key) => key in data)) {
+          update.held = Object.fromEntries(RANK_FIELDS.map((key) => [key, data[key] ?? 0]));
+          for (const key of RANK_FIELDS) update[key] = FieldValue.delete();
+        }
+        tx.update(snap.ref, update);
+        out.written.push(snap.ref);
+        const board = /^boards\/([^/]+)\/scores\/[^/]+$/.exec(snap.ref.path)?.[1];
+        if (verdict === 'verified' && board) out.ranked.push(globalTopRowFrom(values, board));
       }
-      batch.update(snap.ref, update);
-      written += 1;
-      const board = /^boards\/([^/]+)\/scores\/[^/]+$/.exec(snap.ref.path)?.[1];
-      if (verdict === 'verified' && board) ranked.push(globalTopRowFrom(values, board));
-    }
-    await batch.commit();
+      return out;
+    });
+    written.push(...settled.written);
+    ranked.push(...settled.ranked);
   }
   return { written, ranked };
 }
 
-/** Apply a verdict everywhere the server publishes a run: its score rows, the
- *  global-top aggregate (verified rows in, anything else out) and the reason doc. */
+/** The verdict one row gets: a run that verified but may not rank on the row's
+ *  board, judged from the re-simulated summary, is held there as divergent. */
+function rowVerdict(rowPath: string, result: ReSimResult): ReSimResult['verdict'] {
+  if (result.verdict !== 'verified') return result.verdict;
+  const target = boardOfRowPath(rowPath);
+  return target && result.summary && !boardIneligibility(target.kind, target.board, result.summary) ? 'verified' : 'divergent';
+}
+
+/** Apply a verdict everywhere the server publishes a run: its score rows, each by
+ *  rowVerdict, the global-top aggregate (verified rows in, anything else out) and
+ *  the reason doc. Gauntlet Protocol rows are judged as a chain (verifyRunCore). */
 async function applyVerdict(runId: string, result: ReSimResult, rows: ScoreRowRef[], source: string): Promise<number> {
-  const { written, ranked } = await writeScoreVerdict(rows, result.verdict);
-  if (result.verdict === 'verified') {
+  const byVerdict = new Map<ReSimResult['verdict'], ScoreRowRef[]>();
+  for (const row of rows.filter((ref) => boardOfRowPath(ref.path))) {
+    const verdict = rowVerdict(row.path, result);
+    byVerdict.set(verdict, [...(byVerdict.get(verdict) ?? []), row]);
+  }
+  const written: ScoreRowRef[] = [];
+  const heldBoards = new Set<string>();
+  for (const [verdict, group] of byVerdict) {
+    const settled = await writeScoreVerdict(group, verdict);
+    written.push(...settled.written);
+    if (verdict !== 'verified') {
+      for (const row of group) heldBoards.add(boardOfRowPath(row.path)?.board ?? '');
+      continue;
+    }
     // Best-effort, as before: an aggregate failure must not reject a verified score.
-    for (const row of strongestRowPerBoard(ranked)) {
+    for (const row of strongestRowPerBoard(settled.ranked)) {
       await updateGlobalTop(row).catch((error) => console.warn('globalTop aggregate update failed', error));
     }
-  } else {
-    await pruneGlobalTop((row) => row.runId === runId);
   }
-  await writeVerificationReason(runId, result, rows, source);
-  return written;
+  if (result.verdict !== 'verified') {
+    await pruneGlobalTop((row) => row.runId === runId);
+  } else if (heldBoards.size > 0) {
+    await pruneGlobalTop((row) => row.runId === runId && heldBoards.has(row.board));
+  }
+  const reported: ReSimResult = result.verdict === 'verified' && heldBoards.size > 0
+    ? { verdict: 'divergent', reason: 'board-ineligible' }
+    : result;
+  await writeVerificationReason(runId, reported, written, source);
+  return written.length;
 }
 
 function compactUnknown(value: unknown): unknown {
@@ -711,7 +777,8 @@ function authenticateSetupSnapshots(run: Record<string, unknown>, config: ReSimC
   const weeklyId = typeof summary.weekly === 'string' ? summary.weekly : '';
   if (!weeklyId && 'weekly' in setup) return snapshotNotAuthentic();
   if (weeklyId) {
-    const expectedWeekly = weeklyChallengeForId(weeklyId);
+    // the challenge the client built: the week's own, or the live override for it
+    const expectedWeekly = weeklyChallengeForId(weeklyId, getWeeklyOverrideDoc());
     if (!expectedWeekly || !('weekly' in setup)) return snapshotNotAuthentic();
     if (canonicalJson(setup.weekly) !== canonicalJson(expectedWeekly)) return snapshotNotAuthentic();
   }
@@ -722,9 +789,19 @@ function authenticateSetupSnapshots(run: Record<string, unknown>, config: ReSimC
       const proto = setup.gauntletProtocol as Record<string, unknown>;
       if (proto.week !== gauntletWeek) return snapshotNotAuthentic();
     } else {
-      if (!config.weeklyGauntlet || !('gauntlet' in setup)) return snapshotNotAuthentic();
-      if (canonicalJson(setup.gauntlet) !== canonicalJson(config.weeklyGauntlet)) return snapshotNotAuthentic();
+      // The client plays the crowned doc as it reads it (sanitized, without the
+      // operator fields), on the crowned run's own map, difficulty and seed.
+      const crowned = sanitizeWeeklyGauntletDoc(config.weeklyGauntlet);
+      if (!crowned || crowned.week !== gauntletWeek || !('gauntlet' in setup)) return snapshotNotAuthentic();
+      if (canonicalJson(setup.gauntlet) !== canonicalJson(crowned)) return snapshotNotAuthentic();
+      if (setup.map !== crowned.map || setup.diff !== crowned.diff || n(setup.seed, -1) !== crowned.seed) return snapshotNotAuthentic();
     }
+  }
+  // Starting credits and cores are recorded by the client, so they must be the ones
+  // live play gives this setup (for a Protocol leg, its bank, checked as a chain).
+  const start = expectedStartingResources(run);
+  if (!start || n(setup.startingCash, -1) !== start.cash || n(setup.startingLives, -1) !== start.lives) {
+    return { verdict: 'unverifiable', reason: 'starting resources not authentic' };
   }
   return null;
 }
@@ -750,15 +827,86 @@ async function reSimVerdict(runId: string, wallClockMs = VERIFY_RESIM_WALL_CLOCK
     ?? reSimulate(bundle.bundle, { wallClockMs });
 }
 
-async function verifyRunCore(
-  runId: string,
-  explicitRows?: ScoreRowRef[],
-  source = 'callable',
-  wallClockMs = VERIFY_RESIM_WALL_CLOCK_MS,
-): Promise<VerifyRunResult> {
-  const result = await reSimVerdict(runId, wallClockMs);
-  const rows = explicitRows ?? await scoreRowsForRun(runId);
-  const rowsUpdated = await applyVerdict(runId, result, rows, source);
+/** One leg as the chain check reads it, from its stored doc and a summary (recorded or re-simulated). */
+function protocolLegRecord(runId: string, run: Record<string, unknown>, summary: Record<string, unknown>): GauntletProtocolLegRecord {
+  const setup = (run.setup ?? {}) as Record<string, unknown>;
+  const meta = setup.gauntletProtocol;
+  return {
+    runId,
+    setup: {
+      map: String(setup.map ?? ''),
+      diff: String(setup.diff ?? ''),
+      seed: n(setup.seed, -1),
+      startingCash: n(setup.startingCash, -1),
+      startingLives: n(setup.startingLives, -1),
+      ...(meta && typeof meta === 'object' && !Array.isArray(meta) ? { gauntletProtocol: meta as Record<string, unknown> } : {}),
+    },
+    summary: { outcome: String(summary.outcome ?? ''), credits: n(summary.credits), coresLeft: n(summary.coresLeft) },
+  };
+}
+
+type ProtocolChainCheck =
+  | { ok: true; runs: Record<string, unknown>[]; route: unknown; gauntletRunId: string }
+  | { ok: false; reason: string; verdict: ReSimResult['verdict']; detail?: HeldDetail };
+
+/**
+ * Judge a Gauntlet Protocol run from its legs: every leg must exist and, where it
+ * has an owner record, belong to `uid`; the legs must form one chain of the week's
+ * route (gauntletProtocolChainProblem), by their recorded summaries and again by
+ * their re-simulated ones; and every leg must re-simulate as verified.
+ */
+async function verifyProtocolChain(week: string, runIds: string[], uid: string, source: string): Promise<ProtocolChainCheck> {
+  const [legSnaps, ownerSnaps] = await Promise.all([
+    Promise.all(runIds.map((id) => db.doc(`runs/${id}`).get())),
+    Promise.all(runIds.map((id) => db.doc(`${RUN_OWNERS}/${id}`).get())),
+  ]);
+  if (legSnaps.some((snap) => !snap.exists)) return { ok: false, reason: 'missing-leg-replay', verdict: 'unverifiable' };
+  if (ownerSnaps.some((snap) => snap.exists && snap.get('uid') !== uid)) return { ok: false, reason: 'replay-owner-mismatch', verdict: 'divergent' };
+  const runs = legSnaps.map((snap) => snap.data() as Record<string, unknown>);
+  const recorded = runs.map((run) => (run.summary ?? {}) as Record<string, unknown>);
+  const recordedProblem = gauntletProtocolChainProblem(week, runs.map((run, i) => protocolLegRecord(runIds[i], run, recorded[i])));
+  if (recordedProblem) return { ok: false, reason: recordedProblem, verdict: 'divergent' };
+  for (let i = 0; i < runs.length; i++) {
+    if (recorded[i].gauntlet !== week || n(recorded[i].gauntletLeg) !== i + 1) return { ok: false, reason: 'leg-summary-mismatch', verdict: 'divergent' };
+  }
+  const simulated: Record<string, unknown>[] = [];
+  for (let i = 0; i < runIds.length; i++) {
+    const result = await reSimVerdict(runIds[i], PROTOCOL_LEG_RESIM_WALL_CLOCK_MS);
+    await writeVerificationReason(runIds[i], result, [], source);
+    if (result.verdict !== 'verified' || !result.summary) {
+      const detail = heldDetail(result);
+      return { ok: false, reason: `leg-${i + 1}-${result.verdict}`, verdict: result.verdict, ...(detail ? { detail } : {}) };
+    }
+    simulated.push(result.summary);
+  }
+  const replayedProblem = gauntletProtocolChainProblem(week, runs.map((run, i) => protocolLegRecord(runIds[i], run, simulated[i])));
+  if (replayedProblem) return { ok: false, reason: replayedProblem, verdict: 'divergent' };
+  const firstMeta = ((runs[0].setup ?? {}) as Record<string, unknown>).gauntletProtocol as Record<string, unknown>;
+  return { ok: true, runs, route: firstMeta.route, gauntletRunId: String(firstMeta.gauntletRunId ?? '') };
+}
+
+/** Re-judge each Gauntlet Protocol row of a run as a whole chain. Returns the rows written. */
+async function reverifyProtocolRows(rows: ScoreRowRef[], source: string): Promise<number> {
+  let written = 0;
+  for (const row of rows) {
+    const snap = await row.get();
+    if (!snap.exists) continue;
+    const week = row.parent.parent?.id ?? '';
+    const ids = validDeletedRunIds(Array.isArray(snap.get('gauntletRunIds')) ? snap.get('gauntletRunIds') : []).slice(0, MAX_PROTOCOL_LEGS);
+    const check = ids.length > 0
+      ? await verifyProtocolChain(week, ids, String(snap.get('uid') ?? ''), source)
+      : { ok: false as const, reason: 'bad-leg-count', verdict: 'divergent' as const };
+    written += (await writeScoreVerdict([row], check.ok ? 'verified' : check.verdict)).written.length;
+  }
+  return written;
+}
+
+/** Re-verify one run (admin verifyRun) and settle every row that names it. */
+async function verifyRunCore(runId: string, source = 'callable'): Promise<VerifyRunResult> {
+  const result = await reSimVerdict(runId);
+  const rows = await scoreRowsForRun(runId);
+  const protocolRows = rows.filter((row) => /^gauntletProtocolBoards\//.test(row.path));
+  const rowsUpdated = await applyVerdict(runId, result, rows, source) + await reverifyProtocolRows(protocolRows, source);
   return {
     runId,
     verdict: result.verdict,
@@ -960,6 +1108,15 @@ export const fetchFeedbackReplies = onCall(
   },
 );
 
+/** The claimed values a refused call echoes back. */
+function claimedOf(claim: ClaimedScore): SubmitResult['claimed'] {
+  return { cash: claim.cash, kills: claim.kills, wave: claim.wave };
+}
+
+/** Every score callable validates its input, then spends the caller's rate limit
+ *  before it reads anything, so a flood of calls costs no replay reads. */
+const RATE_LIMITED = (claim: ClaimedScore): SubmitResult => ({ accepted: false, reason: 'rate-limited', claimed: claimedOf(claim) });
+
 export const submitScore = onCall(
   callableOptions(SCORE_MAX_INSTANCES, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
@@ -969,6 +1126,7 @@ export const submitScore = onCall(
     const claim = readClaim((req.data as Record<string, unknown> | undefined)?.entry);
     if (!claim) throw new HttpsError('invalid-argument', 'bad-entry');
     if (claim.daily || claim.weekly || claim.gauntlet) throw new HttpsError('invalid-argument', 'ritual-on-board');
+    if (!(await allowRateLimitedAction(authUid))) return RATE_LIMITED(claim);
     return processSubmit({ ...claim, uid: authUid }, board, 'standard');
   },
 );
@@ -982,6 +1140,7 @@ export const submitDailyScore = onCall(
     if (!dailyIsCurrent(dailyId)) throw new HttpsError('failed-precondition', 'stale-daily');
     const claim = readClaim((req.data as Record<string, unknown> | undefined)?.entry);
     if (!claim) throw new HttpsError('invalid-argument', 'bad-entry');
+    if (!(await allowRateLimitedAction(authUid))) return RATE_LIMITED(claim);
     return processSubmit({ ...claim, uid: authUid, freeplay: false, daily: dailyId }, dailyId, 'daily');
   },
 );
@@ -995,6 +1154,7 @@ export const submitWeeklyScore = onCall(
     if (!weeklyIsCurrent(weeklyId)) throw new HttpsError('failed-precondition', 'stale-weekly');
     const claim = readClaim((req.data as Record<string, unknown> | undefined)?.entry);
     if (!claim) throw new HttpsError('invalid-argument', 'bad-entry');
+    if (!(await allowRateLimitedAction(authUid))) return RATE_LIMITED(claim);
     return processSubmit({ ...claim, uid: authUid, freeplay: false, weekly: weeklyId }, weeklyId, 'weekly');
   },
 );
@@ -1006,10 +1166,11 @@ export const submitGauntletScore = onCall(
     const week = String((req.data as Record<string, unknown> | undefined)?.week ?? '');
     if (!WEEKLY_BOARD_RE.test(week)) throw new HttpsError('invalid-argument', 'bad-gauntlet');
     if (!weeklyIsCurrent(week)) throw new HttpsError('failed-precondition', 'stale-gauntlet');
-    const gauntlet = await db.doc('config/weeklyGauntlet').get();
-    if (!gauntlet.exists || gauntlet.get('week') !== week) throw new HttpsError('failed-precondition', 'gauntlet-not-crowned');
     const claim = readClaim((req.data as Record<string, unknown> | undefined)?.entry);
     if (!claim) throw new HttpsError('invalid-argument', 'bad-entry');
+    if (!(await allowRateLimitedAction(authUid))) return RATE_LIMITED(claim);
+    const gauntlet = await db.doc('config/weeklyGauntlet').get();
+    if (!gauntlet.exists || gauntlet.get('week') !== week) throw new HttpsError('failed-precondition', 'gauntlet-not-crowned');
     return processSubmit({ ...claim, uid: authUid, freeplay: false, gauntlet: week }, week, 'gauntlet');
   },
 );
@@ -1018,71 +1179,33 @@ export const submitGauntletProtocolScore = onCall(
   callableOptions(SCORE_MAX_INSTANCES, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
-    const week = String((req.data as Record<string, unknown> | undefined)?.week ?? '');
+    const data = req.data as Record<string, unknown> | undefined;
+    const week = String(data?.week ?? '');
     if (!WEEKLY_BOARD_RE.test(week)) throw new HttpsError('invalid-argument', 'bad-gauntlet-protocol');
     if (!weeklyIsCurrent(week)) throw new HttpsError('failed-precondition', 'stale-gauntlet-protocol');
-    const claim = readClaim((req.data as Record<string, unknown> | undefined)?.entry);
+    const claim = readClaim(data?.entry);
     if (!claim) throw new HttpsError('invalid-argument', 'bad-entry');
-    const runIds = ((req.data as Record<string, unknown> | undefined)?.runIds as unknown[] | undefined ?? [])
-      .map((id) => String(id))
-      .filter((id, index, rows) => RUN_ID_RE.test(id) && rows.indexOf(id) === index)
-      .slice(0, 3);
-    if (runIds.length < 1 || claim.runId !== runIds[runIds.length - 1]) throw new HttpsError('invalid-argument', 'bad-leg-runids');
+    // A Protocol run has one to three legs; anything else is refused before any read.
+    const rawRunIds = data?.runIds;
+    if (!Array.isArray(rawRunIds) || rawRunIds.length < 1 || rawRunIds.length > MAX_PROTOCOL_LEGS) {
+      throw new HttpsError('invalid-argument', 'bad-leg-runids');
+    }
+    const runIds = rawRunIds.map((id) => String(id));
+    if (runIds.some((id, index) => !RUN_ID_RE.test(id) || runIds.indexOf(id) !== index) || claim.runId !== runIds[runIds.length - 1]) {
+      throw new HttpsError('invalid-argument', 'bad-leg-runids');
+    }
+    const claimed = claimedOf(claim);
+    if (!(await allowRateLimitedAction(authUid))) return RATE_LIMITED(claim);
+    if (await playerDeleted(authUid)) return { accepted: false, reason: 'player-deleted', claimed };
 
-    const replay = await checkReplay({ ...claim, uid: authUid, freeplay: false, gauntlet: week }, week, 'gauntlet');
-    if (replay.reason) return { accepted: false, reason: replay.reason, claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
+    const replay = await checkReplay({ ...claim, uid: authUid, freeplay: false, gauntlet: week }, week, 'protocol');
+    if (replay.reason) return { accepted: false, reason: replay.reason, claimed };
 
-    const legDocs = await Promise.all(runIds.map((runId) => db.doc(`runs/${runId}`).get()));
-    if (legDocs.some((snap) => !snap.exists)) {
-      return { accepted: false, reason: 'missing-leg-replay', claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
-    }
-    const runs = legDocs.map((snap) => snap.data() as Record<string, unknown>);
-    const metas = runs.map((run) => ((run.setup as Record<string, unknown> | undefined)?.gauntletProtocol ?? null) as Record<string, unknown> | null);
-    if (metas.some((meta) => !meta)) {
-      return { accepted: false, reason: 'missing-gauntlet-protocol-setup', claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
-    }
-    const route = canonicalJson(metas[0]?.route);
-    const gauntletRunId = String(metas[0]?.gauntletRunId ?? '');
-    for (let i = 0; i < runIds.length; i++) {
-      const summary = (runs[i].summary ?? {}) as Record<string, unknown>;
-      if (metas[i]?.week !== week || n(metas[i]?.leg) !== i + 1 || canonicalJson(metas[i]?.route) !== route || String(metas[i]?.gauntletRunId ?? '') !== gauntletRunId) {
-        return { accepted: false, reason: 'leg-metadata-mismatch', claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
-      }
-      if (summary.gauntlet !== week || n(summary.gauntletLeg) !== i + 1) {
-        return { accepted: false, reason: 'leg-summary-mismatch', claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
-      }
-      const outcome = String(summary.outcome ?? '');
-      if (i < runIds.length - 1 && outcome !== 'victory') {
-        return { accepted: false, reason: 'prior-leg-not-victory', claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
-      }
-      if (runIds.length < 3 && i === runIds.length - 1 && outcome !== 'gameover') {
-        return { accepted: false, reason: 'incomplete-run-not-overrun', claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
-      }
-      if (i > 0) {
-        const previousSummary = (runs[i - 1].summary ?? {}) as Record<string, unknown>;
-        const expectedCash = Math.floor(Math.max(0, Math.floor(n(previousSummary.credits))) * 0.6);
-        const expectedCores = Math.max(1, Math.floor(n(previousSummary.coresLeft)));
-        if (n(metas[i]?.startingCredits) !== expectedCash || n(metas[i]?.startingCores) !== expectedCores) {
-          return { accepted: false, reason: 'bank-mismatch', claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
-        }
-      }
-      const verified = await verifyRunCore(runIds[i], [], 'gauntlet-protocol-submit', PROTOCOL_LEG_RESIM_WALL_CLOCK_MS);
-      if (verified.verdict !== 'verified') {
-        const detail = heldDetail({ verdict: verified.verdict, reason: verified.reason });
-        return {
-          accepted: false,
-          reason: `leg-${i + 1}-${verified.verdict}`,
-          claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave },
-          ...(detail ? { detail } : {}),
-        };
-      }
-    }
+    const chain = await verifyProtocolChain(week, runIds, authUid, 'gauntlet-protocol-submit');
+    if (!chain.ok) return { accepted: false, reason: chain.reason, claimed, ...(chain.detail ? { detail: chain.detail } : {}) };
 
-    if (!(await allowRateLimitedAction(authUid))) {
-      return { accepted: false, reason: 'rate-limited', claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
-    }
     const acceptedAt = Date.now();
-    const totals = runs.reduce<{ wave: number; kills: number; cash: number }>((acc, run) => {
+    const totals = chain.runs.reduce<{ wave: number; kills: number; cash: number }>((acc, run) => {
       const summary = (run.summary ?? {}) as Record<string, unknown>;
       acc.wave += Math.max(0, Math.floor(n(summary.wave)));
       acc.kills += Math.max(0, Math.floor(n(summary.kills)));
@@ -1100,19 +1223,21 @@ export const submitGauntletProtocolScore = onCall(
       uid: authUid,
       runId: claim.runId,
       gauntlet: week,
-      gauntletRunId,
+      gauntletRunId: chain.gauntletRunId,
       gauntletRunIds: runIds,
-      route: metas[0]?.route,
+      route: chain.route,
       serverTs: FieldValue.serverTimestamp(),
       verify: 'verified',
     };
-    const docId = `${authUid}_${gauntletRunId}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 180);
-    await db.collection(`gauntletProtocolBoards/${week}/scores`).doc(docId).set(stored, { merge: false });
-    return {
-      accepted: true,
-      claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave },
-      accepted_values: { cash: totals.cash, kills: totals.kills, wave: totals.wave },
-    };
+    const docId = `${authUid}_${chain.gauntletRunId}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 180);
+    const rowRef = db.collection(`gauntletProtocolBoards/${week}/scores`).doc(docId);
+    const written = await db.runTransaction(async (tx) => {
+      if (await playerDeleted(authUid, tx)) return false;
+      tx.set(rowRef, stored, { merge: false });
+      return true;
+    });
+    if (!written) return { accepted: false, reason: 'player-deleted', claimed };
+    return { accepted: true, claimed, accepted_values: { cash: totals.cash, kills: totals.kills, wave: totals.wave } };
   },
 );
 
@@ -1180,10 +1305,10 @@ export const crownWeeklyGauntlet = onCall(
       wave: champion.wave,
       kills: champion.kills,
     };
+    // config/* is publicly readable, so the doc names no operator.
     await db.doc('config/weeklyGauntlet').set({
       ...gauntlet,
       crownedAt: Date.now(),
-      crownedBy: String(req.auth?.token?.email ?? '').slice(0, 120),
       source: 'callable',
     }, { merge: false });
     return { published: true, gauntlet };
@@ -1198,6 +1323,8 @@ interface DeleteResult {
     runAnalytics: number;
     runCheckpoints: number;
     replayOwners: number;
+    /** runOwners records of the deleted replays */
+    runOwners: number;
     boardScores: number;
     feedback: number;
     entitlementGrants: number;
@@ -1207,9 +1334,10 @@ interface DeleteResult {
     replayStreams: number;
     globalTopRows: number;
     authAccounts: number;
-    /** owner-index runIds with no corroborating signal — left for manual review */
+    /** replays tied to the uid only by its own pointer, left for operator review */
     skippedRuns: number;
   };
+  /** Set when anything was left; the deletion is then not complete and can be retried. */
   errors?: string[];
 }
 
@@ -1229,56 +1357,86 @@ async function deleteByQuery(build: () => Query): Promise<number> {
   return total;
 }
 
-async function collectLeaderboardRunIds(uid: string): Promise<string[]> {
+/** The replays the uid's own score rows name: every row's run, and every leg of a Protocol row. */
+async function collectScoreRowRunIds(uid: string): Promise<{ proven: string[]; legs: string[] }> {
   const snap = await db.collectionGroup('scores').where('uid', '==', uid).get();
-  return validDeletedRunIds(snap.docs.map((d) => d.get('runId')));
+  return {
+    proven: validDeletedRunIds(snap.docs.map((d) => d.get('runId'))),
+    legs: validDeletedRunIds(snap.docs.flatMap((d) => {
+      const ids = d.get('gauntletRunIds');
+      return Array.isArray(ids) ? ids : [];
+    })),
+  };
 }
 
-async function deleteRunArtifacts(uid: string, knownRunIds: Iterable<string> = []): Promise<{ runCheckpoints: number; replayOwners: number; runs: number; skippedRuns: number }> {
-  // Corroborated signals: server-written board rows (knownRunIds) and
-  // uid-matching runAnalytics / runCheckpoints docs. After the production
-  // reset, skippedRuns should be 0 in practice; corroboration stays as defense
-  // in depth for any imported or hand-authored owner-index rows.
-  const corroborated = new Set<string>(validDeletedRunIds([...knownRunIds]));
+interface RunArtifactsDeleted {
+  runs: number;
+  runOwners: number;
+  replayOwners: number;
+  runCheckpoints: number;
+  skippedRuns: number;
+  errors: string[];
+}
 
-  const ra = await db.collection('runAnalytics').where('uid', '==', uid).get();
-  ra.docs.forEach((d) => corroborated.add(d.id));
-
-  try {
-    const cg = await db.collectionGroup('chunks').where('uid', '==', uid).get();
-    cg.docs.forEach((d) => {
-      const parent = d.ref.parent.parent;
-      if (parent && parent.parent.id === 'runCheckpoints') corroborated.add(parent.id);
-    });
-  } catch {
-    // collection-group index may not be built yet; fall back to runAnalytics-derived runIds.
+/**
+ * Delete the public replays a uid owns, then its private checkpoint chunks. A replay
+ * is the uid's when its runOwners record names the uid (the record is written in
+ * the replay's own upload batch and never changes), or, for a replay an older
+ * client uploaded without a record, when one of the uid's server-written score
+ * rows names it. Analytics, checkpoints and replayOwners pointers are player-
+ * written, so they only point at candidates and never prove ownership. A replay
+ * with no record and no row is left in place with its pointer, so a retry finds
+ * it again, and is counted in skippedRuns. The record of a deleted replay goes
+ * last, so a failure part way leaves it findable. Board rows must still exist when
+ * this runs (deleteMyData deletes them after).
+ */
+async function deleteRunArtifacts(uid: string, proven: string[], legs: string[]): Promise<RunArtifactsDeleted> {
+  const out: RunArtifactsDeleted = { runs: 0, runOwners: 0, replayOwners: 0, runCheckpoints: 0, skippedRuns: 0, errors: [] };
+  const [recordSnap, pointerSnap] = await Promise.all([
+    db.collection(RUN_OWNERS).where('uid', '==', uid).get(),
+    db.collection(`replayOwners/${uid}/runs`).get(),
+  ]);
+  const pointers = new Set(pointerSnap.docs.map((d) => d.id));
+  const candidates = validDeletedRunIds([...recordSnap.docs.map((d) => d.id), ...pointers, ...proven, ...legs]);
+  const records = new Map(await Promise.all(candidates.map(async (id) => [id, await db.doc(`${RUN_OWNERS}/${id}`).get()] as const)));
+  const recordless = candidates.filter((id) => !records.get(id)?.exists);
+  const { deletable, skipped } = partitionRunDeletions(recordless, proven.filter((id) => recordless.includes(id)));
+  const owned = new Set([...candidates.filter((id) => records.get(id)?.get('uid') === uid), ...deletable]);
+  const unproven = new Set(skipped);
+  for (const runId of candidates) {
+    try {
+      const record = records.get(runId);
+      const run = await db.doc(`runs/${runId}`).get();
+      if (unproven.has(runId) && run.exists) {
+        out.skippedRuns += 1;
+        continue;
+      }
+      if (owned.has(runId)) {
+        await deleteByQuery(() => db.collection(`runs/${runId}/chunks`));
+        // the operator reason doc lists this run's row paths, which carry the uid
+        await db.doc(`${VERIFY_REASON_COLLECTION}/${runId}`).delete();
+        if (run.exists) { await run.ref.delete(); out.runs += 1; }
+      }
+      if (pointers.has(runId)) { await db.doc(`replayOwners/${uid}/runs/${runId}`).delete(); out.replayOwners += 1; }
+      if (owned.has(runId) && record?.exists) { await record.ref.delete(); out.runOwners += 1; }
+    } catch (error) {
+      out.errors.push(`runArtifacts: ${runId}: ${String((error as Error)?.message ?? error)}`);
+    }
   }
-
-  const owners = await db.collection(`replayOwners/${uid}/runs`).get();
-  const ownerIds = owners.docs.map((d) => d.id);
-  // Owner-index rows alone must not delete public replays. Clean-slate rows are
-  // uid-bound by rules, but this extra corroboration makes retries/imports safe.
-  // Skipped ids are reported for manual operator review.
-  const { deletable, skipped } = partitionRunDeletions(ownerIds, corroborated);
-
-  let runCheckpoints = 0;
-  let replayOwners = 0;
-  let runs = 0;
-  for (const runId of new Set([...deletable, ...skipped])) {
-    // Private, uid-scoped artifacts are always safe to delete for this uid.
-    runCheckpoints += await deleteByQuery(() => db.collection(`runCheckpoints/${runId}/chunks`).where('uid', '==', uid));
-    const ownerRef = db.doc(`replayOwners/${uid}/runs/${runId}`);
-    if ((await ownerRef.get()).exists) { await ownerRef.delete().catch(() => undefined); replayOwners++; }
+  if (out.skippedRuns > 0) {
+    out.errors.push(`runArtifacts: ${out.skippedRuns} ${out.skippedRuns === 1 ? 'replay' : 'replays'} left for operator review`);
   }
-  for (const runId of deletable) {
-    await db.doc(`runCheckpoints/${runId}`).delete().catch(() => undefined);
-    await deleteByQuery(() => db.collection(`runs/${runId}/chunks`));
-    // the operator reason doc lists this run's row paths, which carry the uid
-    await db.doc(`${VERIFY_REASON_COLLECTION}/${runId}`).delete().catch(() => undefined);
-    const runRef = db.doc(`runs/${runId}`);
-    if ((await runRef.get()).exists) { await runRef.delete().catch(() => undefined); runs++; }
+  // Checkpoint chunks are uid-stamped wherever they are; this query needs the chunks.uid
+  // collection-group index (firestore.indexes.json), and a failure surfaces for a retry.
+  const chunks = await db.collectionGroup('chunks').where('uid', '==', uid).get();
+  const checkpointChunks = chunks.docs.filter((d) => d.ref.parent.parent?.parent.id === 'runCheckpoints');
+  for (let i = 0; i < checkpointChunks.length; i += BATCH) {
+    const batch = db.batch();
+    checkpointChunks.slice(i, i + BATCH).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
   }
-  return { runCheckpoints, replayOwners, runs, skippedRuns: skipped.length };
+  out.runCheckpoints = checkpointChunks.length;
+  return out;
 }
 
 /** Delete the uid's Firebase Auth account, but only an anonymous one: an operator
@@ -1304,9 +1462,12 @@ async function deleteAnonymousAuthAccount(uid: string): Promise<number> {
  *   - a signed-in player sends no uid and erases their own. The server uses the
  *     verified auth uid, so a player can never name someone else's (uids are
  *     public on board rows), and the call is rate-limited per uid.
- * Phases are independent and idempotent so a partial failure can be retried; the
- * anonymous Auth account goes last and only when every other phase succeeded, so
- * a player can always retry under the same uid.
+ * It first writes the deletedPlayers/{uid} marker, which stops any score still in
+ * flight from publishing and, through the rules, any new replay upload, for
+ * DELETION_MARKER_TTL_MS. Phases are independent and idempotent so a partial
+ * failure can be retried; every failure, and every replay left for review, is in
+ * `errors` and makes `ok` false. The anonymous Auth account goes last and only
+ * when nothing was left, so a player can always retry under the same uid.
  */
 export const deleteMyData = onCall(
   callableOptions(5, { timeoutSeconds: 300 }),
@@ -1324,9 +1485,9 @@ export const deleteMyData = onCall(
       if (!(await allowRateLimitedAction(`delete_${uid}`))) throw new HttpsError('resource-exhausted', 'rate-limited');
     }
 
-    const deleted = {
+    const deleted: DeleteResult['deleted'] = {
       telemetry: 0, runAnalytics: 0, runCheckpoints: 0,
-      replayOwners: 0, replayStreams: 0, boardScores: 0, globalTopRows: 0,
+      replayOwners: 0, runOwners: 0, replayStreams: 0, boardScores: 0, globalTopRows: 0,
       feedback: 0, entitlementGrants: 0, entitlements: 0,
       runs: 0, rateLimits: 0, authAccounts: 0,
       skippedRuns: 0,
@@ -1336,8 +1497,15 @@ export const deleteMyData = onCall(
       try { await fn(); } catch (e) { errors.push(`${name}: ${String((e as Error)?.message ?? e)}`); }
     };
 
-    let leaderboardRunIds: string[] = [];
-    await phase('leaderboardRunIds', async () => { leaderboardRunIds = await collectLeaderboardRunIds(uid); });
+    await phase('deletionMarker', async () => {
+      await db.doc(`${DELETED_PLAYERS}/${uid}`).set({
+        schemaVersion: 1,
+        deletedAt: FieldValue.serverTimestamp(),
+        expiresAt: Timestamp.fromMillis(Date.now() + DELETION_MARKER_TTL_MS),
+      }, { merge: false });
+    });
+    let rowRuns: { proven: string[]; legs: string[] } = { proven: [], legs: [] };
+    await phase('scoreRowRunIds', async () => { rowRuns = await collectScoreRowRunIds(uid); });
     await phase('telemetry', async () => { deleted.telemetry = await deleteByQuery(() => db.collection('telemetry').where('uid', '==', uid)); });
     await phase('feedback', async () => { deleted.feedback = await deleteByQuery(() => db.collection('feedback').where('uid', '==', uid)); });
     await phase('entitlements', async () => {
@@ -1345,9 +1513,25 @@ export const deleteMyData = onCall(
       const ref = db.doc(`entitlements/${uid}`);
       if ((await ref.get()).exists) { await ref.delete(); deleted.entitlements = 1; }
     });
-    await phase('boardScores', async () => { deleted.boardScores = await deleteByQuery(() => db.collectionGroup('scores').where('uid', '==', uid)); });
+    // Replays before board rows: a row proves an older replay is this player's, so
+    // the rows stay until a pass over the replays has finished.
+    let runsSettled = false;
+    await phase('runArtifacts', async () => {
+      const r = await deleteRunArtifacts(uid, rowRuns.proven, rowRuns.legs);
+      deleted.runs = r.runs;
+      deleted.runOwners = r.runOwners;
+      deleted.replayOwners = r.replayOwners;
+      deleted.runCheckpoints = r.runCheckpoints;
+      deleted.skippedRuns = r.skippedRuns;
+      errors.push(...r.errors);
+      runsSettled = r.errors.length === 0 || r.errors.every((e) => /left for operator review$/.test(e));
+    });
+    if (runsSettled) {
+      await phase('boardScores', async () => { deleted.boardScores = await deleteByQuery(() => db.collectionGroup('scores').where('uid', '==', uid)); });
+    } else {
+      errors.push('boardScores: kept until every replay is deleted; retry');
+    }
     await phase('globalTop', async () => { deleted.globalTopRows = await pruneGlobalTop((row) => row.uid === uid); });
-    await phase('runArtifacts', async () => { const r = await deleteRunArtifacts(uid, leaderboardRunIds); deleted.runCheckpoints = r.runCheckpoints; deleted.replayOwners = r.replayOwners; deleted.runs = r.runs; deleted.skippedRuns = r.skippedRuns; });
     await phase('replayStreams', async () => {
       const streams = await db.collection(`replayStreams/${uid}/runs`).get();
       for (const stream of streams.docs) {

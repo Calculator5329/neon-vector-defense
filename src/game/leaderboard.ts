@@ -256,7 +256,6 @@ function scorePayload(entry: ScoreEntry, serverUid: string): ScoreEntry {
   };
   if (entry.runId && isValidRunId(entry.runId)) payload.runId = entry.runId;
   if (entry.replayToken && isValidReplayToken(entry.replayToken)) payload.replayToken = entry.replayToken;
-  if (entry.meta) payload.meta = entry.meta.slice(0, 240);
   if (entry.daily) payload.daily = entry.daily.slice(0, 80);
   if (entry.weekly) payload.weekly = entry.weekly.slice(0, 80);
   if (entry.gauntlet) payload.gauntlet = entry.gauntlet.slice(0, 80);
@@ -357,9 +356,10 @@ const callDeleteMyData =
 
 /**
  * Erase the signed-in player's records on the server (deleteMyData in
- * functions/src/index.ts: board rows, the replays it can tie to them, telemetry,
- * run analytics, the live replay mirror, feedback, map theme grants, rate limits,
- * then the anonymous account). True only when every phase succeeded. It acts only
+ * functions/src/index.ts: the replays it can tie to the player, board rows,
+ * telemetry, run analytics, the live replay mirror, feedback, map theme grants,
+ * rate limits, then the anonymous account). True only when every phase succeeded
+ * and no replay was left for review. It acts only
  * for the session already on this device and never signs a new player in, so a
  * false leaves the session in place for a retry.
  */
@@ -443,8 +443,9 @@ export async function submitGauntletScore(week: string, entry: ScoreEntry): Prom
 export async function submitGauntletProtocolScore(week: string, entry: ScoreEntry, runIds: string[]): Promise<ScoreSubmitOutcome> {
   if (!canSubmitScore()) return NOT_ELIGIBLE;
   const board = weeklyBoardId(week);
+  // A finished run posts all three legs; a run overrun in leg 1 or 2 posts the legs it reached.
   const cleanRunIds = runIds.filter(isValidRunId).slice(0, 3);
-  if (!validWeeklyBoard(board) || cleanRunIds.length !== 3) return NOT_ELIGIBLE;
+  if (!validWeeklyBoard(board) || cleanRunIds.length < 1 || cleanRunIds.length !== runIds.length) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
   if (!serverUid) return UNREACHABLE;
   const payload = scorePayload({ ...entry, freeplay: false, gauntlet: board, gauntletRunIds: cleanRunIds }, serverUid);
@@ -624,27 +625,35 @@ export async function streamRunReplayChunk(chunk: RunEventChunkDoc, build: strin
   }
 }
 
-export async function submitRunReplay(bundle: RunUploadBundle): Promise<RunReplaySubmitResult> {
+/**
+ * Upload one replay snapshot: its run doc and chunks, an owner record naming this
+ * player (the server deletes a replay only on that record or a board row), and,
+ * for a full-consent player, a seal on the live mirror of the run. `bundle.run.runId`
+ * is the snapshot's replay ID (RunRecorder.nextReplayId); `runId` is the run it
+ * came from, which keys the live mirror. A retry must send the same bundle: a
+ * replay doc is immutable, so a second upload of it only succeeds as a no-op.
+ */
+export async function submitRunReplay(bundle: RunUploadBundle, runId = bundle.run.runId): Promise<RunReplaySubmitResult> {
   // Replay backs leaderboard verification, so it is SCORE-tier (every adult who posts),
   // not analytics-tier — a privacy-conscious adult must still produce a verifiable replay.
   if (!canSubmitScore()) return { ok: false };
-  if (!isValidRunId(bundle.run.runId)) return { ok: false };
+  if (!isValidRunId(bundle.run.runId) || !isValidRunId(runId)) return { ok: false };
   const serverUid = await ensureServerUid();
   if (!serverUid) return { ok: false };
   const replayToken = replayTokenFor(bundle.run.runId);
   const replayTokenHash = await sha256Hex(replayToken);
   const run: PublicRunDoc = sanitizeFirestoreData({ ...bundle.run, replayTokenHash });
-  const ownerDoc = sanitizeFirestoreData({
+  const { fs, db } = await firestore();
+  const ownerDoc = {
     schemaVersion: 1,
     uid: serverUid,
     runId: run.runId,
-    createdAt: run.createdAt,
-    build: run.build,
-  });
+    createdAt: fs.serverTimestamp(),
+  };
   const streamSealDoc = sanitizeFirestoreData({
     schemaVersion: 1,
     uid: serverUid,
-    runId: run.runId,
+    runId,
     build: run.build,
     updatedAt: Date.now(),
     submitted: true,
@@ -655,15 +664,14 @@ export async function submitRunReplay(bundle: RunUploadBundle): Promise<RunRepla
     summary: run.summary,
   });
   const chunks = bundle.chunks.map((chunk) => sanitizeFirestoreData(chunk));
-  const { fs, db } = await firestore();
   try {
     // ONE atomic batch (single round-trip) instead of N parallel setDoc()s. Firing every chunk
     // write concurrently used to overrun Firestore's write stream ("resource-exhausted: Write
     // stream exhausted maximum allowed queued writes") and time out the whole submit.
     const batch = fs.writeBatch(db);
-    batch.set(fs.doc(db, 'replayOwners', serverUid, 'runs', run.runId), ownerDoc);
+    batch.set(fs.doc(db, 'runOwners', run.runId), ownerDoc);
     // Seals the live replay mirror, which only a full-consent hosted player opens.
-    if (canWriteAnalytics()) batch.set(fs.doc(db, 'replayStreams', serverUid, 'runs', run.runId), streamSealDoc, { merge: true });
+    if (canWriteAnalytics()) batch.set(fs.doc(db, 'replayStreams', serverUid, 'runs', runId), streamSealDoc, { merge: true });
     batch.set(fs.doc(db, 'runs', run.runId), run);
     for (const chunk of chunks) {
       batch.set(fs.doc(db, 'runs', run.runId, 'chunks', `c${chunk.chunk}`), chunk);
