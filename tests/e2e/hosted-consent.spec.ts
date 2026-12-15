@@ -99,6 +99,7 @@ async function playWave(page: Page) {
 }
 
 test('hosted build waits for the age gate and keeps its privacy promises', async ({ browser }) => {
+  test.skip(process.env.VITE_PORTAL === 'crazygames' || process.env.VITE_PORTAL === 'poki', 'hosted build only; portal-privacy.spec.ts covers the portal flavors');
   test.skip(test.info().project.name.includes('mobile'), 'one desktop journey covers the data contract');
   test.setTimeout(180_000);
   const contextOptions = { baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 }, acceptDownloads: true };
