@@ -1,6 +1,6 @@
 import { appUrl } from '../appUrl';
 import { useEffect, useState } from 'react';
-import { boardId, fetchTopResult, fetchGlobalTopResult, fetchDailyTop, fetchWeeklyTop, fetchGauntletTop, type ScoreEntry, type RankedScoreEntry } from '../game/leaderboard';
+import { boardId, fetchTopResult, fetchGlobalTopResult, fetchDailyTopResult, fetchWeeklyTopResult, fetchGauntletTopResult, type ScoreEntry, type RankedScoreEntry } from '../game/leaderboard';
 import { dailyChallenge, type DailyChallenge } from '../game/dailyChallenge';
 import { weeklyChallenge, type WeeklyChallenge, type WeeklyGauntletDoc } from '../game/weeklyChallenge';
 import { cachedServerUid } from '../game/anonAuth';
@@ -75,12 +75,14 @@ export function LeaderboardTab({
     setLocalError(false);
     if (mode === 'daily' || mode === 'weekly' || mode === 'gauntlet') {
       const load = mode === 'daily'
-        ? fetchDailyTop(daily.id, 20)
+        ? fetchDailyTopResult(daily.id, 20)
         : mode === 'weekly'
-          ? fetchWeeklyTop(weekly.id, 20)
-          : gauntlet ? fetchGauntletTop(gauntlet.week, 20) : Promise.resolve([]);
-      load.then((rows) => { if (live) setRitualRows(rows); }).catch(() => {
-        if (live) { setRitualRows([]); setGlobalError(true); }
+          ? fetchWeeklyTopResult(weekly.id, 20)
+          : gauntlet ? fetchGauntletTopResult(gauntlet.week, 20) : Promise.resolve({ rows: [], error: false });
+      void load.then((result) => {
+        if (!live) return;
+        setRitualRows(result.rows);
+        setGlobalError(result.error);
       });
       return () => { live = false; };
     }
