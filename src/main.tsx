@@ -18,24 +18,28 @@ applyAccessibility();
 applyAccent();
 pruneStaleLocalData();
 
-// Remote balance and challenge overrides (fire-and-forget; built-in fallbacks until they
-// resolve). Nothing reaches Firebase, or writes its IndexedDB heartbeat, until the age
-// gate is answered; perf and demo runs skip the gate, so they load at once.
-function loadRemoteConfig(): void {
+/** Runs `fn` once the age gate is answered (at once if it already is). Nothing reaches
+ *  Firebase, writes its IndexedDB heartbeat, or installs the service worker before then;
+ *  perf and demo runs skip the gate, so they start at once. */
+function afterAgeGate(fn: () => void): void {
+  if (!needsAgeGate() || PERF_MAP !== null || DEMO_MODE) {
+    fn();
+    return;
+  }
+  const stop = onConsentChange(() => {
+    if (needsAgeGate()) return;
+    stop();
+    fn();
+  });
+}
+
+// Remote balance and challenge overrides (fire-and-forget; built-in fallbacks until they resolve).
+afterAgeGate(() => {
   void loadRemoteBalance();
   void loadRemoteDailyOverride();
   void loadRemoteWeeklyOverride();
   void loadRemoteWeeklyGauntlet();
-}
-if (!needsAgeGate() || PERF_MAP !== null || DEMO_MODE) {
-  loadRemoteConfig();
-} else {
-  const stop = onConsentChange(() => {
-    if (needsAgeGate()) return;
-    stop();
-    loadRemoteConfig();
-  });
-}
+});
 
 // Top-level error boundary: in a sandboxed portal iframe a normally-safe API can throw
 // synchronously, and React 19 unmounts the whole tree on any render throw → blank screen,
@@ -88,12 +92,16 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-// Portal hosts serve and cache the build themselves, so portal builds register no
-// service worker and write no Cache Storage.
+// The offline service worker and its Cache Storage wait for the age gate and the page
+// load. Portal hosts serve and cache the build themselves, so portal builds register none.
 if (!IS_PORTAL_BUILD && 'serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
+  const register = () => {
     void navigator.serviceWorker.register(appUrl('sw.js')).catch((error) => {
       console.warn('Service worker registration failed', error);
     });
+  };
+  afterAgeGate(() => {
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register, { once: true });
   });
 }
