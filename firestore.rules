@@ -103,7 +103,7 @@ service cloud.firestore {
     }
 
     function isValidMapId(map) {
-      return map in ['orbital', 'carousel', 'reactor', 'splice', 'mobius', 'mirror', 'hyperlane', 'blackout', 'throat', 'foundry', 'umbral', 'cinder'];
+      return map in ['orbital', 'carousel', 'reactor', 'splice', 'mobius', 'mirror', 'hyperlane', 'blackout', 'throat', 'foundry', 'umbral', 'cinder', 'crossfeed', 'needleglass', 'bastion', 'eventide'];
     }
 
     function isValidDiffId(diff) {
@@ -252,9 +252,11 @@ service cloud.firestore {
         && summary.keys().hasAll(['callsign', 'map', 'mapName', 'diff', 'diffName', 'freeplay', 'outcome', 'phase', 'wave', 'kills', 'credits', 'cashEarned', 'leaks', 'coresLeft', 'durationS'])
         && summary.keys().hasOnly(['callsign', 'map', 'mapName', 'diff', 'diffName', 'freeplay', 'outcome', 'phase', 'wave', 'kills', 'credits', 'cashEarned', 'leaks', 'coresLeft', 'durationS', 'daily', 'weekly', 'gauntlet', 'gauntletRunId', 'gauntletLeg', 'gauntletNextRunId', 'contractId', 'scoreMultiplierEnd'])
         && summary.callsign is string && summary.callsign.size() <= 20
-        && summary.map is string && summary.map.size() <= 30 && isValidMapId(summary.map)
+        // allowlist membership implies a short string; the separate type and size
+        // checks were dropped to stay inside Firestore's 1000-expression budget.
+        && isValidMapId(summary.map)
         && summary.mapName is string && summary.mapName.size() <= 80
-        && summary.diff is string && summary.diff.size() <= 30 && isValidDiffId(summary.diff)
+        && isValidDiffId(summary.diff)
         && summary.diffName is string && summary.diffName.size() <= 80
         && summary.freeplay is bool
         && summary.outcome in ['victory', 'gameover', 'abandoned']
@@ -278,11 +280,9 @@ service cloud.firestore {
 
     function isReplayManifestValue(manifest, chunkCount) {
       return manifest is map
-          && manifest.keys().hasAll(['chunkEventCounts', 'actionHash', 'complete'])
-          && manifest.keys().hasOnly(['chunkEventCounts', 'actionHash', 'complete'])
+          && manifest.keys().toSet() == ['chunkEventCounts', 'actionHash', 'complete'].toSet()
           && manifest.chunkEventCounts is list
           && manifest.chunkEventCounts.size() == chunkCount
-          && manifest.actionHash is string
           && manifest.actionHash.matches('^[a-f0-9]{8}$')
           && manifest.complete == true;
     }
@@ -293,8 +293,7 @@ service cloud.firestore {
 
     function isReplayActionPack(pack) {
       return pack is map
-          && pack.keys().hasAll(['codec', 'count', 'towerIds', 'data'])
-          && pack.keys().hasOnly(['codec', 'count', 'towerIds', 'data'])
+          && pack.keys().toSet() == ['codec', 'count', 'towerIds', 'data'].toSet()
           && pack.codec == 'r3'
           && pack.count is int
           && pack.count >= 0
@@ -313,13 +312,13 @@ service cloud.firestore {
       return data is map
           && data.keys().hasAll(['map', 'mapName', 'mapHash', 'diff', 'diffName', 'seed', 'startingCash', 'startingLives', 'availableTowerIds', 'balanceVersion'])
           && data.keys().hasOnly(['map', 'mapName', 'mapHash', 'diff', 'diffName', 'seed', 'startingCash', 'startingLives', 'availableTowerIds', 'lifetimeKillsAtStart', 'balanceVersion', 'balance', 'daily', 'weekly', 'gauntlet', 'gauntletProtocol', 'replayEngine'])
-          && data.map is string && isValidMapId(data.map)
+          && isValidMapId(data.map)
           && data.mapName is string && data.mapName.size() <= 80
           // 8-hex from current clients; 1-7 char base36 from the first v3 client
           // build (hashMap used toString(36) — the mismatch rejected every real
           // submit at launch). Both stay accepted so open sessions can retry.
-          && data.mapHash is string && data.mapHash.matches('^[0-9a-z]{1,13}$')
-          && data.diff is string && isValidDiffId(data.diff)
+          && data.mapHash.matches('^[0-9a-z]{1,13}$')
+          && isValidDiffId(data.diff)
           && data.diffName is string && data.diffName.size() <= 80
           && data.seed is int && data.seed >= 0
           && data.startingCash is int && data.startingCash >= 0 && data.startingCash < 100000000
@@ -329,7 +328,12 @@ service cloud.firestore {
           // value-validated here: this rule sits at Firestore's 1000-expression cap
           // (see the gauntlet leg-chain precedent). reSimulate sanitizes it instead.
           && data.balanceVersion is string && data.balanceVersion.size() <= 40
-          && (!('balance' in data) || isValidBalanceDoc(data.balance))
+          // The balance snapshot must equal the live, admin-validated config/balance doc
+          // (the client stores a raw copy of it). Stricter than re-validating every
+          // field, and the field-by-field form alone exceeded the expression budget
+          // for a fully populated balance doc. Server verification requires the same
+          // equality, so a stale snapshot could never verify anyway.
+          && (!('balance' in data) || data.balance == get(/databases/$(database)/documents/config/balance).data)
           && (!('daily' in data) || isValidDailyChallengeSnapshot(data.daily))
           && (!('weekly' in data) || (data.weekly.id is string && isValidWeeklyBoard(data.weekly.id)))
           && (!('gauntlet' in data) || (data.gauntlet.week is string && isValidWeeklyBoard(data.gauntlet.week) && data.gauntlet.runId is string && isValidRunId(data.gauntlet.runId)))
@@ -375,65 +379,19 @@ service cloud.firestore {
           && isReplayActionPack(data.actions);
     }
 
-    function isValidDailyArsenalSnapshot(data) {
-      return data is map
-          && data.keys().hasAll(['id', 'name', 'short', 'desc'])
-          && data.keys().hasOnly(['id', 'name', 'short', 'desc', 'towerIds', 'bannedDamageType', 'bannedStyle', 'upgradeTierCap', 'costMultiplier'])
-          && data.id is string && isValidDailyArsenalId(data.id)
-          && data.name is string && data.name.size() <= 80
-          && data.short is string && data.short.size() <= 20
-          && data.desc is string && data.desc.size() <= 240
-          && (!('towerIds' in data) || (data.towerIds is list && data.towerIds.size() <= 40))
-          && (!('bannedDamageType' in data) || data.bannedDamageType in ['kinetic', 'energy', 'explosive', 'cryo'])
-          && (!('bannedStyle' in data) || data.bannedStyle in ['single', 'splash', 'support'])
-          && (!('upgradeTierCap' in data) || (data.upgradeTierCap is int && data.upgradeTierCap >= 0 && data.upgradeTierCap <= 6))
-          && (!('costMultiplier' in data) || (data.costMultiplier is number && data.costMultiplier >= 0.25 && data.costMultiplier <= 4));
-    }
-
-    function isValidDailyTwistSnapshot(data) {
-      return data is map
-          && data.keys().hasAll(['id', 'name', 'short', 'desc'])
-          && data.keys().hasOnly(['id', 'name', 'short', 'desc', 'waveGapMultiplier', 'towerDamageMultiplier', 'startingLivesMultiplier', 'killRewardMultiplier', 'waveBonusMultiplier', 'sensorBlackout', 'enemyHpMultiplier', 'enemyDamageTakenMultiplier'])
-          && data.id is string && isValidDailyTwistId(data.id)
-          && data.name is string && data.name.size() <= 80
-          && data.short is string && data.short.size() <= 20
-          && data.desc is string && data.desc.size() <= 240
-          && (!('waveGapMultiplier' in data) || isBalanceMult(data.waveGapMultiplier))
-          && (!('towerDamageMultiplier' in data) || isBalanceMult(data.towerDamageMultiplier))
-          && (!('startingLivesMultiplier' in data) || isBalanceMult(data.startingLivesMultiplier))
-          && (!('killRewardMultiplier' in data) || isBalanceMult(data.killRewardMultiplier))
-          && (!('waveBonusMultiplier' in data) || isBalanceMult(data.waveBonusMultiplier))
-          && (!('sensorBlackout' in data) || data.sensorBlackout is bool)
-          && (!('enemyHpMultiplier' in data) || isBalanceMult(data.enemyHpMultiplier))
-          && (!('enemyDamageTakenMultiplier' in data) || isBalanceMult(data.enemyDamageTakenMultiplier));
-    }
-
-    function isValidDailyBoonSnapshot(data) {
-      return data is map
-          && data.keys().hasAll(['id', 'name', 'short', 'desc'])
-          && data.keys().hasOnly(['id', 'name', 'short', 'desc', 'creditCacheWave', 'creditCacheAmount', 'freeAbilityRecharge', 'pickupDropMultiplier'])
-          && data.id is string && isValidDailyBoonId(data.id)
-          && data.name is string && data.name.size() <= 80
-          && data.short is string && data.short.size() <= 20
-          && data.desc is string && data.desc.size() <= 240
-          && (!('creditCacheWave' in data) || (data.creditCacheWave is int && data.creditCacheWave >= 1 && data.creditCacheWave <= 10000))
-          && (!('creditCacheAmount' in data) || (data.creditCacheAmount is int && data.creditCacheAmount >= 0 && data.creditCacheAmount < 100000000))
-          && (!('freeAbilityRecharge' in data) || data.freeAbilityRecharge is bool)
-          && (!('pickupDropMultiplier' in data) || isBalanceMult(data.pickupDropMultiplier));
-    }
-
+    // Daily Challenge snapshot on runs/{id}.setup.daily: shape only, the same depth as
+    // the weekly snapshot. Its identity is bound to summary.daily in
+    // isValidPublicRunDoc, and every nested value is authenticated by the server:
+    // verifyRunCore compares the whole snapshot with its own dailyChallengeForId()
+    // before re-simulating, so a forged snapshot can never verify. Checking
+    // each nested field here spent ~180 of Firestore's 1000-expression budget and
+    // pushed every Daily Challenge replay upload over the limit.
     function isValidDailyChallengeSnapshot(data) {
-      return data is map
-          && data.keys().hasAll(['id', 'dateKey', 'mapId', 'diffId', 'title', 'arsenal', 'twist', 'boon', 'rules'])
-          && data.keys().hasOnly(['id', 'dateKey', 'mapId', 'diffId', 'title', 'arsenal', 'twist', 'boon', 'rules'])
-          && data.id is string && isValidDailyBoard(data.id)
-          && data.dateKey is string && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && data.mapId is string && isValidMapId(data.mapId)
-          && data.diffId is string && isValidDiffId(data.diffId)
+      return data.keys().toSet() == ['id', 'dateKey', 'mapId', 'diffId', 'title', 'arsenal', 'twist', 'boon', 'rules'].toSet()
           && data.title is string && data.title.size() <= 120
-          && isValidDailyArsenalSnapshot(data.arsenal)
-          && isValidDailyTwistSnapshot(data.twist)
-          && isValidDailyBoonSnapshot(data.boon)
+          && data.arsenal is map
+          && data.twist is map
+          && data.boon is map
           && data.rules is list && data.rules.size() <= 8;
     }
 
@@ -442,6 +400,26 @@ service cloud.firestore {
           && data.keys().hasAll(['id'])
           && data.keys().hasOnly(['id', 'dateKey', 'weekKey', 'mapId', 'diffId', 'title', 'arsenal', 'twist', 'twistIds', 'twists', 'boon', 'rules'])
           && data.id is string && isValidWeeklyBoard(data.id);
+    }
+
+    function isValidPublicRunDoc(runId, data) {
+      return data.keys().toSet() == ['schemaVersion', 'runId', 'replayTokenHash', 'createdAt', 'endedAt', 'build', 'chunkCount', 'eventCount', 'manifest', 'summary', 'setup', 'actions', 'final'].toSet()
+        && data.schemaVersion == 3
+        && data.runId == runId
+        && data.replayTokenHash.matches('^[a-f0-9]{64}$')
+        && data.createdAt is int && data.createdAt > 0
+        && data.endedAt is int && data.endedAt >= data.createdAt
+        && data.build is string && data.build.size() <= 30
+        && data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 100
+        && data.eventCount is int && data.eventCount >= 0 && data.eventCount <= 100000
+        && isRunManifest(data)
+        && isRunSummary(data.summary)
+        && isValidRunSetup(data.setup)
+        // a daily snapshot belongs only to the daily run it names (errors, so denies,
+        // when the summary carries no daily id)
+        && (!('daily' in data.setup) || data.setup.daily.id == data.summary.daily)
+        && data.final is map
+        && isReplayActionPack(data.actions);
     }
 
     // public leaderboards: anyone can read. Writes are SERVER-ONLY via the submitScore
@@ -482,21 +460,7 @@ service cloud.firestore {
       allow delete: if false;
       allow create: if isPlayer()
         && isValidRunId(runId)
-        && request.resource.data.keys().hasAll(['schemaVersion', 'runId', 'replayTokenHash', 'createdAt', 'endedAt', 'build', 'chunkCount', 'eventCount', 'manifest', 'summary', 'setup', 'actions', 'final'])
-        && request.resource.data.keys().hasOnly(['schemaVersion', 'runId', 'replayTokenHash', 'createdAt', 'endedAt', 'build', 'chunkCount', 'eventCount', 'manifest', 'summary', 'setup', 'actions', 'final'])
-        && isTelemetrySchema(request.resource.data)
-        && request.resource.data.runId == runId
-        && request.resource.data.replayTokenHash is string && request.resource.data.replayTokenHash.matches('^[a-f0-9]{64}$')
-        && request.resource.data.createdAt is int && request.resource.data.createdAt > 0
-        && request.resource.data.endedAt is int && request.resource.data.endedAt >= request.resource.data.createdAt
-        && request.resource.data.build is string && request.resource.data.build.size() <= 30
-        && request.resource.data.chunkCount is int && request.resource.data.chunkCount >= 0 && request.resource.data.chunkCount <= 100
-        && request.resource.data.eventCount is int && request.resource.data.eventCount >= 0 && request.resource.data.eventCount <= 100000
-        && isRunManifest(request.resource.data)
-        && isRunSummary(request.resource.data.summary)
-        && isValidRunSetup(request.resource.data.setup)
-        && request.resource.data.final is map
-        && isReplayActionPack(request.resource.data.actions);
+        && isValidPublicRunDoc(runId, request.resource.data);
 
       match /chunks/{chunkId} {
         allow get: if true;
