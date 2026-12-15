@@ -32,14 +32,67 @@ function localKeys(): string[] {
   }
 }
 
-function exportLocalData(): void {
-  const dump: Record<string, unknown> = {};
+/** What the hosted export cannot hold, shown on the page and written into the file. */
+const EXPORT_LEAVES_OUT = 'Sign-in tokens; the offline copy of the game files; anything on the game servers (posted scores, replays, telemetry, run analytics, feedback); and the request logs Google Firebase keeps.';
+
+const TOKEN_FIELDS = new Set(['accessToken', 'refreshToken', 'idToken']);
+
+/** JSON copy of an IndexedDB value with sign-in tokens replaced, so a shared export
+ *  file can never be used to take over the session. */
+function withoutTokens(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value ?? null, (key, v: unknown) => (TOKEN_FIELDS.has(key) ? '(left out: session token)' : v)));
+}
+
+/** Every record in every IndexedDB database this origin holds (Firebase's sign-in and
+ *  heartbeat stores), as { database: { store: [{ key, value }] } }. Only databases the
+ *  browser lists are opened, since opening an unknown name would create it. */
+async function readIndexedDb(): Promise<Record<string, Record<string, { key: unknown; value: unknown }[]>>> {
+  const out: Record<string, Record<string, { key: unknown; value: unknown }[]>> = {};
+  if (typeof indexedDB === 'undefined' || !indexedDB.databases) return out;
+  for (const info of await indexedDB.databases()) {
+    if (!info.name) continue;
+    const name = info.name;
+    try {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      out[name] = {};
+      for (const store of Array.from(db.objectStoreNames)) {
+        out[name][store] = await new Promise((resolve) => {
+          const rows: { key: unknown; value: unknown }[] = [];
+          const cursor = db.transaction(store).objectStore(store).openCursor();
+          cursor.onsuccess = () => {
+            const c = cursor.result;
+            if (!c) { resolve(rows); return; }
+            rows.push({ key: withoutTokens(c.key), value: withoutTokens(c.value) });
+            c.continue();
+          };
+          cursor.onerror = () => resolve(rows);
+        });
+      }
+      db.close();
+    } catch { /* an unreadable database is left out */ }
+  }
+  return out;
+}
+
+async function exportLocalData(): Promise<void> {
+  const local: Record<string, unknown> = {};
   for (const k of localKeys()) {
     try {
       const raw = localStorage.getItem(k);
-      if (raw != null) dump[k] = JSON.parse(raw);
+      if (raw != null) local[k] = JSON.parse(raw);
     } catch { /* skip unreadable/non-JSON keys */ }
   }
+  // Portal builds keep their flat export of the nvd- keys (docs/store/data.md).
+  const dump = IS_PORTAL_BUILD ? local : {
+    exportedAt: new Date().toISOString(),
+    localStorage: local,
+    indexedDB: await readIndexedDb(),
+    notIncluded: EXPORT_LEAVES_OUT,
+  };
   const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -71,9 +124,9 @@ export default function PrivacyView() {
     setNotice(sold && !gpc ? 'Analytics opt-out removed.' : 'Analytics opt-out saved.');
   };
 
-  const doExport = () => {
+  const doExport = async () => {
     sfx.click();
-    exportLocalData();
+    await exportLocalData();
     setNotice('Local data export started.');
   };
 
@@ -190,9 +243,11 @@ export default function PrivacyView() {
             <div className="privacy-control">
               <div>
                 <div className="privacy-control-name">Download my data</div>
-                <div className="privacy-control-sub">Export everything stored on this device as JSON.</div>
+                <div className="privacy-control-sub">{IS_PORTAL_BUILD
+                  ? 'Export everything stored on this device as JSON.'
+                  : `Export what this game keeps in this browser (local storage and IndexedDB) as JSON. Not included: ${EXPORT_LEAVES_OUT}`}</div>
               </div>
-              <button className="privacy-toggle" data-testid="privacy.controls.export" onClick={doExport}>DOWNLOAD</button>
+              <button className="privacy-toggle" data-testid="privacy.controls.export" onClick={() => void doExport()}>DOWNLOAD</button>
             </div>
 
             <div className="privacy-control">
