@@ -105,7 +105,7 @@ function callableOptions(maxInstances: number, runtime: CallableRuntime = {}) {
 /**
  * Every callable that re-simulates a replay. Re-simulation is one synchronous CPU
  * loop: measured on Node 22 (docs/store/cost.md), an 80-wave win takes about 13 s
- * and a freeplay run to wave 100 about 85 s, peaking near 220 MB. So each request
+ * and a freeplay run to wave 100 82 to 94 s, peaking near 220 MB. So each request
  * gets its own instance (concurrency 1: a queued request would wait out another's
  * whole loop), 512 MiB, and a timeout above the re-simulation cap with room for
  * the Firestore reads and writes around it.
@@ -719,7 +719,7 @@ function authenticateSetupSnapshots(run: Record<string, unknown>, config: ReSimC
 
 // Re-simulation wall-clock budget (ms) for one run. A run that needs longer is
 // `unverifiable` and held, so the cap must clear the longest honest run with margin:
-// the measured worst case is a freeplay run to wave 100, about 85 s on Node 22
+// the measured worst case is a freeplay run to wave 100, 82 to 94 s on Node 22
 // (docs/store/cost.md). It stays under RESIM_RUNTIME's 300 s timeout so a
 // pathological run ends in a verdict, not a Function timeout.
 const VERIFY_RESIM_WALL_CLOCK_MS = 240_000;

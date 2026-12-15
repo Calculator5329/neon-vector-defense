@@ -7,7 +7,7 @@ Running log of notable changes. Most recent first.
 Under the new verified-only gate, every freeplay run past about wave 85 was
 hidden from the boards. Re-simulation had a 30-second cap inside the score
 callables' 60-second default timeout, and an honest freeplay run to wave 100
-took 84 to 94 seconds to re-simulate (measured on Node 22, i7-9700T, expert
+took 82 to 94 seconds to re-simulate (measured on Node 22, i7-9700T, expert
 bot with a large bank; table in [cost.md](store/cost.md)). Every 50 to 80-wave
 win, Daily, Weekly, Gauntlet and Gauntlet Protocol run verified in 1 to 13
 seconds. The cap is now 240 seconds (60 per Gauntlet Protocol leg), and the
@@ -22,6 +22,18 @@ balance snapshot, as when the boot fetch of `config/balance` timed out),
 `verify-timeout` or `replay-incomplete`. Divergent runs get no detail. The
 emulator test for it uses a real run with no balance snapshot; it was not run
 against the old code.
+
+Not fixed here (engine files belong to another lane): 2 of 9 honest
+freeplay runs to wave 100 (Cinder Reach, Hyperlane) re-simulated as
+`divergent`, which the gate treats like a forged run. Every prefix of the
+Cinder run through the start of wave 100 verified. The recorder stores tower
+and ability positions at 0.1 px, while live play uses the exact float (the
+bot's strike targets an enemy's position; a player's click divides by the
+canvas scale), so an enemy at the edge of a strike's radius can die live and
+survive the replay. Recording the same two runs with positions rounded to
+0.1 px before the engine sees them, both verified, and the Cinder run's live
+kills became exactly the re-simulation's 854,361. Roadmap item: live play
+uses replay-resolution positions.
 
 The four "accepts" callable tests submitted made-up replays the server cannot
 re-play, so they failed under the gate. They now submit real runs recorded by

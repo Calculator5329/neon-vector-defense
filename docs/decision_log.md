@@ -3,6 +3,27 @@
 Source-of-truth decisions for the current app. This file summarizes why the code
 is shaped the way it is; `architecture.md` and `tech_spec.md` cover the mechanics.
 
+## 2026-12-15 - A score is public only after the server re-plays it
+
+- A score row ranks on a board or in `aggregates/globalTop` only when the
+  server has re-simulated the run's replay and it came back `verified`. The
+  score callables await that verdict before they answer. A `divergent` or
+  `unverifiable` run is stored with its score held back (`held`), shown on no
+  board, and its reason kept in `runVerificationReasons` for the operator.
+  Before, the score came from the client-written summary and the
+  re-simulation only annotated a row that was already public.
+- Held, not shown, even when the run is probably honest: an unverifiable run
+  cannot be told apart from a forged one. The player is told: the callable
+  answers `accepted: false`, `held: true` and, for unverifiable runs, a coarse
+  `detail` (`outdated-client`, `verify-timeout`, `replay-incomplete`).
+  Divergent runs get no detail, so a cheater learns nothing about what failed.
+- The cap must clear honest runs, so it was sized from measurement
+  (`docs/store/cost.md`): re-simulation may take 240 s (60 s per Gauntlet
+  Protocol leg) inside a 300 s timeout, 512 MiB and one request per instance.
+  The old 30 s cap held every freeplay run past about wave 85.
+- After a deploy that introduces this gate, the admin `verifyRun` is run over
+  rows published before it (runbook "Portal server fixes").
+
 ## 2026-12-14 - Portal builds ship no meta CSP
 
 - Replaces the CSP part of "Portal SDKs live behind a build-time adapter"

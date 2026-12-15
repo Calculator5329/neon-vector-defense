@@ -1,14 +1,36 @@
-# What a score costs · 2026-12-14
+# What a score costs · 2026-12-15
 
-Plan for **$0.034 per 1,000 accepted standard submissions** and **$0.016 per 1,000 plays** at list prices in the example below. These are estimates before allowances, in USD. Neither is a production bill. The second number includes a separate allowance for people who play without posting. Use a $5 monthly project alert while collecting real traffic.
+In compute, a short run's score costs about **$0.031 per 1,000 accepted submissions** at list prices, plus $0.0088 of Firestore. A won 50-wave Recruit run costs about $0.10 per 1,000, an 80-wave win about $0.34, and a freeplay run to wave 100 about **$2.15 per 1,000 ($0.0022 each)**. These are estimates before allowances, in USD, built on local timings. None is a production bill. Use a $5 monthly project alert while collecting real traffic.
 
 ## What was checked
 
-* [Functions source](../../functions/src/index.ts) uses second-generation callables in us-central1. Standard, daily, weekly and gauntlet score endpoints set 10 max instances. They do **not** set memory, CPU or timeout. The admin-only verifyRun sets 300 seconds and five instances. The simulation itself has a 30-second wall-clock guard. No production settings or bills were inspected.
-* [Cloud Functions v2 service defaults](https://docs.cloud.google.com/functions/docs/reference/rest/v2/projects.locations.functions#serviceconfig) give 256M and 60 seconds when omitted. [Firebase CPU defaults](https://firebase.google.com/docs/functions/manage-functions#override_cpu_defaults) give one CPU at this allocation. Model memory as 0.25 GiB, rounded up. These are documented defaults, not measurements of deployed resources.
-* **Local measurement** on a Core Ultra 7 265KF, Node 24.18.0. Used the generated Functions reSimulate bundle, expert bot on Orbital Relay, Recruit, seed 123. Fixed 1/30 s updates at 4× to record, fresh clone per verification, one warm-up and seven timed verifications. Median **77.6 ms** at the start of wave 5 (78 kills), **217.8 ms** at defeat in wave 16 (516 kills, 5,244 bytes of JSON, zero extra chunks). A second pass on the same defeat gave 220.7 ms. All returned verified. These measure only local CPU work plus runtime overhead inside the verifier. They exclude network, Firestore, queueing, cold starts and production hardware differences.
-* **Node 22 cross-check.** Repeating the same experiment on Node 22.24.0, the Functions runtime major, gave 76.6 ms for the early wave, then 229.2 and 222.2 ms for the defeat. All verdicts matched.
-* **Important limitation.** processSubmit starts verifyAcceptedRun without awaiting it. A successful submission does not prove the verdict finished. [Firebase warns about background work after return](https://firebase.google.com/docs/functions/tips#background_activity). The emulator test observed an honest result, but production completion is unverified. Budget for full execution. Check pending scores before scaling. Three-leg Gauntlet Protocol awaits separate verifications and is outside this standard-run model.
+* [Functions source](../../functions/src/index.ts) uses second-generation callables in us-central1. Since 2026-12-15 every callable that re-simulates a replay (the standard, daily, weekly, gauntlet and Gauntlet Protocol score endpoints, and the admin verifyRun) sets **512 MiB, a 300-second timeout and concurrency 1**, with 10 max instances (verifyRun 5). The re-simulation cap is 240 seconds per run (60 per Gauntlet Protocol leg). Before, the score endpoints set nothing, so the platform defaults applied: 256 MiB, 60 seconds and concurrency 80 ([Cloud Functions v2 service defaults](https://docs.cloud.google.com/functions/docs/reference/rest/v2/projects.locations.functions#serviceconfig), [Firebase manage-functions](https://firebase.google.com/docs/functions/manage-functions): one CPU up to 2 GB, concurrency 80, callables may run up to 3,600 seconds). No production settings or bills were inspected.
+* The score endpoints await the re-simulation before they answer, so a submission's billed time includes it.
+
+## Measured re-simulation times
+
+Local, on the Data node: Intel i7-9700T (2.0 GHz base), Node 22.24.0, the Functions runtime major, using the generated Functions `reSimulate` bundle. Each run was recorded by the expert balance bot at 4× on 1/60 s frames, then re-simulated once with no cap and once under the then-current 30-second cap. Memory is the peak RSS of a fresh process that also loads firebase-admin and firebase-functions.
+
+The stock expert bot dies near wave 15 on every map (`public/balance-report.json`), so it cannot post a strong player's run. These runs give it a 90,000,000-credit starting bank, recorded as starting cash, so it fills the map with upgraded towers: the densest defense a winner fields. That is an upper-bound proxy for a strong player's tower density, not an honest economy. Freeplay runs end where the bot is overrun.
+
+| Mode | Waves | Replay (run doc + chunks) | Re-simulation | Verdict (old 30 s cap) | Peak RSS |
+| --- | --- | --- | --- | --- | --- |
+| Standard, Recruit, Orbital Relay | 50 (won) | 145 KB + 7 KB, 1,470 events | 3.1 s | verified | 145 MB |
+| Standard, Apex, Orbital Relay | 70 (won) | 477 KB + 15 KB, 2,401 events | 8.4 s | verified | |
+| Standard, Extinction, Orbital Relay | 80 (won) | 477 KB + 20 KB, 2,948 events | 12.6 s | verified | 161 MB |
+| Daily Challenge (Hyperlane, Apex) | 70 (won) | 477 KB + 11 KB, 1,839 events | 6.2 s | verified | |
+| Weekly Mutation (Foundry, Apex) | 70 (won) | 478 KB + 10 KB, 1,824 events | 6.4 s | verified | |
+| Weekly Gauntlet, Extinction champion | 80 (won) | 477 KB + 20 KB, 2,951 events | 11.5 s | verified | 157 MB |
+| Gauntlet Protocol legs 1-3 | 20, 25, 30 (won) | up to 74 KB + 2 KB | 0.9-1.3 s each | verified | |
+| Freeplay after Apex, Orbital Relay | 90 | 477 KB + 21 KB, 3,049 events | 41.9 s | **unverifiable** | 171 MB |
+| Freeplay after Recruit, Orbital Relay | 100 | 477 KB + 22 KB, 3,123 events | 84.3 s | **unverifiable** | 222 MB |
+| Freeplay after Recruit, Eventide Crown | 100 | 477 KB + 22 KB, 3,066 events | 94.0 s | **unverifiable** | |
+| Freeplay after Recruit, Reactor / Cinder / Hyperlane | 100 | 477 KB + 17 KB, about 2,580 events | 81.5-86.7 s | **unverifiable** | |
+| Freeplay after Extinction, Orbital Relay | 92 | 477 KB + 21 KB, 3,043 events | 64.3 s | **unverifiable** | |
+
+The run document is mostly the cosmetic kill timeline (capped at 480,000 characters). Every freeplay run after Recruit, on five maps, was overrun at wave 100: there is no hard wave limit, so a stronger player may go a few waves further. Uncapped, the Cinder and Hyperlane runs came back `divergent`, not `verified`; that is an engine finding (changelog, 2026-12-15), not a time limit. A dense freeplay run's cost grows faster than its length: the last ten waves cost about as much as the first ninety.
+
+These measure local CPU work only. They exclude network, Firestore reads and writes, queueing, cold starts and production hardware, which may be slower or faster than this desktop part.
 
 ## Published rates checked 2026-12-14
 
@@ -18,10 +40,21 @@ Plan for **$0.034 per 1,000 accepted standard submissions** and **$0.016 per 1,0
 
 ## Model to replace with real usage
 
-Assume one accepted score per submission, no extra replay chunks, no retries, one request occupying its own instance for **1.0 billed second** including I/O. 1,000 × (0.0000004 + 0.000024 + 0.25 × 0.0000025) = **$0.025025** for compute. At 0.3 seconds that becomes $0.00779, at 3 seconds $0.074275.
+One accepted score per submission, no retries, one request on its own instance (concurrency 1), billed for the re-simulation plus **1.0 second** of I/O. One CPU and 0.5 GiB cost $0.00002525 per second, plus $0.0000004 per request.
 
-Allow eight reads (two replay reads, four configuration documents, rate limit and aggregate), seven writes (three [client replay documents](../../src/game/leaderboard.ts), limiter, score, aggregate and verdict) and one reason deletion per verified score. That adds **$0.0088** per thousand. Each extra chunk adds one write and two reads. These are scenario counts, not a trace.
+| Run | Billed seconds | Compute per 1,000 |
+| --- | --- | --- |
+| Short defeat (wave 16, about 0.2 s) | 1.2 | $0.031 |
+| Recruit win, 50 waves | 4.1 | $0.104 |
+| Extinction or Gauntlet win, 80 waves | 13.6 | $0.344 |
+| Freeplay to wave 100 (Orbital Relay) | 85.3 | $2.154 |
+| Freeplay to wave 100 (Eventide Crown, slowest measured) | 95 | $2.399 |
+| A run that hits the 240 s cap | 241 | $6.086 |
 
-For 1,000 plays assume 10% submit once, ten reads per play for menus and boards, and five nonempty replay boundaries per play at two writes each. The game can stream before submission. Estimated cost = 0.1 × $0.033825 + $0.003 + $0.009 = **$0.01538**, rounded up to $0.016 for planning. At 100% submission the same model costs **$0.04583** per thousand plays. Reconnects, listener updates, rules reads, storage growth, transfer, other callables, logging and abuse can dominate this estimate.
+Allow eight reads (two replay reads, four configuration documents, rate limit and aggregate), seven writes (three [client replay documents](../../src/game/leaderboard.ts), limiter, score, aggregate and verdict) and one reason deletion per verified score. That adds **$0.0088** per thousand. Each extra chunk adds one write and two reads. These are scenario counts, not a trace. A freeplay checkpoint ("bank record") is a full submission: it re-simulates the whole run so far.
 
-With all allowances unused, compute alone covers about **180,000** one-second submissions/month. Score documents alone hit the write limit around **2,857 submissions/day**. At the 10% play mix, 10.7 writes and 10.8 reads per play put the first document limit around **1,869 plays/day** (roughly 56,000 in 30 evenly spread days). A burst can exhaust a day sooner. Storage, TTL, egress and other project traffic can incur charges earlier. No guaranteed free play count.
+For 1,000 plays assume 10% submit once (short runs), ten reads per play for menus and boards, and five nonempty replay boundaries per play at two writes each: 0.1 × ($0.031 + $0.0088) + $0.003 + $0.009 ≈ **$0.016** per thousand plays. Deep freeplay players change this most: if 1% of plays bank a wave-100 run three times, add about $0.065 per thousand plays.
+
+**Ceiling.** Spend is bounded by instances, not by the cap: each re-simulating callable runs at most 10 instances (verifyRun 5), and one instance busy all day is 86,400 CPU-seconds, about $2.18 at these rates. Five score callables saturated by abuse would cost about $109 a day. The 30-second cap did not lower that ceiling, because a CPU-bound instance was already the limit. Rate limits key on the anonymous uid, which is cheap to mint; App Check enforcement is the lever for abuse.
+
+With all allowances unused, compute alone covers about **180,000** one-second submissions/month, or about 2,100 freeplay-to-wave-100 submissions. Score documents alone hit the write limit around **2,857 submissions/day**. At the 10% play mix, 10.7 writes and 10.8 reads per play put the first document limit around **1,869 plays/day** (roughly 56,000 in 30 evenly spread days). A burst can exhaust a day sooner. No guaranteed free play count.

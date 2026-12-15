@@ -182,6 +182,18 @@ Configured Firebase project: `neon-vector-defense-7`
    published before this deploy keep ranking until they are re-verified: run
    the admin `verifyRun` on suspect rows. A divergent or unverifiable verdict
    pulls them from every board and the global top.
+   This deploy also changes the runtime of every callable that re-simulates
+   (`submitScore`, `submitDailyScore`, `submitWeeklyScore`,
+   `submitGauntletScore`, `submitGauntletProtocolScore`, `verifyRun`): 512 MiB,
+   a 300 s timeout and concurrency 1, with a 240 s re-simulation cap (60 s per
+   Gauntlet Protocol leg). A freeplay run to wave 100 took 82 to 94 s to
+   re-simulate locally (`docs/store/cost.md`); under the old 60 s default and
+   30 s cap it was held. Check after deploy: `gcloud run services describe
+   submitscore --region us-central1 --format='value(spec.template.spec.containerConcurrency,spec.template.spec.timeoutSeconds,spec.template.spec.containers[0].resources.limits.memory)'`
+   prints `1 300 512Mi`.
+3. **After the Functions deploy**, run the admin `verifyRun` over every board
+   row published before it, so rows that never verified stop ranking. A row
+   that comes back `verified` keeps ranking; any other verdict holds it.
    The same deploy makes `deleteMyData` self-service for signed-in players and
    has it delete the anonymous Auth account. That needs the Functions runtime
    service account to hold Firebase Authentication Admin (the default compute
