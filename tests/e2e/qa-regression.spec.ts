@@ -146,16 +146,16 @@ async function installQaNetwork(page: Page) {
   return doc.runId === runId ? doc : null;
 }`)(patched);
     patched = replacementFor('submitScore', `{
-  return true;
+  return { kind: 'accepted' };
 }`)(patched);
     patched = replacementFor('submitDailyScore', `{
-  return true;
+  return { kind: 'accepted' };
 }`)(patched);
     patched = replacementFor('submitWeeklyScore', `{
-  return true;
+  return { kind: 'accepted' };
 }`)(patched);
     patched = replacementFor('submitGauntletScore', `{
-  return true;
+  return { kind: 'accepted' };
 }`)(patched);
     patched = replacementFor('fetchTop', `{
   const raw = sessionStorage.getItem('nvd-e2e-public-run');

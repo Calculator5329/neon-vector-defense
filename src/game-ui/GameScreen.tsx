@@ -1208,6 +1208,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     bankBusyRef.current = true;
     const n = (progress.playerName.trim() || 'WARDEN').slice(0, 20);
     const prevCheckpoint = game.freeplayState.lastCheckpointWave;
+    const bankedWave = game.wave;
     setCheckpointState('busy');
     setCheckpointNotice('');
     game.markFreeplayCheckpoint();
@@ -1215,13 +1216,14 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       await submitCheckpointNow('bank');
       game.recorder.recordScoreSubmitAttempt(game.telemetryState());
       const meta = game.freeplayMeta();
+      // The claim is read together with the replay: the player can start the next
+      // wave during the upload, and the two must describe the same moment.
+      const claim = { cash: Math.round(game.runStats.cashEarned), kills: game.totalKills, wave: game.wave };
       const replay = await submitRunReplay(game.buildRunUploadBundle(n, TELEMETRY_BUILD));
       game.recorder.recordReplaySubmitResult(replay.ok);
       const scoreEntry = {
         name: n,
-        cash: Math.round(game.runStats.cashEarned),
-        kills: game.totalKills,
-        wave: game.wave,
+        ...claim,
         freeplay: true,
         ts: Date.now(),
         runId: replay.runId,
@@ -1238,14 +1240,18 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       game.recorder.recordScoreSubmitResult(outcome.kind === 'accepted');
       sendRunAnalytics(game, n);
       const stopped = outcomeNotice(outcome);
+      // A verdict can arrive waves later. The button then belongs to the current wave,
+      // so only the note speaks about the banked one.
+      const late = game.wave !== bankedWave;
       if (!stopped) {
-        setCheckpointState('done');
+        if (late) setCheckpointNotice(`Wave ${bankedWave} banked.`);
+        setCheckpointState(late ? 'idle' : 'done');
         sfx.upgrade();
       } else {
         // A held or rejected bank stays used: re-sending this wave gets the same answer.
         if (stopped.retry) game.freeplayState.lastCheckpointWave = prevCheckpoint;
-        setCheckpointNotice(stopped.text);
-        setCheckpointState(stopped.retry ? 'err' : 'closed');
+        setCheckpointNotice(late ? `Wave ${bankedWave}: ${stopped.text}` : stopped.text);
+        setCheckpointState(late ? 'idle' : stopped.retry ? 'err' : 'closed');
         sfx.error();
       }
       setTick((t) => t + 1);

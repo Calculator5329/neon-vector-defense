@@ -64,6 +64,10 @@ async function seedMeta(page: Page, overrides: Record<string, unknown> = {}) {
 }
 
 async function openDemoMenu(page: Page) {
+  // ?demo=1 skips the age question, and AI help stays hidden until it is answered.
+  await page.addInitScript(() => {
+    window.localStorage.setItem('nvd-consent-v1', JSON.stringify({ ageBand: 'adult', sell: 'ok', gpc: false, ts: 1 }));
+  });
   await page.goto('/?demo=1');
   await expect(page.getByTestId('menu.deploy.launch')).toBeVisible();
 }

@@ -66,11 +66,15 @@ Measured with intercepted Firebase answers in a local browser
 (`tests/e2e/score-verify.spec.ts`, `tests/e2e/hosted-consent.spec.ts`), with
 the slow answer delayed 9.5 seconds rather than a real four-minute wait. Not
 run against the Functions emulator (no Java on the lane machine).
-`tests/e2e/qa-regression.spec.ts` still stubs the submit functions with
-`return true`; it passes only because a value with no `kind` reads as posted,
-so its stubs should return `{ kind: 'accepted' }`. Four `tests/e2e/ux-ui.spec.ts`
-layout checks open `?demo=1` without an age answer and now find no AI help
-widget; they need adult consent seeded.
+The submit stubs in `tests/e2e/qa-regression.spec.ts` now return an accepted
+outcome, and the `?demo=1` layout checks in `tests/e2e/ux-ui.spec.ts` seed an
+adult age answer, since AI help stays hidden without one.
+
+A freeplay bank verdict can now arrive after the next wave has started. The
+bank button then stays with the current wave and the note names the banked one
+("Wave 90 banked."), and the claim is read together with its replay, so
+starting a wave during the upload cannot make the two disagree. These bank
+edits have no test of their own.
 
 ## 2026-12-15: long honest runs verify, and a held run says why
 
