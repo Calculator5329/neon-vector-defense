@@ -158,9 +158,12 @@ to check, never as proof.
 
 Server-written by `deleteMyData` before it erases anything:
 `{ schemaVersion: 1, deletedAt, expiresAt }`, with `expiresAt` two hours on.
-While it has not expired, rules refuse that uid's `runs`, `runOwners` and
-`replayStreams` creates, and every server write that publishes a score row or
-a global-top entry checks it in the same transaction. Admin read only.
+While it has not expired, rules refuse every player create that stores that
+uid (`runs`, `runOwners`, `replayOwners`, `replayStreams`, `runAnalytics`,
+`runCheckpoints`, `telemetry`), and every server write that stores it (a score
+row, a global-top entry, feedback, an entitlement grant) checks it in the same
+transaction. `deleteMyData` erases nothing when it cannot write the marker.
+Admin read only.
 
 ### `runCheckpoints/{runId}/chunks/{chunkId}`
 
@@ -176,11 +179,15 @@ must use schema version 3 and include the `menu`, `controls`, `combat`,
 
 ### `runVerificationReasons/{runId}`
 
-Admin-only replay re-simulation triage rows written by the `verifyRun` callable
-for non-verified outcomes. The document id is the public run id. Linked
-leaderboard rows receive compact server-written `verify` and `verifyTs` fields,
-so admin-only surfaces can badge known `verified`, `divergent`, or
-`unverifiable` runs without re-running the simulation.
+Admin-only replay re-simulation triage rows written by the score callables and
+`verifyRun` when a run's rows are not all verified (removed once they are). The
+document id is the public run id; the verdict and reason are those of the
+worst-settled row, so a run that re-plays exactly but may not rank on a board
+reads `divergent` with the rule it broke (for example `board-ineligible` or
+`bank-not-between-waves`). Linked leaderboard rows receive compact
+server-written `verify` and `verifyTs` fields, so admin-only surfaces can badge
+known `verified`, `divergent`, or `unverifiable` runs without re-running the
+simulation. The doc names boards, never row IDs (which carry the uid).
 
 ```typescript
 {
@@ -189,8 +196,8 @@ so admin-only surfaces can badge known `verified`, `divergent`, or
   reason?: string;
   divergence?: { field?: string; expected?: unknown; actual?: unknown; at?: { eventIndex?, t?, wave?, type? } };
   rowCount: number;
-  rowPaths?: string[];
-  source: 'callable' | 'post-accept';
+  boardPaths: string[]; // e.g. 'boards/orbital_easy_fp', at most 20
+  source: 'callable' | 'submit' | 'gauntlet-protocol-submit';
   verifyTs: Timestamp;
 }
 ```
@@ -327,15 +334,25 @@ Score submit contract:
    on the board (`functions/src/scoreRules.ts`: a campaign board takes a
    campaign win on its map and difficulty, a freeplay board a freeplay overrun
    or bank, daily and weekly boards that challenge won or overrun, the Champion
-   board a win of the crowned run), sanity-bounds duration and claimed stats,
-   then re-simulates. The setup snapshots must be authentic and the recorded
-   starting credits and cores must be the ones live play gives that setup.
+   board a win of the crowned run; a run has one mode, so a challenge board
+   refuses a summary that also names another), sanity-bounds duration and
+   claimed stats, then re-simulates. The setup snapshots must be authentic, the
+   setup and summary may name only one of daily, weekly, Champion Gauntlet or
+   Protocol, and the recorded starting credits and cores must be the ones live
+   play gives that setup.
 4. Only a verified run that may rank on the board, judged again from the
-   re-simulated summary, ranks; accepted values come from the replay summary.
-   Re-verification (`verifyRun`) applies the same rule to every row of the run.
+   re-simulated summary and end state, ranks: a freeplay bank must have been
+   taken between waves after a completed freeplay wave, as the game offers it.
+   Kills and wave come from the replay summary the re-simulation reproduced; a
+   freeplay board's cash is the re-simulated cash times the score multiplier
+   of the re-simulated end, the one the game's freeplay panel showed.
+   Re-verification (`verifyRun`) applies the same rule to every row of the run
+   and rewrites each verified row's `meta`, and a freeplay row's cash, from the
+   re-simulation.
 5. Accepted leaderboard rows include `serverTs` for ordering and retain client
    time as `clientTs`. A Daily Challenge or freeplay row carries `meta`, the
-   modifier line the re-simulation produced; the client sends none.
+   modifier line the re-simulation produced, and no other row does; the client
+   sends none.
 
 Daily Challenge submit contract:
 
@@ -377,7 +394,11 @@ Replay re-simulation contract:
 2. The callable loads `runs/{runId}` plus public chunks, validates the replay
    action manifest, and replays exact recorded player actions through the deterministic
    engine build compiled into Functions.
-3. Result shape is `{ runId, verdict, reason?, divergence? }`.
+3. Result shape is `{ runId, verdict, reason?, divergence?, rowsUpdated, rows }`,
+   with `rows` one `{ board, verdict, reason? }` per score row (`board` is the
+   board path, such as `boards/orbital_easy`). `verdict` and `reason` are the
+   worst row's, or the replay's own when the run has no rows, so a run that
+   re-plays exactly but is held on a board never answers `verified`.
 4. `verified` means the action stream and summary matched. `divergent` means the run
    was readable but the simulated result disagreed; `divergence` is the first
    meaningful mismatch. `unverifiable` means the run cannot be compared
@@ -414,7 +435,8 @@ firebase deploy --only functions
 - Owner records (`runOwners`): only in the batch that creates their run, bound
   to the authenticated uid, never changed; admin read
 - Deletion markers (`deletedPlayers`): server-written, admin read; an unexpired
-  marker refuses that uid's replay and stream uploads
+  marker refuses every create that stores that uid (replays, owner records and
+  pointers, streams, analytics, checkpoints, telemetry)
 - Feedback: server-only create/read helpers; admin read/update
 - Telemetry / analytics: bounded client append or merge; admin read
 - Balance config: public get, no list, admin-only validated sparse writes

@@ -244,45 +244,68 @@ Functions need, and a TTL policy. Each step must finish before the next starts.
    `gcloud firestore fields ttls update expiresAt --collection-group=deletedPlayers --enable-ttl`.
 2. **Rules** (`firebase deploy --only firestore:rules`). Accepts the owner
    record (only in the batch that creates its run, bound to the uploader),
-   accepts replay chunks only in that batch, refuses uploads from a uid with an
-   unexpired deletion marker, and drops the operator field from the Champion
+   accepts replay chunks only in that batch, refuses every player write that
+   stores a uid with an unexpired deletion marker (replays, owner records and
+   pointers, replay streams, analytics, checkpoints, telemetry), and drops the operator field from the Champion
    doc and the Replay of the Day pin (`config/spotlight`); an admin dashboard
    opened before the release cannot pin until it is reloaded. Must be live before step 4: the new client writes the owner record in
    its upload batch, and the old rules refuse it, which fails the whole upload.
    Clients already open keep uploading as before (they write no owner record).
 3. **Functions** (`npm --prefix functions run build`, then
    `firebase deploy --only functions`). The score callables rate-limit first,
-   check the owner record, judge board eligibility from the re-simulated
-   summary, check starting credits and cores, the Champion seed and the weekly
-   override, judge a Protocol run as one chain, and write the server's own
-   modifier line. `deleteMyData` leaves the marker, deletes by owner record,
-   and reports anything left as not complete. `crownWeeklyGauntlet` writes no
+   check the owner record, refuse a run that names more than one mode, judge
+   board eligibility from the re-simulated summary and end state (a freeplay
+   bank must be taken between waves), check starting credits and cores, the
+   Champion seed and the weekly override, judge a Protocol run as one chain,
+   and store the re-simulated values: the server's own modifier line and, on a
+   freeplay board, the cash at the multiplier the game showed at the end.
+   `verifyRun` answers with what happened to each row. `deleteMyData` leaves
+   the marker (and erases nothing without it), deletes by owner record, and
+   reports anything left as not complete; `submitFeedback` stores nothing for
+   a player being deleted. `crownWeeklyGauntlet` writes no
    operator field. Must be live before step 4, because the new client's
    freeplay banks keep the bank multiplier out of the run, which the old
    Functions engine re-simulates differently.
+   Then **wait 5 minutes** before step 4 and before taking any deletion
+   request: a call the old Functions accepted just before the deploy can run
+   for up to its 300 s timeout.
 4. **Hosting** (`npm run build`, then `firebase deploy --only hosting`), and the
    portal zips `npm run build:crazygames` and `npm run build:poki` from the
    same commit.
 
-After step 3, run the admin `verifyRun` over board rows published before it,
-so a row its run may not rank on stops ranking. If `config/weeklyGauntlet`
+After step 3 and its wait, run the admin `verifyRun` over board rows published
+before it, so a row its run may not rank on stops ranking; its answer lists
+each row with the verdict it was settled with. Skip rows on the Champion
+Gauntlet board of a past week (none exists today): re-verification checks a
+Champion run against the week crowned now, so a past week's row would be held.
+If `config/weeklyGauntlet`
 exists and has the old operator field, it keeps it until the next crown;
 crowning again, or deleting that field in the console, removes it. Likewise, if
 `config/spotlight` exists and has the old operator field, pinning again or
 clearing the pin removes it.
 
 **A tab opened before the release** keeps working: its uploads carry no owner
-record, and the token alone ties those to the player. Its freeplay banks
-re-simulate to a different end multiplier, so they are held as
-`outdated-client` and the player is told to reload; its campaign, daily,
-weekly and Protocol posts verify as before.
+record, and the token alone ties those to the player. The one known
+exception is its freeplay banks: they record the bank multiplier into the run
+(so an overrun later in a run that banked can differ too), and the snapshot
+can be taken after the next wave began, so they are held as `outdated-client`
+and the player is told to reload; its campaign, daily, weekly and Protocol
+posts verify as before.
 
-**Undo**, in reverse order, each from the previous commit: hosting (and the
-portal zips), then functions, then rules. Undoing rules while the new hosting
-is live fails every upload. Leave the indexes and the TTL policy; they cost
-nothing to the old code. The old `deleteMyData` does not know `runOwners`
-records, so after an undo they keep the uploader's uid until removed; delete
-`runOwners` docs with the uid of any player erased while undone.
+**Undo:**
+
+1. Redeploy the previous hosting build, and only that. Rules, Functions,
+   indexes and the TTL policy stay: the previous client works against them,
+   with the freeplay-bank exception above.
+2. A broken Function is fixed forward: deploy a fixed commit, not the
+   previous one.
+3. Never roll the rules back while tabs of the new hosting may be open: the
+   old rules refuse the owner record the new client writes in its upload
+   batch, which fails every upload.
+4. If the Functions must be rolled back anyway, take no player deletion until
+   these Functions are back (the old `deleteMyData` does not know the owner
+   records), and never remove `runOwners` docs by hand: they are the record
+   of who uploaded each replay.
 
 GitHub Actions also includes manual production deploy workflows for
 `hosting-rules` and `functions`. Configure a protected `production` environment

@@ -113,14 +113,16 @@ export function campaignLossBundle(seed = 4242): RunUploadBundle {
 /**
  * One honest run posted three times, as the client does: the campaign win from the
  * victory screen, then two freeplay banks a wave apart. Each post is its own replay
- * snapshot with its own replay ID.
+ * snapshot with its own replay ID. `shown` holds the score multiplier the freeplay
+ * panel showed at each bank.
  */
-export function campaignWinThenTwoBanks(): { win: RunUploadBundle; banks: [RunUploadBundle, RunUploadBundle]; runId: string } {
+export function campaignWinThenTwoBanks(): { win: RunUploadBundle; banks: [RunUploadBundle, RunUploadBundle]; shown: [number, number]; runId: string } {
   const made = memo('win-banks', () => withBalance(true, () => {
     const game = newGame(CAMPAIGN_WIN.map, CAMPAIGN_WIN.diff, CAMPAIGN_WIN.seed);
     const bot = new Bot(game, 'standard', () => 0.3);
     let win: RunUploadBundle | null = null;
     const banks: RunUploadBundle[] = [];
+    const shown: number[] = [];
     play(game, bot, (g) => {
       if (g.phase === 'victory' && !g.freeplay) {
         win = g.buildRunUploadBundle('HONEST', TEST_BUILD, g.recorder.nextReplayId());
@@ -133,14 +135,50 @@ export function campaignWinThenTwoBanks(): { win: RunUploadBundle; banks: [RunUp
       if (g.freeplayState.riskOffer) g.declineRisk();
       if (g.canBankFreeplay() && g.markFreeplayCheckpoint()) {
         banks.push(g.buildRunUploadBundle('HONEST', TEST_BUILD, g.recorder.nextReplayId()));
+        shown.push(g.freeplayMeta().scoreMult);
       }
       return banks.length === 2;
     });
     assert.ok(win, 'the run must win the campaign');
     assert.equal(banks.length, 2, 'the bot must survive two freeplay waves');
-    return { win: win as RunUploadBundle, banks: banks as [RunUploadBundle, RunUploadBundle], runId: game.runId };
+    return { win: win as RunUploadBundle, banks: banks as [RunUploadBundle, RunUploadBundle], shown: shown as [number, number], runId: game.runId };
   }));
-  return { win: cloneBundle(made.win), banks: [cloneBundle(made.banks[0]), cloneBundle(made.banks[1])], runId: made.runId };
+  return { win: cloneBundle(made.win), banks: [cloneBundle(made.banks[0]), cloneBundle(made.banks[1])], shown: made.shown, runId: made.runId };
+}
+
+/** The same run's first bank, but with the replay captured two seconds into the next
+ *  wave, as a client that took the snapshot after an await could send it. */
+export function campaignWinThenMidWaveBank(): RunUploadBundle {
+  return cloneBundle(memo('win-midwave-bank', () => withBalance(true, () => {
+    const game = newGame(CAMPAIGN_WIN.map, CAMPAIGN_WIN.diff, CAMPAIGN_WIN.seed);
+    const bot = new Bot(game, 'standard', () => 0.3);
+    let bankedAt = -1;
+    let bank: RunUploadBundle | null = null;
+    play(game, bot, (g) => {
+      if (g.phase === 'victory' && !g.freeplay) {
+        g.recorder.nextReplayId();
+        g.enterFreeplay('standard');
+        return false;
+      }
+      if (bankedAt >= 0) {
+        if (g.time - bankedAt < 2) return false;
+        assert.equal(g.phase, 'wave', 'the snapshot must be taken during the next wave');
+        bank = g.buildRunUploadBundle('HONEST', TEST_BUILD, g.recorder.nextReplayId());
+        return true;
+      }
+      if (!g.freeplay || g.phase !== 'build') return g.phase === 'gameover';
+      const relic = g.freeplayState.nextRelicOffer[0];
+      if (relic) g.chooseRelic(relic.id);
+      if (g.freeplayState.riskOffer) g.declineRisk();
+      if (g.canBankFreeplay() && g.markFreeplayCheckpoint()) {
+        bankedAt = g.time;
+        g.startWave();
+      }
+      return false;
+    });
+    assert.ok(bank, 'the bot must reach a freeplay bank');
+    return bank as RunUploadBundle;
+  })));
 }
 
 /** Play one Gauntlet Protocol leg from the given start, with a bot or (profile null) with nothing built. */

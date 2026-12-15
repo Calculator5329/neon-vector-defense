@@ -17,8 +17,10 @@ service cloud.firestore {
     }
 
     // deleteMyData leaves deletedPlayers/{uid} while it erases a player; until the
-    // marker expires that uid uploads no replay (the score callables apply the same
-    // window). A TTL policy on expiresAt removes the doc afterwards.
+    // marker expires that uid creates nothing that stores its uid: no replay, owner
+    // record or pointer, replay stream, analytics, checkpoint or telemetry (the
+    // server callables apply the same window). A TTL policy on expiresAt removes the
+    // doc afterwards. It reads one document, so a whole upload batch counts it once.
     function isDeletedPlayer() {
       let marker = /databases/$(database)/documents/deletedPlayers/$(request.auth.uid);
       return exists(marker) && get(marker).data.expiresAt > request.time;
@@ -524,6 +526,7 @@ service cloud.firestore {
       // weaponize operator-run deletions against other players' replays.
       allow create: if isPlayer()
         && request.auth.uid == uid
+        && !isDeletedPlayer()
         && isValidUid(uid)
         && isValidRunId(runId)
         && request.resource.data.keys().hasAll(['schemaVersion', 'uid', 'runId', 'createdAt', 'build'])
@@ -561,6 +564,7 @@ service cloud.firestore {
       allow update, delete: if false;
       allow create: if isPlayer()
         && request.resource.data.uid == request.auth.uid
+        && !isDeletedPlayer()
         && isValidRunId(runId)
         && isTelemetrySchema(request.resource.data)
         && request.resource.data.keys().hasAll(['schemaVersion', 'runId', 'uid', 'createdAt', 'endedAt', 'build', 'summary', 'onboarding', 'abandonment', 'difficulty', 'economy', 'menu', 'controls', 'combat', 'placement', 'assistance', 'freeplay', 'towerInterest', 'progression', 'leaderboard', 'attention', 'performance'])
@@ -598,6 +602,7 @@ service cloud.firestore {
         allow update, delete: if false;
         allow create: if isPlayer()
           && request.resource.data.uid == request.auth.uid
+          && !isDeletedPlayer()
           && isValidRunId(runId)
           && chunkId.matches('^c[0-9]{1,6}$')
           && request.resource.data.keys().hasAll(['schemaVersion', 'runId', 'uid', 'chunk', 'reason', 'createdAt', 'build', 'summary', 'performance', 'attention', 'counters', 'recentEvents', 'latestSnapshot'])
@@ -647,6 +652,7 @@ service cloud.firestore {
       allow update, delete: if false;
       allow create: if isPlayer()
         && request.resource.data.uid == request.auth.uid
+        && !isDeletedPlayer()
         && request.resource.data.keys().hasOnly(['uid', 'ts', 'kind', 'map', 'diff', 'wave', 'kills', 'cash', 'won', 'freeplay', 'durationS', 'leaks', 'coresLeft', 'towers', 'dmg', 'abilities', 'build', 'expiresAt'])
         && request.resource.data.keys().hasAll(['uid', 'ts', 'kind', 'map', 'diff', 'wave', 'kills', 'cash', 'won', 'freeplay', 'durationS'])
         && (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt is timestamp)
