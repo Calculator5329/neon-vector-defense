@@ -2,6 +2,41 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-14: a slow verify no longer reads as a failure, and Delete reaches the server
+
+The score callables re-simulate a run before answering, which can take up to
+about 240 seconds, and can answer "held". The client gave up after 8 seconds
+(60 for Gauntlet Protocol, 70 inside the SDK) and showed RETRY on runs the
+server went on to accept, and RETRY again on held runs, where a re-send gets
+the same answer. The five score callables now wait 310 seconds. The submit
+functions return the server's outcome (accepted, held with its detail,
+rejected, or unreachable) instead of a boolean. The debrief and the freeplay
+bank read VERIFYING… while they wait, then name why a run did not post
+("Recorded on an older version. Reload to post your next run.", "Too long to
+verify, held for review." or "Could not verify this run.") with no RETRY.
+RETRY stays for a network failure or a rate limit. The player can leave the
+debrief mid-verify without an error or a second submit.
+
+The privacy page's Delete button only cleared the browser while the page said
+posted scores stay up. For a signed-in player it now calls `deleteMyData`
+first and clears the browser only once that succeeds; if it fails, the
+sign-in stays and the player can try again or erase this browser only. It
+restores the existing session and never signs a new player in.
+
+Two privacy gaps closed with the recommended defaults, both reversible: the
+live replay mirror now needs full consent, so an opted-out or GPC adult is
+signed in only to post a score or buy a theme (posting still works with the
+score-tier replay); and AI help is hidden in safe mode and before the age
+question is answered. Daily, weekly and gauntlet boards that cannot load now
+say so instead of showing "no records".
+
+Measured with intercepted Firebase answers in a local browser
+(`tests/e2e/score-verify.spec.ts`, `tests/e2e/hosted-consent.spec.ts`), with
+the slow answer delayed 9.5 seconds rather than a real four-minute wait. Not
+run against the Functions emulator (no Java on the lane machine).
+`tests/e2e/qa-regression.spec.ts` stubs the submit functions with `return true`
+and needs its stubs updated to the new outcome shape.
+
 ## 2026-12-15: long honest runs verify, and a held run says why
 
 Under the new verified-only gate, every freeplay run past about wave 85 was
