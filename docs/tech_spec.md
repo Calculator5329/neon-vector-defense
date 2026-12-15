@@ -130,12 +130,37 @@ bytes for verbose action JSON, 942 bytes for the r3 action payload object, and
 Public overflow replay action chunks. `ReplayViewer` reads these after loading
 the main run doc when `chunkCount > 0`. Replay docs and chunks use telemetry
 schema version 3 and contain `{ schemaVersion, runId, chunk, actions }`.
+Rules accept a chunk only in the batch that creates its run.
+
+A run posts one replay per snapshot (`RunRecorder.nextReplayId`): the first
+keeps the run id, and each later freeplay bank of the same run is
+`{runId}-2`, `{runId}-3` and so on. Each is its own `runs` doc, owner record
+and score row; `aggregates/globalTop` keeps one entry per run
+(`logicalRunId`).
+
+### `runOwners/{runId}`
+
+Who uploaded a replay: `{ schemaVersion: 1, uid, runId, createdAt }`, with
+`createdAt` the server time. Rules allow it only in the batch that creates
+`runs/{runId}`, bound to the signed-in uid, and never allow an update or
+delete; admin read only. The score callables refuse a claim on a replay whose
+record names another uid, and `deleteMyData` deletes a replay only when its
+record names the player.
 
 ### `replayOwners/{uid}/runs/{runId}`
 
-Small replay ownership index used for admin/operator deletion. It stores the
-anonymous uid, run id, creation time, and build tag. This index has its own
-small schema and is separate from telemetry schema versions.
+The ownership pointer older clients wrote beside each upload (uid, run id,
+creation time, build tag). The current client no longer writes it. Any player
+can write one for any run id, so `deleteMyData` treats it only as a candidate
+to check, never as proof.
+
+### `deletedPlayers/{uid}`
+
+Server-written by `deleteMyData` before it erases anything:
+`{ schemaVersion: 1, deletedAt, expiresAt }`, with `expiresAt` two hours on.
+While it has not expired, rules refuse that uid's `runs`, `runOwners` and
+`replayStreams` creates, and every server write that publishes a score row or
+a global-top entry checks it in the same transaction. Admin read only.
 
 ### `runCheckpoints/{runId}/chunks/{chunkId}`
 
@@ -259,10 +284,11 @@ Public Champion's Gauntlet seed doc. Admins publish it manually or through the
   wave: number;
   kills: number;
   crownedAt?: number;
-  crownedBy?: string;
   source?: 'callable' | 'manual';
 }
 ```
+
+The doc is public, so it names no operator.
 
 ### `entitlements/{uid}`
 
@@ -278,7 +304,7 @@ Region: `us-central1`
 
 | Callable | Purpose |
 | --- | --- |
-| `submitScore` | Validate replay exists, sanity-bound claimed stats, rate-limit per uid, write board entry |
+| `submitScore` | Rate-limit per uid, validate the replay exists and is the caller's, sanity-bound claimed stats, re-simulate, write board entry |
 | `submitDailyScore` | Validate same-day/yesterday Daily Challenge replay and write the daily board row |
 | `submitWeeklyScore` | Validate current/previous Weekly Mutation replay and write the weekly board row |
 | `submitGauntletScore` | Validate current Champion's Gauntlet replay and write the gauntlet board row |
@@ -287,14 +313,29 @@ Region: `us-central1`
 | `verifyRun` | Admin-only re-simulate a public replay and persist a verification verdict |
 | `submitFeedback` | Rate-limit feedback, write server-only feedback doc, return private reply receipt token |
 | `fetchFeedbackReplies` | Return admin replies only when the browser presents the matching private receipt token |
-| `deleteMyData` | Admin-only cascade delete for docs keyed by anonymous uid |
+| `deleteMyData` | Cascade delete for docs keyed by an anonymous uid: the operator names any uid, a signed-in player erases their own |
 
 Score submit contract:
 
-1. Client uploads a public replay with `submitRunReplay`.
+1. Client uploads a public replay and its `runOwners` record with `submitRunReplay`.
+   Each press of POST freezes one replay, claim and token; a retry resends
+   exactly those.
 2. Client keeps a private replay token in localStorage and sends it with the score claim.
-3. The callable hashes the token, checks `runs/{runId}.replayTokenHash`, verifies map/diff/freeplay/daily consistency, sanity-bounds duration and claimed stats, then canonicalizes accepted values from the replay summary.
-4. Accepted leaderboard rows include `serverTs` for ordering and retain client time as `clientTs`.
+3. Every score callable spends the caller's rate limit (8 calls a minute) before
+   any read. The callable then hashes the token, checks
+   `runs/{runId}.replayTokenHash` and the owner record, checks the run may rank
+   on the board (`functions/src/scoreRules.ts`: a campaign board takes a
+   campaign win on its map and difficulty, a freeplay board a freeplay overrun
+   or bank, daily and weekly boards that challenge won or overrun, the Champion
+   board a win of the crowned run), sanity-bounds duration and claimed stats,
+   then re-simulates. The setup snapshots must be authentic and the recorded
+   starting credits and cores must be the ones live play gives that setup.
+4. Only a verified run that may rank on the board, judged again from the
+   re-simulated summary, ranks; accepted values come from the replay summary.
+   Re-verification (`verifyRun`) applies the same rule to every row of the run.
+5. Accepted leaderboard rows include `serverTs` for ordering and retain client
+   time as `clientTs`. A Daily Challenge or freeplay row carries `meta`, the
+   modifier line the re-simulation produced; the client sends none.
 
 Daily Challenge submit contract:
 
@@ -315,8 +356,10 @@ Weekly Arena submit contract:
    challenge plus `config/weeklyOverride`, and writes `weeklyBoards/{weekly}`.
 2. Champion's Gauntlet runs record `summary.gauntlet = weekly-YYYY-Www` and
    `setup.gauntlet`. `submitGauntletScore` requires the board to match the
-   current `config/weeklyGauntlet.week`, authenticates the gauntlet metadata,
-   and writes `gauntletBoards/{weekly}`.
+   current `config/weeklyGauntlet.week`, requires `setup.gauntlet` to equal the
+   crowned doc as the client reads it (`sanitizeWeeklyGauntletDoc`) and the
+   run's map, difficulty and seed to be the crowned ones, and writes
+   `gauntletBoards/{weekly}`.
 3. `crownWeeklyGauntlet` is admin-only. By default it looks at verified,
    non-freeplay campaign rows from the prior ISO week, loads the source replay
    setup, and publishes the week/map/protocol/seed/callsign target doc.
@@ -324,10 +367,9 @@ Weekly Arena submit contract:
 **Trust model:** Player callables (`submitScore`, `submitDailyScore`,
 `submitWeeklyScore`, `submitGauntletScore`, `submitFeedback`) require Firebase
 Anonymous Auth; the uid comes from the verified callable auth context and
-payload uids are ignored. Rate limits key on that verified identity. Replay
-re-simulation is flag-first: accepted score rows can be annotated with
-`verify`, but divergent verdicts do not reject scores until the enforcement
-flip.
+payload uids are ignored. Rate limits key on that verified identity. A score
+ranks only when its replay re-simulates as verified; any other verdict holds
+the row (rank fields moved into `held`).
 
 Replay re-simulation contract:
 
@@ -345,9 +387,8 @@ Replay re-simulation contract:
    exact simTicks. `setup.balance`, `setup.daily`, `setup.weekly`, and
    `setup.gauntlet` snapshots are preferred over live config fallback so future
    live-ops publishes do not invalidate honest replays.
-6. Enforcement is not automatic at launch. Admin badges and audit docs come
-   first, soft flagging comes next, and score rejection is a later operator flip
-   after production false positives are understood.
+6. The score callables run the same re-simulation before answering, so the
+   verdict gates publication (see the score submit contract).
 
 Functions packaging runs `scripts/bundle-resim.mjs` from the `functions`
 `prebuild` script. It bundles `src/game/reSimulate.ts` and its headless engine
@@ -369,8 +410,11 @@ firebase deploy --only functions
   in the Firebase console before deploying these rules.
 - Leaderboards: public read, **no client writes**
 - Runs: append-only public replay upload (signed-in only); public get, admin list
-- Replay owners: creates bound to the authenticated uid (blocks planting
-  ownership rows under a victim's uid)
+- Replay chunks: only in the batch that creates their run
+- Owner records (`runOwners`): only in the batch that creates their run, bound
+  to the authenticated uid, never changed; admin read
+- Deletion markers (`deletedPlayers`): server-written, admin read; an unexpired
+  marker refuses that uid's replay and stream uploads
 - Feedback: server-only create/read helpers; admin read/update
 - Telemetry / analytics: bounded client append or merge; admin read
 - Balance config: public get, no list, admin-only validated sparse writes
@@ -382,9 +426,17 @@ server-written, public-read board. A protocol replay stores
 `summary.gauntlet`, `summary.gauntletRunId`, `summary.gauntletLeg`, optional
 `summary.gauntletNextRunId`, and `setup.gauntletProtocol` with week, route,
 leg, bank, relic, and linked-run metadata. The callable
-`submitGauntletProtocolScore` accepts one to three consecutive run ids: earlier
-legs must be verified victories, the final submitted leg may be the first
-overrun, and bank continuity is enforced before re-simulation.
+`submitGauntletProtocolScore` accepts one to three consecutive run ids (more is
+refused before any read). The legs must form one chain
+(`gauntletProtocolChainProblem` in `src/game/gauntletProtocol.ts`): the week's
+route maps and difficulties in order, leg 1 starting from the leg 1 bank, each
+later leg from the bank its previous leg left, relics carried forward and each
+new one taken from that leg's draft offer, links in both directions, earlier
+legs victories, and a run shorter than three legs ending in an overrun. The
+chain is checked on the recorded summaries, every leg is re-simulated, and it
+is checked again on the re-simulated ones. The client keeps each finished leg
+until its replay uploads and sends any that failed again before the final
+post; a leg 1 or 2 victory posts nothing.
 
 Deploy rules before release:
 
@@ -402,6 +454,7 @@ plain-number fields like `ts`):
 | `runCheckpoints/{runId}/chunks` | `expiresAt` | 30 days (live diagnostics) |
 | `telemetry/{id}` | `expiresAt` | 180 days (compact outcome rows) |
 | `rateLimits/{key}` | `expiresAt` | 24 hours (server-written) |
+| `deletedPlayers/{uid}` | `expiresAt` | 2 hours (server-written deletion marker) |
 
 Public replays (`runs` + chunks) are NOT expired, because they back leaderboard
 verification and WATCH links. TTL policies are configured once per
@@ -412,7 +465,12 @@ field, so public replay chunks are untouched):
 gcloud firestore fields ttls update expiresAt --collection-group=chunks --enable-ttl
 gcloud firestore fields ttls update expiresAt --collection-group=telemetry --enable-ttl
 gcloud firestore fields ttls update expiresAt --collection-group=rateLimits --enable-ttl
+gcloud firestore fields ttls update expiresAt --collection-group=deletedPlayers --enable-ttl
 ```
+
+These policies are field overrides the indexes file does not list, so
+`firebase deploy --only firestore:indexes` offers to delete them: answer no,
+and never pass `--force` to that deploy.
 
 ## Client localStorage keys
 

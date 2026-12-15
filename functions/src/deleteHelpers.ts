@@ -5,13 +5,13 @@ export function validDeletedRunIds(values: unknown[]): string[] {
 }
 
 /**
- * Split candidate runIds into publicly-deletable vs skipped.
+ * Split the candidate runIds of replays that have no runOwners record into
+ * publicly-deletable vs skipped.
  *
- * Public runs/{runId} docs are deleted only when a corroborating signal ties
- * the run to the uid being deleted: a server-written board row or a
- * uid-matching runAnalytics/runCheckpoints doc. replayOwners entries created
- * since the auth migration are uid-bound by rules; the extra check stays as
- * defense in depth and should leave skippedRuns at 0 after the production reset.
+ * Such a replay was uploaded by an older client, and its public runs/{runId} doc is
+ * deleted only when a corroborating signal ties it to the uid being deleted: one of
+ * the uid's server-written score rows. Player-written docs (replayOwners pointers,
+ * runAnalytics, runCheckpoints) can name any runId, so they never corroborate.
  */
 export function partitionRunDeletions(
   ownerIndexRunIds: Iterable<string>,

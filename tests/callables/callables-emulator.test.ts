@@ -23,6 +23,7 @@ import {
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
+import { serverTimestamp } from 'firebase/firestore';
 import { setBalanceDoc } from '../../src/game/balanceConfig';
 import { callsignForSeed, isGeneratedCallsign } from '../../src/game/callsign';
 import { Bot } from '../../src/game/bot';
@@ -31,23 +32,30 @@ import { Game } from '../../src/game/engine';
 import {
   currentGauntletProtocolId,
   gauntletProtocolDifficulty,
-  gauntletProtocolMap,
-  gauntletProtocolRouteForWeek,
-  nextGauntletCredits,
-  type GauntletProtocolLeg,
 } from '../../src/game/gauntletProtocol';
 import { ALL_MAPS, DIFFICULTIES } from '../../src/game/maps';
 import { buildRunManifest, type RunUploadBundle } from '../../src/game/runTelemetry';
 import { decodeReplayActionBundle, encodeReplayActions } from '../../src/game/replayCodec';
-import { TOWER_MAP } from '../../src/game/towers';
-import { weeklyChallengeForId } from '../../src/game/weeklyChallenge';
+import { TOWER_MAP, TOWERS } from '../../src/game/towers';
+import { sanitizeWeeklyOverrideDoc, weeklyChallengeForId } from '../../src/game/weeklyChallenge';
 import { replayActionHash } from '../../functions/src/replayIntegrity.ts';
 import { replayTokenHash } from '../../functions/src/securityHelpers.ts';
+import {
+  CAMPAIGN_WIN,
+  LIVE_BALANCE_DOC,
+  campaignLossBundle,
+  campaignWinBundle,
+  campaignWinThenTwoBanks,
+  cloneBundle,
+  playProtocolLeg,
+  protocolOverrunBundle,
+  protocolTwoLegBundles,
+  winnableProtocolWeek,
+} from './honestRuns.ts';
 
 const PROJECT_ID = 'neon-vector-defense-7';
 const REGION = 'us-central1';
 const ADMIN_EMAIL = '5329548871.eg@gmail.com';
-const LIVE_BALANCE_DOC = { version: 'callables-live-1', towers: { pulse: { damageMult: 1 } } };
 
 interface SubmitResult {
   accepted: boolean;
@@ -299,25 +307,15 @@ function scoreEntry(user: TestAuth, seeded: { runId: string; replayToken: string
   };
 }
 
-function cloneBundle(bundle: RunUploadBundle): RunUploadBundle {
-  return JSON.parse(JSON.stringify(bundle)) as RunUploadBundle;
+/** An honest run that ranks on a campaign board: the bot's Carousel Recruit win. */
+function makeRealRunBundle(): RunUploadBundle {
+  return campaignWinBundle();
 }
 
-function makeRealRunBundle(): RunUploadBundle {
-  setBalanceDoc(LIVE_BALANCE_DOC);
-  try {
-    const game = new Game(ALL_MAPS[0], DIFFICULTIES[0], { seed: 4242, lifetimeKills: 1_000_000 });
-    game.paused = false;
-    game.speed = 4;
-    game.startWave();
-    for (let i = 0; i < 8_000 && game.phase !== 'gameover' && game.phase !== 'victory'; i += 1) {
-      if (game.phase === 'build') game.startWave();
-      game.update(0.05);
-    }
-    return game.buildRunUploadBundle('VERIFY', 'callables-emulator-test');
-  } finally {
-    setBalanceDoc(null);
-  }
+/** The public board a run's summary belongs on (campaign or freeplay). */
+function boardOf(bundle: RunUploadBundle): string {
+  const summary = bundle.run.summary;
+  return `${summary.map}_${summary.diff}${summary.freeplay ? '_fp' : ''}`;
 }
 
 // Like makeRealRunBundle but with a real legal tower placement, so a tampered-ACTION
@@ -328,8 +326,6 @@ function makeRunWithPlacement(): RunUploadBundle {
     const game = new Game(ALL_MAPS[0], DIFFICULTIES[0], { seed: 4242, lifetimeKills: 1_000_000 });
     game.paused = false;
     game.speed = 4;
-    game.credits = 20_000;
-    game.recorder.setStartingResources(game.credits, game.lives);
     let placed = false;
     for (let y = 40; y < 680 && !placed; y += 28) {
       for (let x = 40; x < 1240 && !placed; x += 28) {
@@ -365,59 +361,6 @@ function makeRealDailyRunBundle(dateKey = '2026-06-01'): RunUploadBundle {
       game.update(0.05);
     }
     return game.buildRunUploadBundle('DAILYVERIFY', 'callables-emulator-test');
-  } finally {
-    setBalanceDoc(null);
-  }
-}
-
-function makeGauntletProtocolBundles(week = currentGauntletProtocolId()): RunUploadBundle[] {
-  const route = gauntletProtocolRouteForWeek(week);
-  const gauntletRunId = `gp_${unique('protocol')}`.slice(0, 40);
-  const bundles: RunUploadBundle[] = [];
-  let credits = 90_000_000;
-  let cores = 150;
-  setBalanceDoc(LIVE_BALANCE_DOC);
-  try {
-    for (const leg of [1, 2, 3] as const) {
-      const map = gauntletProtocolMap(route, leg);
-      const diff = gauntletProtocolDifficulty(leg);
-      const game = new Game(map, diff, { seed: 12_345 + leg, lifetimeKills: 1_000_000 });
-      const meta: GauntletProtocolLeg = {
-        week,
-        gauntletRunId,
-        leg,
-        route: route.route,
-        startingCredits: credits,
-        startingCores: cores,
-        relicIds: [],
-        previousRunId: bundles[leg - 2]?.run.runId,
-      };
-      game.startGauntletProtocolLeg(meta);
-      game.paused = false;
-      game.setSpeed(4);
-      const bot = new Bot(game, 'expert', () => 0.3);
-      const dt = 1 / 20;
-      for (let i = 0; i < 3_000 && game.phase === 'build'; i += 1) {
-        bot.act(i * 0.3);
-        game.update(dt);
-      }
-      game.autoNext = true;
-      game.startWave();
-      for (let i = 0; i < 300_000 && game.phase !== 'victory' && game.phase !== 'gameover'; i += 1) {
-        game.update(dt);
-      }
-      assert.equal(game.phase, 'victory', `protocol leg ${leg} should be a real verified victory`);
-      const bundle = game.buildRunUploadBundle('PROTO', 'callables-emulator-test');
-      const prev = bundles[bundles.length - 1];
-      if (prev?.run.setup.gauntletProtocol) {
-        prev.run.setup.gauntletProtocol.nextRunId = bundle.run.runId;
-        prev.run.summary.gauntletNextRunId = bundle.run.runId;
-      }
-      bundles.push(bundle);
-      credits = nextGauntletCredits(game.credits);
-      cores = game.lives;
-    }
-    return bundles;
   } finally {
     setBalanceDoc(null);
   }
@@ -493,7 +436,7 @@ function runScoreEntry(user: TestAuth, bundle: RunUploadBundle, replayToken: str
   });
 }
 
-async function seedRunBundle(bundle: RunUploadBundle, rowId: string, options: { replayToken?: string; seedBoardRow?: boolean } = {}): Promise<void> {
+async function seedRunBundle(bundle: RunUploadBundle, rowId: string, options: { replayToken?: string; seedBoardRow?: boolean; ownerUid?: string } = {}): Promise<void> {
   await withAdminDb(async (db) => {
     await setDoc(doc(db, 'config/balance'), LIVE_BALANCE_DOC);
     const runDoc = options.replayToken
@@ -503,8 +446,11 @@ async function seedRunBundle(bundle: RunUploadBundle, rowId: string, options: { 
     for (const chunk of bundle.chunks) {
       await setDoc(doc(db, 'runs', bundle.run.runId, 'chunks', `c${chunk.chunk}`), chunk);
     }
+    if (options.ownerUid) {
+      await setDoc(doc(db, 'runOwners', bundle.run.runId), { schemaVersion: 1, uid: options.ownerUid, runId: bundle.run.runId, createdAt: 1 });
+    }
     if (options.seedBoardRow ?? true) {
-      await setDoc(doc(db, 'boards/orbital_easy/scores', rowId), {
+      await setDoc(doc(db, `boards/${boardOf(bundle)}/scores`, rowId), {
         name: 'VERIFY',
         cash: bundle.run.summary.cashEarned,
         kills: bundle.run.summary.kills,
@@ -516,6 +462,24 @@ async function seedRunBundle(bundle: RunUploadBundle, rowId: string, options: { 
       });
     }
   });
+}
+
+/** Seed a Protocol run's leg replays and post its score the way the final debrief does. */
+async function postProtocol(user: TestAuth, week: string, legs: RunUploadBundle[]): Promise<SubmitResult> {
+  const replayToken = `tok_${unique('protocol')}`;
+  for (const leg of legs) await seedRunBundle(leg, 'unused', { replayToken, seedBoardRow: false });
+  const finalRun = legs[legs.length - 1].run;
+  return callCallable<SubmitResult>('submitGauntletProtocolScore', {
+    week,
+    runIds: legs.map((leg) => leg.run.runId),
+    entry: scoreEntry(user, { runId: finalRun.runId, replayToken }, {
+      cash: finalRun.summary.cashEarned,
+      kills: finalRun.summary.kills,
+      wave: finalRun.summary.wave,
+      freeplay: false,
+      gauntlet: week,
+    }),
+  }, user);
 }
 
 async function assertCallableError(fn: () => Promise<unknown>, expectedCode: string): Promise<void> {
@@ -555,19 +519,19 @@ describe('callable score submission', () => {
   test('submitScore accepts a manifest-backed replay and stores canonical score values', async () => {
     const user = signedInUser('scorehappy');
     const replayToken = `tok_${unique('score')}`;
-    const bundle = makeExpertRunBundle('orbital', 'easy', 4242);
+    const bundle = campaignWinBundle();
     await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
     const truth = trueScore(bundle);
 
     const result = await callCallable<SubmitResult>('submitScore', {
-      board: 'orbital_easy',
+      board: CAMPAIGN_WIN.board,
       entry: runScoreEntry(user, bundle, replayToken),
     }, user);
 
     assert.equal(result.accepted, true, result.reason ?? '');
     assert.deepEqual(result.accepted_values, truth);
 
-    const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`);
+    const row = await adminDocData(`boards/${CAMPAIGN_WIN.board}/scores/${user.uid}_${bundle.run.runId}`);
     assert.equal(row?.uid, user.uid);
     assert.equal(row?.cash, truth.cash);
     assert.equal(row?.runId, bundle.run.runId);
@@ -576,27 +540,27 @@ describe('callable score submission', () => {
   test("a typed name is replaced with the player's generated callsign, not rejected; a generated one is kept", async () => {
     const typed = signedInUser('nametyped');
     const typedToken = `tok_${unique('nametyped')}`;
-    const typedRun = makeExpertRunBundle('orbital', 'easy', 5151);
+    const typedRun = campaignWinBundle();
     await seedRunBundle(typedRun, 'unused', { replayToken: typedToken, seedBoardRow: false });
     const typedResult = await callCallable<SubmitResult>('submitScore', {
-      board: 'orbital_easy',
+      board: CAMPAIGN_WIN.board,
       entry: runScoreEntry(typed, typedRun, typedToken, { name: 'Real Name Here' }),
     }, typed);
     assert.equal(typedResult.accepted, true, typedResult.reason ?? '');
-    const typedRow = await adminDocData(`boards/orbital_easy/scores/${typed.uid}_${typedRun.run.runId}`);
+    const typedRow = await adminDocData(`boards/${CAMPAIGN_WIN.board}/scores/${typed.uid}_${typedRun.run.runId}`);
     assert.equal(typedRow?.name, callsignForSeed(typed.uid));
     assert.ok(isGeneratedCallsign(typedRow?.name));
 
     const picked = signedInUser('namepicked');
     const pickedToken = `tok_${unique('namepicked')}`;
-    const pickedRun = makeExpertRunBundle('orbital', 'easy', 5252);
+    const pickedRun = campaignWinBundle();
     await seedRunBundle(pickedRun, 'unused', { replayToken: pickedToken, seedBoardRow: false });
     const pickedResult = await callCallable<SubmitResult>('submitScore', {
-      board: 'orbital_easy',
+      board: CAMPAIGN_WIN.board,
       entry: runScoreEntry(picked, pickedRun, pickedToken, { name: 'COBALT WARDEN 27' }),
     }, picked);
     assert.equal(pickedResult.accepted, true, pickedResult.reason ?? '');
-    const pickedRow = await adminDocData(`boards/orbital_easy/scores/${picked.uid}_${pickedRun.run.runId}`);
+    const pickedRow = await adminDocData(`boards/${CAMPAIGN_WIN.board}/scores/${picked.uid}_${pickedRun.run.runId}`);
     assert.equal(pickedRow?.name, 'COBALT WARDEN 27');
   });
 
@@ -657,9 +621,9 @@ describe('callable score submission', () => {
       week,
       runId: 'r_championseed0001',
       callsign: 'ETHAN',
-      map: 'orbital',
-      diff: 'easy',
-      seed: 1234,
+      map: CAMPAIGN_WIN.map,
+      diff: CAMPAIGN_WIN.diff,
+      seed: CAMPAIGN_WIN.seed,
       wave: 60,
       kills: 6000,
     };
@@ -668,7 +632,7 @@ describe('callable score submission', () => {
     });
     const replayToken = `tok_${unique('gauntlet')}`;
     // The client seeds the champion's run and records the crowned doc (GameScreen).
-    const bundle = makeExpertRunBundle(crowned.map, crowned.diff, crowned.seed, (game) => game.setGauntletChallenge(crowned));
+    const bundle = campaignWinBundle({ key: `champion:${week}`, prepare: (game) => game.setGauntletChallenge(crowned) });
     assert.equal(bundle.run.summary.gauntlet, week);
     await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
 
@@ -684,71 +648,92 @@ describe('callable score submission', () => {
     assert.equal(row?.freeplay, false);
   });
 
-  test('submitGauntletProtocolScore accepts a verified three-leg chain and stores aggregate totals', async () => {
-    const user = signedInUser('protocolhappy');
-    const week = currentGauntletProtocolId();
-    const bundles = makeGauntletProtocolBundles(week);
-    const replayToken = `tok_${unique('protocol')}`;
-    for (const bundle of bundles) {
-      await seedRunBundle(bundle, `unused-${unique('protocol')}`, { replayToken, seedBoardRow: false });
+  test('submitGauntletProtocolScore accepts a verified three-leg chain and stores aggregate totals', async (t) => {
+    // The bots cannot win Protocol legs 2 and 3 from real banks, so the honest chain
+    // here is a leg 1 win and a leg 2 overrun; tests/functions/protocol-chain.test.ts
+    // covers the three-leg rules. A week whose leg 1 map the bot cannot win has no chain.
+    const week = winnableProtocolWeek();
+    if (!week) {
+      t.skip('the test bot cannot win leg 1 on this or last week\'s first map');
+      return;
     }
-    const finalRun = bundles[2].run;
-
-    const result = await callCallable<SubmitResult>('submitGauntletProtocolScore', {
-      week,
-      runIds: bundles.map((bundle) => bundle.run.runId),
-      entry: scoreEntry(user, { runId: finalRun.runId, replayToken }, {
-        cash: finalRun.summary.cashEarned,
-        kills: finalRun.summary.kills,
-        wave: finalRun.summary.wave,
-        freeplay: false,
-        gauntlet: week,
-      }),
-    }, user);
+    const legs = protocolTwoLegBundles(week);
+    assert.ok(legs);
+    const user = signedInUser('protocolhappy');
+    const result = await postProtocol(user, week, legs);
 
     assert.equal(result.accepted, true, result.reason ?? '');
-    const totals = bundles.reduce((acc, bundle) => {
+    const totals = legs.reduce((acc, bundle) => {
       acc.cash += bundle.run.summary.cashEarned;
       acc.kills += bundle.run.summary.kills;
       acc.wave += bundle.run.summary.wave;
       return acc;
     }, { cash: 0, kills: 0, wave: 0 });
     assert.deepEqual(result.accepted_values, totals);
-    const gauntletRunId = bundles[0].run.setup.gauntletProtocol?.gauntletRunId ?? '';
+    const gauntletRunId = legs[0].run.setup.gauntletProtocol?.gauntletRunId ?? '';
     const row = await adminDocData(`gauntletProtocolBoards/${week}/scores/${user.uid}_${gauntletRunId}`);
     assert.equal(row?.gauntlet, week);
     assert.equal(row?.cash, totals.cash);
-    assert.deepEqual(row?.gauntletRunIds, bundles.map((bundle) => bundle.run.runId));
+    assert.deepEqual(row?.gauntletRunIds, legs.map((bundle) => bundle.run.runId));
     assert.equal(row?.name, callsignForSeed(user.uid), 'the typed CALL name is replaced');
   });
 
-  test('submitGauntletProtocolScore rejects a tampered leg bank', async () => {
-    const user = signedInUser('protocolbankbad');
+  test('submitGauntletProtocolScore accepts a run overrun in leg 1, posted with its one leg', async () => {
     const week = currentGauntletProtocolId();
-    const bundles = makeGauntletProtocolBundles(week).map(cloneBundle);
-    if (bundles[1].run.setup.gauntletProtocol) bundles[1].run.setup.gauntletProtocol.startingCredits += 1;
-    const replayToken = `tok_${unique('protocolbank')}`;
-    for (const bundle of bundles) {
-      await seedRunBundle(bundle, `unused-${unique('protocolbank')}`, { replayToken, seedBoardRow: false });
-    }
-    const finalRun = bundles[2].run;
+    const leg = protocolOverrunBundle(week);
+    const user = signedInUser('protocoloverrun');
+    const result = await postProtocol(user, week, [leg]);
+    assert.equal(result.accepted, true, result.reason ?? '');
+    const gauntletRunId = leg.run.setup.gauntletProtocol?.gauntletRunId ?? '';
+    const row = await adminDocData(`gauntletProtocolBoards/${week}/scores/${user.uid}_${gauntletRunId}`);
+    assert.deepEqual(row?.gauntletRunIds, [leg.run.runId]);
+    assert.equal(row?.wave, leg.run.summary.wave);
+  });
 
-    const result = await callCallable<SubmitResult>('submitGauntletProtocolScore', {
-      week,
-      runIds: bundles.map((bundle) => bundle.run.runId),
-      entry: scoreEntry(user, { runId: finalRun.runId, replayToken }, {
-        cash: finalRun.summary.cashEarned,
-        kills: finalRun.summary.kills,
-        wave: finalRun.summary.wave,
-        freeplay: false,
-        gauntlet: week,
-      }),
-    }, user);
+  test('submitGauntletProtocolScore rejects a tampered leg bank', async (t) => {
+    const week = winnableProtocolWeek();
+    if (!week) {
+      t.skip('the test bot cannot win leg 1 on this or last week\'s first map');
+      return;
+    }
+    // leg 2 is played, and re-plays, from a bank one credit above the real one
+    const legs = protocolTwoLegBundles(week, { bankDelta: 1 });
+    assert.ok(legs);
+    const user = signedInUser('protocolbankbad');
+    const result = await postProtocol(user, week, legs);
 
     assert.equal(result.accepted, false);
     assert.equal(result.reason, 'bank-mismatch');
-    const gauntletRunId = bundles[0].run.setup.gauntletProtocol?.gauntletRunId ?? '';
+    const gauntletRunId = legs[0].run.setup.gauntletProtocol?.gauntletRunId ?? '';
     assert.equal(await adminDocData(`gauntletProtocolBoards/${week}/scores/${user.uid}_${gauntletRunId}`), null);
+  });
+
+  test('submitGauntletProtocolScore rejects a leg 1 that did not start from the leg 1 bank', async () => {
+    const week = currentGauntletProtocolId();
+    setBalanceDoc(LIVE_BALANCE_DOC);
+    let leg: RunUploadBundle;
+    try {
+      leg = playProtocolLeg(week, `gp_${unique('forged')}`.slice(0, 40), 1, 7, {
+        credits: 90_000_000, cores: 150, relicIds: [],
+      }, null).buildRunUploadBundle('PROTO', 'callables-emulator-test');
+    } finally {
+      setBalanceDoc(null);
+    }
+    assert.equal(leg.run.summary.outcome, 'gameover');
+    const user = signedInUser('protocolforged');
+    const result = await postProtocol(user, week, [leg]);
+    assert.equal(result.accepted, false);
+    assert.equal(result.reason, 'leg-start-mismatch');
+  });
+
+  test('submitGauntletProtocolScore refuses more than three leg IDs before reading any replay', async () => {
+    const user = signedInUser('protocolids');
+    const ids = [runId('a'), runId('b'), runId('c'), runId('d')];
+    await assertCallableError(() => callCallable('submitGauntletProtocolScore', {
+      week: currentGauntletProtocolId(),
+      runIds: ids,
+      entry: scoreEntry(user, { runId: ids[2], replayToken: `tok_${unique('ids')}` }, { gauntlet: currentGauntletProtocolId() }),
+    }, user), 'invalid-argument');
   });
 
   test('submitScore rejects tampered replay manifests without writing a board row', async () => {
@@ -851,7 +836,7 @@ describe('verifyRun callable', () => {
     assert.equal(result.verdict, 'verified', result.reason ?? '');
     assert.equal(result.rowsUpdated, 1);
 
-    const row = await adminDocData(`boards/orbital_easy/scores/${rowId}`);
+    const row = await adminDocData(`boards/${boardOf(bundle)}/scores/${rowId}`);
     assert.equal(row?.verify, 'verified');
     assert.ok(row?.verifyTs);
     assert.equal(await adminDocData(`runVerificationReasons/${bundle.run.runId}`), null);
@@ -869,7 +854,7 @@ describe('verifyRun callable', () => {
     assert.match(result.reason ?? '', /action hash|manifest/i);
     assert.equal(result.rowsUpdated, 1);
 
-    const row = await adminDocData(`boards/orbital_easy/scores/${rowId}`);
+    const row = await adminDocData(`boards/${boardOf(bundle)}/scores/${rowId}`);
     assert.equal(row?.verify, 'unverifiable');
 
     const reason = await adminDocData(`runVerificationReasons/${bundle.run.runId}`);
@@ -888,7 +873,7 @@ describe('verifyRun callable', () => {
     assert.equal(result.verdict, 'divergent');
     assert.equal(result.rowsUpdated, 1);
 
-    const row = await adminDocData(`boards/orbital_easy/scores/${rowId}`);
+    const row = await adminDocData(`boards/${boardOf(bundle)}/scores/${rowId}`);
     assert.equal(row?.verify, 'divergent');
 
     const reason = await adminDocData(`runVerificationReasons/${bundle.run.runId}`);
@@ -925,7 +910,7 @@ describe('verifyRun callable', () => {
     assert.equal(result.verdict, 'divergent', result.reason ?? '');
     assert.equal(result.rowsUpdated, 1);
 
-    const row = await adminDocData(`boards/orbital_easy/scores/${rowId}`);
+    const row = await adminDocData(`boards/${boardOf(bundle)}/scores/${rowId}`);
     assert.equal(row?.verify, 'divergent');
 
     const reason = await adminDocData(`runVerificationReasons/${bundle.run.runId}`);
@@ -996,15 +981,7 @@ describe('verifyRun callable', () => {
     // Prod runs with an unpublished config/balance record NO snapshot; the
     // authenticity gate must treat matching absence as authentic, not reject
     // every honest run (symmetry check, not unconditional presence).
-    const game = new Game(ALL_MAPS[0], DIFFICULTIES[0], { seed: 777, lifetimeKills: 1_000_000 });
-    game.paused = false;
-    game.speed = 4;
-    game.startWave();
-    for (let i = 0; i < 8_000 && game.phase !== 'gameover' && game.phase !== 'victory'; i += 1) {
-      if (game.phase === 'build') game.startWave();
-      game.update(0.05);
-    }
-    const bundle = game.buildRunUploadBundle('IDENTITY', 'callables-emulator-test');
+    const bundle = campaignWinBundle({ balance: false });
     assert.equal('balance' in bundle.run.setup, false);
     const rowId = `verify-${unique('identitybal')}`;
     await seedRunBundle(bundle, rowId);
@@ -1024,7 +1001,7 @@ describe('verifyRun callable', () => {
     await seedRunBundle(bundle, `unused-${unique('postaccept')}`, { replayToken, seedBoardRow: false });
 
     const result = await callCallable<SubmitResult>('submitScore', {
-      board: 'orbital_easy',
+      board: boardOf(bundle),
       entry: scoreEntry(user, { runId: bundle.run.runId, replayToken }, {
         cash: bundle.run.summary.cashEarned,
         kills: bundle.run.summary.kills,
@@ -1033,7 +1010,7 @@ describe('verifyRun callable', () => {
     }, user);
 
     assert.equal(result.accepted, true, result.reason ?? '');
-    const rowPath = `boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`;
+    const rowPath = `boards/${boardOf(bundle)}/scores/${user.uid}_${bundle.run.runId}`;
     const row = await waitForRowVerify(rowPath, 'verified');
     assert.equal(row?.verify, 'verified');
   });
@@ -1047,14 +1024,19 @@ describe('verifyRun callable', () => {
 });
 
 /** Upload a replay the way a signed-in player's client does: one batch through
- *  firestore.rules (owner index, run doc, chunks), against the live balance doc. */
-async function uploadAsPlayer(user: TestAuth, bundle: RunUploadBundle, replayToken: string): Promise<void> {
+ *  firestore.rules (owner record, run doc, chunks), against the live balance doc.
+ *  An `older` client wrote a per-player owner index instead of the owner record. */
+async function uploadAsPlayer(user: TestAuth, bundle: RunUploadBundle, replayToken: string, client: 'current' | 'older' = 'current'): Promise<void> {
   await withAdminDb(async (db) => { await setDoc(doc(db, 'config/balance'), LIVE_BALANCE_DOC); });
   const db = testEnv.authenticatedContext(user.uid).firestore() as unknown as Firestore;
   const batch = writeBatch(db);
-  batch.set(doc(db, 'replayOwners', user.uid, 'runs', bundle.run.runId), {
-    schemaVersion: 1, uid: user.uid, runId: bundle.run.runId, createdAt: bundle.run.createdAt, build: bundle.run.build,
-  });
+  if (client === 'older') {
+    batch.set(doc(db, 'replayOwners', user.uid, 'runs', bundle.run.runId), {
+      schemaVersion: 1, uid: user.uid, runId: bundle.run.runId, createdAt: bundle.run.createdAt, build: bundle.run.build,
+    });
+  } else {
+    batch.set(doc(db, 'runOwners', bundle.run.runId), { schemaVersion: 1, uid: user.uid, runId: bundle.run.runId, createdAt: serverTimestamp() });
+  }
   batch.set(doc(db, 'runs', bundle.run.runId), { ...bundle.run, replayTokenHash: replayTokenHash(replayToken) });
   for (const chunk of bundle.chunks) batch.set(doc(db, 'runs', bundle.run.runId, 'chunks', `c${chunk.chunk}`), chunk);
   await batch.commit();
@@ -1078,7 +1060,7 @@ describe('only verified scores are public', () => {
     await uploadAsPlayer(user, bundle, replayToken);
 
     const result = await callCallable<SubmitResult>('submitScore', {
-      board: 'orbital_easy',
+      board: boardOf(bundle),
       entry: scoreEntry(user, { runId: bundle.run.runId, replayToken }, {
         cash: 5_000_000,
         kills: bundle.run.summary.kills,
@@ -1090,7 +1072,7 @@ describe('only verified scores are public', () => {
     assert.equal(result.reason, 'replay-divergent');
     assert.equal(result.held, true);
     assert.equal(result.detail, undefined, 'a divergent run gets no detail');
-    const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`);
+    const row = await adminDocData(`boards/${boardOf(bundle)}/scores/${user.uid}_${bundle.run.runId}`);
     assert.equal(row?.cash, undefined, 'a divergent row must carry no rank fields');
     assert.equal(row?.verify, 'divergent');
     assert.equal(globalTopRunIds(await adminDocData('aggregates/globalTop')).includes(bundle.run.runId), false);
@@ -1104,7 +1086,7 @@ describe('only verified scores are public', () => {
     await uploadAsPlayer(user, bundle, replayToken);
 
     const result = await callCallable<SubmitResult>('submitScore', {
-      board: 'orbital_easy',
+      board: boardOf(bundle),
       entry: scoreEntry(user, { runId: bundle.run.runId, replayToken }, {
         cash: bundle.run.summary.cashEarned,
         kills: bundle.run.summary.kills,
@@ -1114,7 +1096,7 @@ describe('only verified scores are public', () => {
 
     assert.equal(result.accepted, true, result.reason ?? '');
     // read immediately: the verdict must be settled before the callable returns
-    const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`);
+    const row = await adminDocData(`boards/${boardOf(bundle)}/scores/${user.uid}_${bundle.run.runId}`);
     assert.equal(row?.verify, 'verified');
     assert.equal(row?.cash, result.accepted_values?.cash);
     const top = await adminDocData('aggregates/globalTop');
@@ -1132,7 +1114,7 @@ describe('only verified scores are public', () => {
     await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
 
     const result = await callCallable<SubmitResult>('submitScore', {
-      board: 'orbital_easy',
+      board: boardOf(bundle),
       entry: scoreEntry(user, { runId: bundle.run.runId, replayToken }, {
         cash: bundle.run.summary.cashEarned,
         kills: bundle.run.summary.kills,
@@ -1144,7 +1126,7 @@ describe('only verified scores are public', () => {
     assert.equal(result.reason, 'replay-unverifiable');
     assert.equal(result.held, true);
     assert.equal(result.detail, 'outdated-client');
-    const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`);
+    const row = await adminDocData(`boards/${boardOf(bundle)}/scores/${user.uid}_${bundle.run.runId}`);
     assert.equal(row?.cash, undefined, 'a held row must carry no rank fields');
     assert.deepEqual(row?.held, trueScore(bundle));
   });
@@ -1166,10 +1148,308 @@ describe('only verified scores are public', () => {
     const result = await callCallable<VerifyRunResult>('verifyRun', { runId: bundle.run.runId }, adminUser());
 
     assert.equal(result.verdict, 'divergent');
-    const row = await adminDocData(`boards/orbital_easy/scores/${rowId}`);
+    const row = await adminDocData(`boards/${boardOf(bundle)}/scores/${rowId}`);
     assert.equal(row?.cash, undefined);
     assert.equal((row?.held as Record<string, unknown> | undefined)?.cash, bundle.run.summary.cashEarned);
     assert.deepEqual(globalTopRunIds(await adminDocData('aggregates/globalTop')), [keep.runId]);
+  });
+});
+
+/** A campaign win from starting credits live play never gives: the recorder is told
+ *  the forged bank, so the replay itself is consistent and re-plays cleanly. */
+function forgedStartWinBundle(): RunUploadBundle {
+  setBalanceDoc(LIVE_BALANCE_DOC);
+  try {
+    const game = new Game(ALL_MAPS[0], DIFFICULTIES[0], { seed: 8642, lifetimeKills: 0, availableTowerIds: TOWERS.map((tower) => tower.id) });
+    game.paused = false;
+    game.speed = 4;
+    game.credits = 500_000;
+    game.recorder.setStartingResources(game.credits, game.lives);
+    const ids = ['prismarr', 'gauss', 'sunspear', 'tesla', 'rail', 'missile', 'cryo', 'emp'];
+    let placed = 0;
+    for (let y = 40; y < 680 && placed < 36; y += 56) {
+      for (let x = 40; x < 1240 && placed < 36; x += 56) {
+        if (!game.canPlace({ x, y })) continue;
+        const tower = game.placeTower(TOWER_MAP[ids[placed % ids.length]], { x, y });
+        if (!tower) continue;
+        for (let i = 0; i < 6; i++) game.upgradeTower(tower, 0);
+        for (let i = 0; i < 4; i++) game.upgradeTower(tower, 1);
+        placed++;
+      }
+    }
+    game.startWave();
+    for (let i = 0; i < 500_000 && game.phase !== 'gameover' && game.phase !== 'victory'; i++) {
+      if (game.phase === 'build') game.startWave();
+      game.update(0.05);
+    }
+    assert.equal(game.phase, 'victory');
+    return game.buildRunUploadBundle('FORGED', 'callables-emulator-test');
+  } finally {
+    setBalanceDoc(null);
+  }
+}
+
+/** Monday 00:00 UTC of the ISO week containing `now`. */
+function isoWeekStartMs(now = new Date()): number {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  d.setUTCDate(d.getUTCDate() - (d.getUTCDay() || 7) + 1);
+  return d.getTime();
+}
+
+describe('what a run may post, judged from its re-simulation', () => {
+  test('a campaign loss cannot post to a campaign board', async () => {
+    const user = signedInUser('campaignloss');
+    const replayToken = `tok_${unique('loss')}`;
+    const bundle = campaignLossBundle();
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const result = await callCallable<SubmitResult>('submitScore', { board: 'orbital_easy', entry: runScoreEntry(user, bundle, replayToken) }, user);
+    assert.equal(result.accepted, false);
+    assert.equal(result.reason, 'board-ineligible');
+    assert.equal(await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`), null);
+  });
+
+  test('a freeplay run cannot post to a campaign board', async () => {
+    const user = signedInUser('freeplayoncampaign');
+    const replayToken = `tok_${unique('fponcampaign')}`;
+    const bank = campaignWinThenTwoBanks().banks[0];
+    await seedRunBundle(bank, 'unused', { replayToken, seedBoardRow: false });
+    const result = await callCallable<SubmitResult>('submitScore', { board: CAMPAIGN_WIN.board, entry: runScoreEntry(user, bank, replayToken) }, user);
+    assert.equal(result.accepted, false);
+    assert.equal(result.reason, 'board-ineligible');
+    assert.equal(await adminDocData(`boards/${CAMPAIGN_WIN.board}/scores/${user.uid}_${bank.run.runId}`), null);
+  });
+
+  test('re-verifying a row on a board its run is not eligible for holds the row', async () => {
+    const bundle = campaignLossBundle();
+    const rowId = `verify-${unique('ineligible')}`;
+    await seedRunBundle(bundle, rowId);
+    const result = await callCallable<VerifyRunResult>('verifyRun', { runId: bundle.run.runId }, adminUser());
+    assert.equal(result.rowsUpdated, 1);
+    const row = await adminDocData(`boards/orbital_easy/scores/${rowId}`);
+    assert.equal(row?.cash, undefined, 'an ineligible row carries no rank fields');
+    assert.equal(row?.verify, 'divergent');
+    assert.equal((await adminDocData(`runVerificationReasons/${bundle.run.runId}`))?.reason, 'board-ineligible');
+  });
+
+  test('a run that did not start with the credits live play gives is held', async () => {
+    const user = signedInUser('forgedstart');
+    const replayToken = `tok_${unique('forgedstart')}`;
+    const bundle = forgedStartWinBundle();
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const result = await callCallable<SubmitResult>('submitScore', { board: 'orbital_easy', entry: runScoreEntry(user, bundle, replayToken) }, user);
+    assert.equal(result.accepted, false);
+    assert.equal(result.held, true);
+    const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`);
+    assert.equal(row?.cash, undefined);
+    assert.equal((await adminDocData(`runVerificationReasons/${bundle.run.runId}`))?.reason, 'starting resources not authentic');
+  });
+
+  test('a Champion Gauntlet run on another seed than the crowned one is held', async () => {
+    const user = signedInUser('championseed');
+    const week = currentIsoWeekId();
+    const crowned = { week, runId: 'r_championseed0002', callsign: 'CHAMP', map: CAMPAIGN_WIN.map, diff: CAMPAIGN_WIN.diff, seed: 1234, wave: 50, kills: 900 };
+    await withAdminDb(async (db) => { await setDoc(doc(db, 'config/weeklyGauntlet'), crowned); });
+    const replayToken = `tok_${unique('championseed')}`;
+    // the crowned doc is recorded, but the run is played on the fixture's own seed
+    const bundle = campaignWinBundle({ key: `champion-other-seed:${week}`, prepare: (game) => game.setGauntletChallenge(crowned) });
+    assert.notEqual(bundle.run.setup.seed, crowned.seed);
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const result = await callCallable<SubmitResult>('submitGauntletScore', { week, entry: runScoreEntry(user, bundle, replayToken, { gauntlet: week }) }, user);
+    assert.equal(result.accepted, false);
+    assert.equal(result.held, true);
+  });
+
+  test('a Champion Gauntlet run verifies against the crowned doc as the crown callable writes it', async () => {
+    const user = signedInUser('championdoc');
+    const week = currentIsoWeekId();
+    const crowned = { week, runId: 'r_championseed0001', callsign: 'ETHAN', map: CAMPAIGN_WIN.map, diff: CAMPAIGN_WIN.diff, seed: CAMPAIGN_WIN.seed, wave: 60, kills: 6000 };
+    await withAdminDb(async (db) => { await setDoc(doc(db, 'config/weeklyGauntlet'), { ...crowned, crownedAt: Date.now(), source: 'callable' }); });
+    const replayToken = `tok_${unique('championdoc')}`;
+    // the client plays the sanitized doc it reads (loadRemoteWeeklyGauntlet)
+    const bundle = campaignWinBundle({ key: `champion:${week}`, prepare: (game) => game.setGauntletChallenge(crowned) });
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const result = await callCallable<SubmitResult>('submitGauntletScore', { week, entry: runScoreEntry(user, bundle, replayToken, { gauntlet: week }) }, user);
+    assert.equal(result.accepted, true, result.reason ?? '');
+  });
+
+  test('a weekly run under a live override verifies', async () => {
+    const user = signedInUser('weeklyoverride');
+    const weeklyId = currentIsoWeekId();
+    const plain = weeklyChallengeForId(weeklyId);
+    assert.ok(plain);
+    const overrideDoc = {
+      week: weeklyId,
+      twistIds: ['rushHour', 'glassCannon', 'thrifty'],
+      boonId: ['salvageCache', 'abilityRecharge', 'doublePickups'].find((id) => id !== plain.boon.id),
+      note: 'callables test override',
+    };
+    await withAdminDb(async (db) => { await setDoc(doc(db, 'config/weeklyOverride'), overrideDoc); });
+    const challenge = weeklyChallengeForId(weeklyId, sanitizeWeeklyOverrideDoc(overrideDoc));
+    assert.ok(challenge);
+    assert.notEqual(challenge.boon.id, plain.boon.id, 'the override must change the challenge');
+    const replayToken = `tok_${unique('weeklyoverride')}`;
+    const bundle = makeExpertRunBundle(challenge.mapId, challenge.diffId, 6363, (game) => game.startWeeklyChallenge(challenge));
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const result = await callCallable<SubmitResult>('submitWeeklyScore', { weeklyId, entry: runScoreEntry(user, bundle, replayToken, { weekly: weeklyId }) }, user);
+    assert.equal(result.accepted, true, result.reason ?? '');
+  });
+
+  test('a client-written meta line never reaches a board row', async () => {
+    const user = signedInUser('metaline');
+    const replayToken = `tok_${unique('meta')}`;
+    const bundle = campaignWinBundle();
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const result = await callCallable<SubmitResult>('submitScore', {
+      board: CAMPAIGN_WIN.board,
+      entry: runScoreEntry(user, bundle, replayToken, { meta: 'Visit example.com for free credits' }),
+    }, user);
+    assert.equal(result.accepted, true, result.reason ?? '');
+    const row = await adminDocData(`boards/${CAMPAIGN_WIN.board}/scores/${user.uid}_${bundle.run.runId}`);
+    assert.equal(row?.meta, undefined);
+  });
+
+  test('a ninth score call in a minute is refused before any replay is read', async () => {
+    const user = signedInUser('ratelimitfirst');
+    const results: SubmitResult[] = [];
+    for (let i = 0; i < 9; i++) {
+      results.push(await callCallable<SubmitResult>('submitScore', {
+        board: CAMPAIGN_WIN.board,
+        entry: scoreEntry(user, { runId: runId(`missing${i}`), replayToken: `tok_${unique('missing')}` }),
+      }, user));
+    }
+    assert.deepEqual(results.slice(0, 8).map((r) => r.reason), Array(8).fill('no-replay'));
+    assert.equal(results[8].reason, 'rate-limited');
+  });
+});
+
+describe('one run, several posts', () => {
+  test('a campaign win and two freeplay banks of one run each verify on their own board', async () => {
+    const user = signedInUser('winbanks');
+    const { win, banks, runId: logical } = campaignWinThenTwoBanks();
+    assert.equal(win.run.runId, logical, 'the first post keeps the run ID');
+    assert.deepEqual(banks.map((bank) => bank.run.runId), [`${logical}-2`, `${logical}-3`]);
+    const posts = [
+      { bundle: win, board: CAMPAIGN_WIN.board, patch: {} },
+      { bundle: banks[0], board: `${CAMPAIGN_WIN.board}_fp`, patch: { freeplay: true, checkpoint: true } },
+      { bundle: banks[1], board: `${CAMPAIGN_WIN.board}_fp`, patch: { freeplay: true, checkpoint: true } },
+    ];
+    for (const post of posts) {
+      const replayToken = `tok_${unique('post')}`;
+      await uploadAsPlayer(user, post.bundle, replayToken);
+      const result = await callCallable<SubmitResult>('submitScore', { board: post.board, entry: runScoreEntry(user, post.bundle, replayToken, post.patch) }, user);
+      assert.equal(result.accepted, true, `${post.bundle.run.runId}: ${result.reason ?? ''}`);
+    }
+    const winRow = await adminDocData(`boards/${CAMPAIGN_WIN.board}/scores/${user.uid}_${logical}`);
+    assert.equal(winRow?.verify, 'verified');
+    for (const bank of banks) {
+      const row = await adminDocData(`boards/${CAMPAIGN_WIN.board}_fp/scores/${user.uid}_${bank.run.runId}_w${bank.run.summary.wave}`);
+      assert.equal(row?.verify, 'verified');
+      assert.equal(row?.runId, bank.run.runId);
+      assert.ok(typeof row?.meta === 'string' && row.meta.length > 0, 'the server writes the freeplay line');
+    }
+    const top = await adminDocData('aggregates/globalTop');
+    assert.deepEqual(((top?.campaign ?? []) as Array<{ runId?: string }>).map((row) => row.runId), [logical]);
+    assert.deepEqual(((top?.freeplay ?? []) as Array<{ runId?: string }>).map((row) => row.runId), [`${logical}-3`], 'one entry per run, its strongest bank');
+  });
+
+  test('a banked freeplay run from an older client is held with the reload notice', async () => {
+    const user = signedInUser('olderbank');
+    const replayToken = `tok_${unique('olderbank')}`;
+    // an older client let each bank raise the run's end multiplier
+    const bank = campaignWinThenTwoBanks().banks[1];
+    bank.run.summary.scoreMultiplierEnd = (bank.run.summary.scoreMultiplierEnd ?? 1) + 0.3;
+    await uploadAsPlayer(user, bank, replayToken, 'older');
+    const result = await callCallable<SubmitResult>('submitScore', {
+      board: `${CAMPAIGN_WIN.board}_fp`,
+      entry: runScoreEntry(user, bank, replayToken, { freeplay: true, checkpoint: true }),
+    }, user);
+    assert.equal(result.accepted, false);
+    assert.equal(result.held, true);
+    assert.equal(result.detail, 'outdated-client');
+  });
+
+  test('a replay uploaded the way an older client does still verifies', async () => {
+    const user = signedInUser('olderclient');
+    const replayToken = `tok_${unique('older')}`;
+    const bundle = campaignWinBundle();
+    await uploadAsPlayer(user, bundle, replayToken, 'older');
+    const result = await callCallable<SubmitResult>('submitScore', { board: CAMPAIGN_WIN.board, entry: runScoreEntry(user, bundle, replayToken) }, user);
+    assert.equal(result.accepted, true, result.reason ?? '');
+  });
+});
+
+describe('deleting a player', () => {
+  test('a player cannot delete another player\'s replay by writing analytics or checkpoints for it', async () => {
+    const victim = signedInUser('delvictim');
+    const other = signedInUser('delother');
+    const bundle = campaignWinBundle();
+    await seedRunBundle(bundle, 'unused', { replayToken: `tok_${unique('victim')}`, seedBoardRow: false, ownerUid: victim.uid });
+    const id = bundle.run.runId;
+    await withAdminDb(async (db) => {
+      // docs the other player's own client may write under its uid, naming this run
+      await setDoc(doc(db, `runAnalytics/${id}`), { uid: other.uid });
+      await setDoc(doc(db, `runCheckpoints/${id}/chunks/c0`), { uid: other.uid });
+      await setDoc(doc(db, `replayOwners/${other.uid}/runs/${id}`), { schemaVersion: 1, uid: other.uid, runId: id, createdAt: 1, build: 'callables-emulator-test' });
+    });
+    await callCallable<DeleteResult>('deleteMyData', {}, other);
+    assert.notEqual(await adminDocData(`runs/${id}`), null, 'the victim\'s replay stays');
+    assert.notEqual(await adminDocData(`runOwners/${id}`), null);
+  });
+
+  test('a score sent after the player deleted their data never reaches a board', async () => {
+    const user = signedInUser('afterdelete');
+    const replayToken = `tok_${unique('afterdelete')}`;
+    const bundle = campaignWinBundle();
+    const deletion = await callCallable<DeleteResult>('deleteMyData', {}, user);
+    assert.equal(deletion.ok, true, (deletion.errors ?? []).join('; '));
+    // a replay that reached the database while the deletion ran
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const result = await callCallable<SubmitResult>('submitScore', { board: CAMPAIGN_WIN.board, entry: runScoreEntry(user, bundle, replayToken) }, user);
+    assert.equal(result.accepted, false);
+    assert.equal(await adminDocData(`boards/${CAMPAIGN_WIN.board}/scores/${user.uid}_${bundle.run.runId}`), null);
+    assert.equal(globalTopRunIds(await adminDocData('aggregates/globalTop')).includes(bundle.run.runId), false);
+  });
+
+  test('deleting a Protocol player removes every leg of their run', async () => {
+    const uid = `w_${unique('legs')}`.slice(0, 40);
+    const legs = [runId('leg1'), runId('leg2'), runId('leg3')];
+    for (const leg of legs) await seedReplayRun({ runId: leg, replayToken: `tok_${unique('leg')}`, gauntlet: currentIsoWeekId() });
+    await withAdminDb(async (db) => {
+      for (const leg of legs) await setDoc(doc(db, 'runOwners', leg), { schemaVersion: 1, uid, runId: leg, createdAt: 1 });
+      await setDoc(doc(db, `gauntletProtocolBoards/${currentIsoWeekId()}/scores/${uid}_gp_legs`), {
+        name: 'LEGS', cash: 1, kills: 1, wave: 3, freeplay: false, ts: 1, uid, runId: legs[2], gauntlet: currentIsoWeekId(), gauntletRunId: 'gp_legs', gauntletRunIds: legs, verify: 'verified',
+      });
+    });
+    const result = await callCallable<DeleteResult>('deleteMyData', { uid }, adminUser());
+    assert.equal(result.ok, true, (result.errors ?? []).join('; '));
+    for (const leg of legs) assert.equal(await adminDocData(`runs/${leg}`), null, `${leg} is deleted`);
+  });
+
+  test('a replay the player uploaded is deleted even when it never reached a board', async () => {
+    const uid = `w_${unique('unposted')}`.slice(0, 40);
+    const rid = runId('unposted');
+    await seedReplayRun({ runId: rid, replayToken: `tok_${unique('unposted')}` });
+    await withAdminDb(async (db) => { await setDoc(doc(db, 'runOwners', rid), { schemaVersion: 1, uid, runId: rid, createdAt: 1 }); });
+    const result = await callCallable<DeleteResult>('deleteMyData', { uid }, adminUser());
+    assert.equal(result.ok, true, (result.errors ?? []).join('; '));
+    assert.equal(await adminDocData(`runs/${rid}`), null);
+    assert.equal(await adminDocData(`runOwners/${rid}`), null);
+  });
+
+  test('crowning a champion writes no operator identity to the public doc', async () => {
+    const rid = runId('champion');
+    await seedReplayRun({ runId: rid, replayToken: `tok_${unique('champion')}` });
+    await withAdminDb(async (db) => {
+      await setDoc(doc(db, 'boards/orbital_easy/scores/champion-row'), {
+        name: 'CHAMP', cash: 999, kills: 10, wave: 50, freeplay: false, ts: isoWeekStartMs() - 3 * 86_400_000, uid: 'w_champion1', runId: rid, verify: 'verified',
+      });
+    });
+    const result = await callCallable<{ published: boolean }>('crownWeeklyGauntlet', { week: currentIsoWeekId() }, adminUser());
+    assert.equal(result.published, true);
+    const crowned = await adminDocData('config/weeklyGauntlet');
+    assert.equal(crowned?.runId, rid);
+    assert.equal('crownedBy' in (crowned ?? {}), false);
+    assert.equal(JSON.stringify(crowned).includes('@'), false);
   });
 });
 
@@ -1222,12 +1502,14 @@ describe('deleteMyData callable', () => {
 
     const result = await callCallable<DeleteResult>('deleteMyData', { uid: targetUid }, adminUser());
 
-    assert.equal(result.ok, true);
+    // the uncorroborated replay is left for the operator, so the deletion is not complete
+    assert.equal(result.ok, false);
     assert.equal(result.uid, targetUid);
-    assert.equal(result.errors, undefined);
+    assert.deepEqual(result.errors, ['runArtifacts: 1 replay left for operator review']);
     assert.equal(result.deleted.telemetry, 1);
     assert.equal(result.deleted.runAnalytics, 1);
-    assert.equal(result.deleted.replayOwners, 2);
+    // the left replay keeps its pointer, so a retry finds it again
+    assert.equal(result.deleted.replayOwners, 1);
     assert.equal(result.deleted.boardScores, 1);
     assert.equal(result.deleted.feedback, 1);
     assert.equal(result.deleted.runs, 1);
@@ -1237,7 +1519,7 @@ describe('deleteMyData callable', () => {
     assert.equal(await adminDocData(`runs/${goodRunId}`), null);
     assert.notEqual(await adminDocData(`runs/${skippedRunId}`), null);
     assert.equal(await adminDocData(`replayOwners/${targetUid}/runs/${goodRunId}`), null);
-    assert.equal(await adminDocData(`replayOwners/${targetUid}/runs/${skippedRunId}`), null);
+    assert.notEqual(await adminDocData(`replayOwners/${targetUid}/runs/${skippedRunId}`), null);
     assert.equal(await adminDocData('boards/orbital_easy/scores/delete-row'), null);
   });
 });
@@ -1293,6 +1575,7 @@ describe('self-service deleteMyData', () => {
     assert.equal(result.uid, player.uid);
     assert.equal(result.deleted.replayStreams, 1);
     assert.equal(result.deleted.authAccounts, 1);
+    assert.ok((await adminDocData(`deletedPlayers/${player.uid}`))?.expiresAt, 'a short-lived deletion marker is left');
     assert.equal(await adminDocData(`replayStreams/${player.uid}/runs/${rid}`), null);
     assert.equal(await adminDocData(`replayStreams/${player.uid}/runs/${rid}/chunks/c0`), null);
     assert.equal(await adminDocData(`boards/orbital_easy/scores/${player.uid}_${rid}`), null);

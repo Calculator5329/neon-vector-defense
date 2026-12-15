@@ -50,6 +50,14 @@ describe('global-top aggregate merge', () => {
     assert.deepEqual(merged.map((r) => r.wave), [100]);
   });
 
+  test('the posts of one run, each its own replay, hold one entry: the strongest, whatever order they verify in', () => {
+    const fp = { freeplay: true, board: 'orbital_easy_fp' };
+    const bank51 = row({ ...fp, wave: 51, runId: 'r_mxrun0001_ab12' });
+    const bank52 = row({ ...fp, wave: 52, runId: 'r_mxrun0001_ab12-2' });
+    assert.deepEqual(mergeGlobalTopRows(mergeGlobalTopRows([], bank51), bank52).map((r) => r.runId), ['r_mxrun0001_ab12-2']);
+    assert.deepEqual(mergeGlobalTopRows(mergeGlobalTopRows([], bank52), bank51).map((r) => r.runId), ['r_mxrun0001_ab12-2']);
+  });
+
   test('caps the list length', () => {
     const rows = Array.from({ length: GLOBAL_TOP_CAP }, (_, i) => row({ cash: 1000 - i, uid: `u${i}`, runId: `r_run${String(i).padStart(5, '0')}` }));
     const merged = mergeGlobalTopRows(rows, row({ cash: 1, uid: 'new', runId: 'r_runnewest' }));

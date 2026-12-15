@@ -207,6 +207,38 @@ function runDeepFreeplayChoices(): RunUploadBundle {
   return game.buildRunUploadBundle('FREEPLAY', 'test-build');
 }
 
+/** A freeplay run on a score contract that banks a checkpoint in a build phase, the
+ *  way the BANK button does, and is uploaded right after the bank. */
+function runFreeplayBank(): RunUploadBundle {
+  const game = new Game(ALL_MAPS[0], DIFFICULTIES[0], {
+    seed: 8642,
+    lifetimeKills: 0,
+    availableTowerIds: TOWERS.map((tower) => tower.id),
+  });
+  game.paused = false;
+  game.speed = 4;
+  game.credits = 500_000;
+  game.recorder.setStartingResources(game.credits, game.lives);
+  buildHighEndDefense(game, 36);
+  game.startWave();
+  let banked = false;
+  for (let i = 0; i < 500_000 && game.phase !== 'gameover' && !banked; i++) {
+    if (game.phase === 'victory' && !game.freeplay) {
+      game.enterFreeplay('ironcore');
+    } else if (game.phase === 'build') {
+      if (game.freeplayState.nextRelicOffer.length > 0) game.chooseRelic(game.freeplayState.nextRelicOffer[0].id);
+      if (game.freeplay && game.wave >= game.diff.waves + 2 && game.canBankFreeplay()) {
+        banked = game.markFreeplayCheckpoint();
+        continue;
+      }
+      game.startWave();
+    }
+    game.update(0.05);
+  }
+  assert.equal(banked, true, 'fixture should bank a freeplay checkpoint');
+  return game.buildRunUploadBundle('BANK', 'test-build');
+}
+
 function runEliteUmbraLeakThrough(): RunUploadBundle {
   const game = new Game(ALL_MAPS[0], DIFFICULTIES[3], {
     seed: 24680,
@@ -295,6 +327,15 @@ describe('reSimulate', () => {
     assert.equal(driver.game.totalKills, bundle.run.summary.kills);
     assert.equal(driver.game.credits, bundle.run.summary.credits);
     assert.equal(Math.round(driver.game.time / Game.SIM_STEP), Math.round(driver.endT / Game.SIM_STEP));
+  });
+
+  test('verifies a freeplay run uploaded right after a banked checkpoint', () => {
+    const bundle = runFreeplayBank();
+    assert.equal(bundle.run.summary.freeplay, true);
+    assert.equal(bundle.run.summary.contractId, 'ironcore');
+    const result = reSimulate(bundle);
+    assert.equal(result.verdict, 'verified', `${result.reason ?? ''} ${JSON.stringify(result.divergence ?? {})}`);
+    assert.equal(result.summary?.scoreMultiplierEnd, bundle.run.summary.scoreMultiplierEnd);
   });
 
   test('verifies a run containing elite wave metadata and the Umbra boss', () => {

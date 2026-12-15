@@ -25,24 +25,33 @@ export interface GlobalTopRow {
 export const GLOBAL_TOP_CAP = 20;
 
 /**
+ * The run a replay ID belongs to. A run posts one replay per snapshot: the first
+ * keeps the run ID and later ones add `-<n>` (src/game/runTelemetry.ts nextReplayId).
+ */
+export function logicalRunId(replayId: string): string {
+  return replayId.replace(/-\d+$/, '');
+}
+
+/**
  * Merge a newly accepted score row into a top list. Pure so it can be unit
  * tested: sorts by the mode's ranking field (campaign=cash, freeplay=wave),
- * tie-breaking on kills then recency, keeps one row per (uid, board, runId)
- * — a resubmission/checkpoint upgrade replaces its older self — and caps the
- * list length.
+ * tie-breaking on kills then recency, keeps one row per (uid, board, run) —
+ * the stronger of two snapshots of one run, whichever verified first — and caps
+ * the list length.
  */
 export function mergeGlobalTopRows(rows: GlobalTopRow[], entry: GlobalTopRow, cap = GLOBAL_TOP_CAP): GlobalTopRow[] {
+  const order = rankOrder(entry.freeplay);
+  const same = rows.find((r) => rowKey(r) === rowKey(entry));
   const kept = rows.filter((r) => rowKey(r) !== rowKey(entry));
-  kept.push(entry);
-  kept.sort(rankOrder(entry.freeplay));
+  kept.push(same && order(same, entry) < 0 ? same : entry);
+  kept.sort(order);
   return kept.slice(0, cap);
 }
 
 /**
  * A run can hold several rows on one board (each freeplay checkpoint is its own
- * row) and the merge keeps one per (uid, board, runId), last write winning. When
- * a verdict publishes a whole run, feed the merge only each board's strongest
- * row, so query order can never let an earlier checkpoint replace a later one.
+ * row). When a verdict publishes rows, feed the merge only each board's strongest
+ * row per run.
  */
 export function strongestRowPerBoard(rows: GlobalTopRow[]): GlobalTopRow[] {
   const best = new Map<string, GlobalTopRow>();
@@ -53,7 +62,7 @@ export function strongestRowPerBoard(rows: GlobalTopRow[]): GlobalTopRow[] {
   return [...best.values()];
 }
 
-const rowKey = (r: GlobalTopRow) => `${r.uid}|${r.board}|${r.runId}`;
+const rowKey = (r: GlobalTopRow) => `${r.uid}|${r.board}|${logicalRunId(r.runId)}`;
 
 /** Descending rank: the mode's field (campaign=cash, freeplay=wave), then kills, then recency. */
 function rankOrder(freeplay: boolean): (a: GlobalTopRow, b: GlobalTopRow) => number {

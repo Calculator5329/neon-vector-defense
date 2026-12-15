@@ -1,4 +1,8 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { boardIneligibility } from '../../functions/src/scoreRules';
+import { expectedStartingResources, reSimulateUploadBundle } from '../../src/game/reSimulate';
+import type { RunUploadBundle } from '../../src/game/runTelemetry';
+import { TOWERS } from '../../src/game/towers';
 
 // Score posting against a server that re-plays the run before answering, one chained
 // desktop journey on the dev server (it drives the run through the dev-only
@@ -9,7 +13,9 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 // one in and opens no write stream, that posting still signs them in and sends the
 // score, that a slow answer shows VERIFYING and then the held message with no RETRY
 // (debrief and freeplay bank), that a network failure offers RETRY, and that leaving
-// while verifying raises no error and sends nothing twice.
+// while verifying raises no error and sends nothing twice. A second journey, on every
+// build flavor, plays one honest run with the balance bot and re-simulates in Node
+// each replay it posted, as the server would.
 
 const UID = 'scoreverifyuid0001';
 const FUNCTIONS_HOST = 'us-central1-neon-vector-defense-7.cloudfunctions.net';
@@ -44,11 +50,14 @@ async function installNetwork(page: Page, answers: Answer[]) {
   const json = (body: object) => ({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
   await page.route((url) => url.pathname === '/src/game/leaderboard.ts', async (route) => {
     const response = await route.fetch();
-    // The stub records each posted replay, in order, and whether posting was allowed.
+    // The stub records each posted replay, in order, with its bundle, and whether posting
+    // was allowed. Setting window.__failNextReplay fails the next upload once.
     const body = replaceBody(await response.text(), 'submitRunReplay', `{
   const posted = window.__postedReplays ??= [];
   if (!canSubmitScore()) return { ok: false };
+  if (window.__failNextReplay) { window.__failNextReplay = false; return { ok: false }; }
   posted.push(bundle.run.runId);
+  (window.__postedBundles ??= []).push(JSON.parse(JSON.stringify(bundle)));
   return { ok: true, runId: bundle.run.runId, replayToken: 'scoreverifyreplaytoken01' };
 }`);
     await route.fulfill({ response, body });
@@ -271,6 +280,7 @@ test('a portal player is asked their age at the first post, and the same press p
     await winGauntletLeg(runner);
     if (leg === 3) break;
     await expect(runner.getByRole('heading', { name: `LEG ${leg} SECURED` })).toBeVisible({ timeout: 10_000 });
+    await expect(runner.getByTestId('game.debrief.submit-score'), 'a leg 1 or 2 win offers no post').toHaveCount(0);
     await runner.getByRole('button', { name: 'DRAFT RELIC' }).click();
     if (leg === 1) {
       await expect(runner.getByTestId('app.age-gate.dialog'), 'asked at the first leg replay').toBeVisible();
@@ -281,9 +291,17 @@ test('a portal player is asked their age at the first post, and the same press p
   }
   await expect(runner.getByRole('heading', { name: 'SECTOR SECURED' })).toBeVisible();
   expect(await postedReplays(runner), 'nothing posts while unanswered').toEqual([]);
-  await runner.getByTestId('game.debrief.submit-score').click();
+  // The first leg upload fails: the post stops there and offers RETRY, keeping every leg.
+  await runner.evaluate(() => { (window as unknown as { __failNextReplay?: boolean }).__failNextReplay = true; });
+  const finalSubmit = runner.getByTestId('game.debrief.submit-score');
+  await finalSubmit.click();
   await answerAge(runner, 30);
-  await expect(runner.getByText('Score uploaded. Current board snapshot:'), 'the same press posts the run').toBeVisible({ timeout: 15_000 });
+  await expect(finalSubmit, 'a failed leg upload is worth a retry').toHaveText('RETRY', { timeout: 10_000 });
+  await expect(runner.getByText('Could not reach the leaderboard server.')).toBeVisible();
+  expect(await postedReplays(runner)).toEqual([]);
+  expect(runSeen.scoreCalls, 'no score is sent before its legs').toEqual([]);
+  await finalSubmit.click();
+  await expect(runner.getByText('Score uploaded. Current board snapshot:'), 'the retry posts the run').toBeVisible({ timeout: 15_000 });
   expect(await postedReplays(runner), 'every leg replay, in order').toEqual(legIds);
   expect(runSeen.scoreCalls).toEqual(['/submitGauntletProtocolScore']);
   expect((runSeen.scoreBodies[0] as { data: { runIds: string[] } }).data.runIds).toEqual(legIds);
@@ -311,4 +329,102 @@ test('a portal player is asked their age at the first post, and the same press p
   expect(kidSeen.signUps).toBe(0);
   expect(kidSeen.scoreCalls).toEqual([]);
   await kid.context().close();
+});
+
+/** A veteran: every tower unlocked and already seen, so no unlock notice pauses the run. */
+const VETERAN = { ...PROGRESS, kills: 1_000_000, unlk: TOWERS.map((tower) => tower.id) };
+
+/**
+ * Let the balance bot play the page's own run, the way the balance simulator does: it
+ * acts on game time and gets a four-second shopping window before each wave. Stops at
+ * the campaign win, or in freeplay at the next build phase the player may bank.
+ */
+function playWithBot(page: Page, until: 'victory' | 'bank') {
+  return page.evaluate(async (stopAt) => {
+    const game = (window as unknown as { game: any }).game;
+    const held = window as unknown as { __bot?: { act(time: number): void } };
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    // one bot for the whole run, so its plan carries across the calls
+    const bot: { act(time: number): void } = held.__bot
+      ?? (held.__bot = new (await load('/src/game/bot.ts')).Bot(game, 'standard', () => 0.3));
+    game.paused = false;
+    let idle = 0;
+    for (let i = 0; i < 400_000 && game.phase !== 'gameover'; i++) {
+      if (stopAt === 'victory' && game.phase === 'victory') break;
+      if (stopAt === 'bank' && game.freeplay && game.phase === 'build') {
+        const relic = game.freeplayState.nextRelicOffer?.[0];
+        if (relic) game.chooseRelic(relic.id);
+        if (game.freeplayState.riskOffer) game.declineRisk();
+        if (game.canBankFreeplay()) break;
+      }
+      bot.act(game.time);
+      if (game.phase === 'build') {
+        idle += 0.05;
+        if (idle > 4) { idle = 0; game.startWave(); }
+      }
+      game.update(0.05);
+    }
+    return { phase: game.phase as string, runId: game.runId as string, map: game.map.id as string, diff: game.diff.id as string };
+  }, until);
+}
+
+/** Press a post control; a portal build asks the age at the first post. */
+async function pressToPost(page: Page, testId: string) {
+  await page.getByTestId(testId).click();
+  const ask = page.getByTestId('app.age-gate.dialog');
+  if (await ask.isVisible({ timeout: 1_500 }).catch(() => false)) await answerAge(page, 30);
+}
+
+test('one honest run posts its campaign win and two freeplay banks, each replay verifying on its own board', async ({ page }) => {
+  test.skip(process.env.PLAYWRIGHT_PREVIEW === '1', 'drives the run through the dev-only window.game');
+  test.skip(test.info().project.name.includes('mobile'), 'one desktop journey covers the posts');
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.addInitScript(({ consent, progress }) => {
+    if (!localStorage.getItem('nvd-consent-v1')) localStorage.setItem('nvd-consent-v1', JSON.stringify(consent));
+    if (!localStorage.getItem('nvd-progress-v1')) localStorage.setItem('nvd-progress-v1', JSON.stringify(progress));
+  }, { consent: OPTED_OUT_ADULT, progress: VETERAN });
+  const seen = await installNetwork(page, [ACCEPTED, ACCEPTED, ACCEPTED]);
+
+  // The campaign on Carousel Recruit, won by the bot through the page's engine and recorder.
+  await page.goto('/');
+  await expect(page.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('menu.atlas.map-node-carousel').click();
+  await page.getByTestId('menu.dock.protocol-easy').click();
+  await startRun(page);
+  const won = await playWithBot(page, 'victory');
+  expect(won, 'the bot wins the campaign').toMatchObject({ phase: 'victory', map: 'carousel', diff: 'easy' });
+  await expect(page.getByRole('heading', { name: 'SECTOR SECURED' })).toBeVisible({ timeout: 10_000 });
+  await pressToPost(page, 'game.debrief.submit-score');
+  await expect(page.getByText('Score uploaded. Current board snapshot:')).toBeVisible({ timeout: 15_000 });
+
+  // Freeplay: bank, play on a wave, bank again.
+  await page.getByTestId('game.result.action-continue-freeplay').click();
+  const bank = page.getByTestId('game.freeplay.bank');
+  for (let banked = 1; banked <= 2; banked++) {
+    const relic = page.locator('[data-testid^="game.freeplay-relic.select-"]').first();
+    if (await relic.isVisible({ timeout: 2_000 }).catch(() => false)) await relic.click();
+    expect((await playWithBot(page, 'bank')).phase, 'the bot holds in freeplay').toBe('build');
+    await pressToPost(page, 'game.freeplay.bank');
+    await expect(bank, `bank ${banked} posts`).toHaveText('BANKED', { timeout: 15_000 });
+  }
+
+  // What the server is sent: three replays of one run, each claim on the board it belongs to.
+  const bundles = await page.evaluate(() => (window as unknown as { __postedBundles?: RunUploadBundle[] }).__postedBundles ?? []);
+  const bodies = seen.scoreBodies as Array<{ data: { board: string; entry: { runId: string } } }>;
+  expect(bundles.map((bundle) => bundle.run.runId)).toEqual([won.runId, `${won.runId}-2`, `${won.runId}-3`]);
+  expect(seen.scoreCalls).toEqual(['/submitScore', '/submitScore', '/submitScore']);
+  expect(bodies.map((body) => body.data.board)).toEqual(['carousel_easy', 'carousel_easy_fp', 'carousel_easy_fp']);
+  expect(bodies.map((body) => body.data.entry.runId), 'each claim names its own replay').toEqual(bundles.map((bundle) => bundle.run.runId));
+  // The server's check, run here on each replay: it re-simulates as verified, may rank on
+  // its board, and started with the credits and cores live play gives.
+  for (const [i, bundle] of bundles.entries()) {
+    const result = reSimulateUploadBundle(bundle);
+    expect(result.verdict, `${bundle.run.runId}: ${result.reason ?? ''}`).toBe('verified');
+    expect(boardIneligibility('standard', bodies[i].data.board, result.summary ?? {}), `${bundle.run.runId} may rank on ${bodies[i].data.board}`).toBeNull();
+    expect(expectedStartingResources(bundle.run)).toEqual({ cash: bundle.run.setup.startingCash, lives: bundle.run.setup.startingLives });
+  }
+  expect(pageErrors, 'no page errors').toEqual([]);
 });
