@@ -66,8 +66,11 @@ Measured with intercepted Firebase answers in a local browser
 (`tests/e2e/score-verify.spec.ts`, `tests/e2e/hosted-consent.spec.ts`), with
 the slow answer delayed 9.5 seconds rather than a real four-minute wait. Not
 run against the Functions emulator (no Java on the lane machine).
-`tests/e2e/qa-regression.spec.ts` stubs the submit functions with `return true`
-and needs its stubs updated to the new outcome shape.
+`tests/e2e/qa-regression.spec.ts` still stubs the submit functions with
+`return true`; it passes only because a value with no `kind` reads as posted,
+so its stubs should return `{ kind: 'accepted' }`. Four `tests/e2e/ux-ui.spec.ts`
+layout checks open `?demo=1` without an age answer and now find no AI help
+widget; they need adult consent seeded.
 
 ## 2026-12-15: long honest runs verify, and a held run says why
 

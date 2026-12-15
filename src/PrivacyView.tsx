@@ -309,7 +309,7 @@ export default function PrivacyView() {
                 <div className="privacy-control-name">Delete my data</div>
                 <div className="privacy-control-sub">
                   {cleared
-                    ? 'Done — local data for this browser has been erased.'
+                    ? 'Done. The data in this browser is erased.'
                     : IS_PORTAL_BUILD ? "If you posted a score or bought a map theme: first erase your scores, their replays and your map themes from the game's servers. Then erase progress, settings, callsign and the anonymous player ID from this browser."
                     : 'If you were signed in: first erase your records on our servers (posted scores, the replays of those runs, telemetry, run analytics, feedback and map themes you bought). Then erase everything this game keeps in this browser: progress, rank, cosmetics, callsign, privacy choices, feedback reply receipts, the anonymous sign-in and the offline copy.'}
                 </div>
