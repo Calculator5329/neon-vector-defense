@@ -2,7 +2,6 @@
 // replay, tower, or bot paths.
 import { cachedServerUid, ensureServerUid } from './anonAuth';
 import { canSubmitScore } from './consent';
-import { IS_PORTAL_BUILD } from './portal';
 import { app } from './firebaseClient';
 import { firestore } from './firestoreLazy';
 
@@ -83,10 +82,10 @@ export function ownsEntitlement(cosmeticId: string, anonymousOfflineFallback = f
 }
 
 /** Server grants need an anonymous Firebase account, so under-13 and unanswered-gate
- *  players never load them. Portal builds also wait until the player has signed in
- *  for another reason (a score or a purchase) instead of signing in to view the tab. */
+ *  players never load them. Viewing the Operations tab never signs a player in: grants
+ *  load only once the player has signed in for a score or a purchase. */
 function mayUseServerEntitlements(): boolean {
-  return canSubmitScore() && (!IS_PORTAL_BUILD || cachedServerUid() !== null);
+  return canSubmitScore() && cachedServerUid() !== null;
 }
 
 export function loadEntitlements(): Promise<EntitlementSnapshot> {
