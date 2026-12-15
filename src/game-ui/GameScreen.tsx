@@ -2104,9 +2104,11 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
           </div>
           {state !== 'closed' && (
             <div className="submit-row">
-              <span className="name-input callsign-shown" data-testid="game.debrief.callsign" aria-label="Leaderboard callsign">{name}</span>
-              <button className="start-btn small ghost" data-testid="game.debrief.callsign-roll" disabled={state === 'busy'} aria-label="Roll another callsign"
-                onClick={() => { sfx.click(); setName(progress.rollCallsign()); }}>↻</button>
+              <div className="callsign-field">
+                <span className="name-input callsign-shown" data-testid="game.debrief.callsign" aria-label="Leaderboard callsign">{name}</span>
+                <button className="callsign-roll" data-testid="game.debrief.callsign-roll" disabled={state === 'busy'} aria-label="Roll another callsign" title="Roll another callsign"
+                  onClick={() => { sfx.click(); setName(progress.rollCallsign()); }}>↻</button>
+              </div>
               <button className="start-btn small" data-testid="game.debrief.submit-score" disabled={state === 'busy'} onClick={submit}>
                 {state === 'busy' ? 'VERIFYING…' : state === 'err' ? 'RETRY' : 'SUBMIT'}
               </button>
