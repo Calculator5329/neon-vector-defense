@@ -2,6 +2,34 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-14: hosted consent pass
+
+The hosted build installed its service worker and offline cache before a
+visitor answered the age gate, and would have loaded Google's reCAPTCHA
+Enterprise script there too had an App Check key been set. Opening the
+Operations tab signed every 13+ visitor in to Firebase, and opening the
+leaderboard wrote a random `w_` device id for every player, under-13
+included. The age gate promised "no data collection" while every player's
+IP address reaches Firebase once the game loads its settings. "Download my
+data" left out the Firebase records in IndexedDB, and the delete path sent
+players to the feedback widget without the player ID a removal needs and
+left the cache, service worker and Firebase databases behind.
+
+Now the service worker and App Check start only once the gate is answered.
+Map theme grants load only for a player already signed in for a score or a
+purchase. Analytics sampling hashes the random run ID, so no device id is
+made and the 10% rate is unchanged. The age gate and privacy page say that
+Firebase sees the IP address and what safe mode leaves out. The export holds
+localStorage and every IndexedDB record, with sign-in tokens replaced, and
+names what it cannot hold. Delete also removes the offline copy and the
+Firebase databases, and the page shows the player ID to quote in a removal
+request; the request channel is the `DATA_REQUEST_CONTACT` constant, unset,
+so it names the feedback button for now. Measured on a local preview with
+Firebase intercepted (no emulators); `hosted-consent.spec.ts` fails 14
+assertions on dc183c3 and passes. A 13+ player is still signed in at the
+first wave boundary by the live replay mirror, opted out or not; that and
+AI help in safe mode wait on a decision (roadmap).
+
 ## 2026-12-14: portal bug-hunt fixes, part 2
 
 A portal ad that never started, a hung SDK script, or a CrazyGames ad

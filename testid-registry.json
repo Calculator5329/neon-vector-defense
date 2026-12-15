@@ -3,7 +3,7 @@
   "predicateVersion": 4,
   "grammar": "area.component.element[.qualifier]",
   "generatedFrom": "src/**/*.{tsx,jsx} and journeys/manifest.json",
-  "sourceDigest": "sha256:4c643b93fd4e3a984f23dd0b96ee887b6ec74513171f04b6f4137101f1102e5c",
+  "sourceDigest": "sha256:256e5898b161a80b1d9c91bd134cecf9caa696f2f5dd9fdaac46776d6d9b55bc",
   "journeyCoverage": {
     "controlPath": 3,
     "urlPath": 1
@@ -1789,7 +1789,7 @@
     {
       "id": "app.age-gate.privacy-link",
       "file": "src/AgeGate.tsx",
-      "line": 93,
+      "line": 95,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -1896,7 +1896,7 @@
     {
       "id": "app.error-boundary.reload",
       "file": "src/main.tsx",
-      "line": 66,
+      "line": 70,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2098,7 +2098,7 @@
     {
       "id": "game.debrief.callsign",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2019,
+      "line": 2018,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -2120,7 +2120,7 @@
     {
       "id": "game.debrief.submit-score",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2021,
+      "line": 2020,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2149,7 +2149,7 @@
     {
       "id": "game.debrief.yakkob-local-rank",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1904,
+      "line": 1903,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2344,7 +2344,7 @@
     {
       "id": "game.result.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2055,
+      "line": 2054,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2370,7 +2370,7 @@
     {
       "id": "game.shop.collapse",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2103,
+      "line": 2102,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2381,7 +2381,7 @@
     {
       "id": "game.shop.grid",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2113,
+      "line": 2112,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2390,7 +2390,7 @@
     {
       "id": "game.shop.mode-standard",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2107,
+      "line": 2106,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2401,7 +2401,7 @@
     {
       "id": "game.shop.mode-veteran",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2109,
+      "line": 2108,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2451,7 +2451,7 @@
     {
       "id": "game.upgrade.back",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2260,
+      "line": 2259,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2462,7 +2462,7 @@
     {
       "id": "game.upgrade.collapse",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2261,
+      "line": 2260,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2473,7 +2473,7 @@
     {
       "id": "game.upgrade.sell",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2321,
+      "line": 2320,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3074,7 +3074,7 @@
     {
       "id": "privacy.controls.delete",
       "file": "src/PrivacyView.tsx",
-      "line": 198,
+      "line": 285,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3085,7 +3085,7 @@
     {
       "id": "privacy.controls.export",
       "file": "src/PrivacyView.tsx",
-      "line": 185,
+      "line": 272,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3096,7 +3096,7 @@
     {
       "id": "privacy.controls.opt-out",
       "file": "src/PrivacyView.tsx",
-      "line": 175,
+      "line": 260,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3107,13 +3107,22 @@
     {
       "id": "privacy.page.back",
       "file": "src/PrivacyView.tsx",
-      "line": 95,
+      "line": 170,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
         "click"
       ]
+    },
+    {
+      "id": "privacy.page.player-id",
+      "file": "src/PrivacyView.tsx",
+      "line": 299,
+      "element": "jsx-prop",
+      "attribute": "data-testid",
+      "tag": "code",
+      "actions": []
     },
     {
       "id": "replay.controls.next",
@@ -3590,7 +3599,7 @@
     {
       "pattern": "game.result.action-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2066,
+      "line": 2065,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3600,7 +3609,7 @@
     {
       "pattern": "game.shop.tower-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2136,
+      "line": 2135,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3610,7 +3619,7 @@
     {
       "pattern": "game.upgrade.buy-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2234,
+      "line": 2233,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3620,7 +3629,7 @@
     {
       "pattern": "game.upgrade.target-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2296,
+      "line": 2295,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3630,7 +3639,7 @@
     {
       "pattern": "game.upgrade.target-filter-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2312,
+      "line": 2311,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -5609,7 +5618,7 @@
     {
       "id": "candidate:0653187928cc9461",
       "file": "src/AgeGate.tsx",
-      "line": 93,
+      "line": 95,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -6090,7 +6099,7 @@
     {
       "id": "candidate:7cf16e7393cb57cd",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2019,
+      "line": 2018,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -6103,7 +6112,7 @@
     {
       "id": "candidate:d20f20c197e4b862",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2021,
+      "line": 2020,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6116,7 +6125,7 @@
     {
       "id": "candidate:334da5a95870d952",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2066,
+      "line": 2065,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6129,7 +6138,7 @@
     {
       "id": "candidate:09aead6627d4888b",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2103,
+      "line": 2102,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6142,7 +6151,7 @@
     {
       "id": "candidate:ff7946de7564f1f1",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2107,
+      "line": 2106,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6155,7 +6164,7 @@
     {
       "id": "candidate:322211c362b191b3",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2109,
+      "line": 2108,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6168,7 +6177,7 @@
     {
       "id": "candidate:4ca03d6b6a240493",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2120,
+      "line": 2119,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6181,7 +6190,7 @@
     {
       "id": "candidate:3c4c41979d765ca1",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2133,
+      "line": 2132,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6194,7 +6203,7 @@
     {
       "id": "candidate:cb59b9c37d681fe9",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2232,
+      "line": 2231,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6207,7 +6216,7 @@
     {
       "id": "candidate:2014a5594cf5e606",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2260,
+      "line": 2259,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6220,7 +6229,7 @@
     {
       "id": "candidate:fdcb450d610b702f",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2261,
+      "line": 2260,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6233,7 +6242,7 @@
     {
       "id": "candidate:9c98e03e28243c0a",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2296,
+      "line": 2295,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6246,7 +6255,7 @@
     {
       "id": "candidate:fd9e4c7a854799b8",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2306,
+      "line": 2305,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6259,7 +6268,7 @@
     {
       "id": "candidate:0533f67cbea56662",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2321,
+      "line": 2320,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6324,7 +6333,7 @@
     {
       "id": "candidate:12bee9640c42b47e",
       "file": "src/main.tsx",
-      "line": 65,
+      "line": 69,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6859,7 +6868,7 @@
     {
       "id": "candidate:ad9f961036e789e1",
       "file": "src/PrivacyView.tsx",
-      "line": 95,
+      "line": 170,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6872,7 +6881,7 @@
     {
       "id": "candidate:bf55007e2c97f13c",
       "file": "src/PrivacyView.tsx",
-      "line": 175,
+      "line": 260,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6885,7 +6894,7 @@
     {
       "id": "candidate:1cb9fab54ff458cd",
       "file": "src/PrivacyView.tsx",
-      "line": 185,
+      "line": 272,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6898,7 +6907,7 @@
     {
       "id": "candidate:454608b48fa56dd1",
       "file": "src/PrivacyView.tsx",
-      "line": 198,
+      "line": 285,
       "element": "button",
       "classification": "definite",
       "evidence": [
