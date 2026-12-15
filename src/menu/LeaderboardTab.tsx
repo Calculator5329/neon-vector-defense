@@ -60,8 +60,8 @@ export function LeaderboardTab({
   const [localError, setLocalError] = useState(false);
   const fp = mode === 'freeplay';
   const board = boardId(map.id, diff.id, fp);
-  // Server rows carry the authenticated anonymous uid; the local uid fallback
-  // only covers browsers that read boards before anonymous sign-in has warmed.
+  // Server rows carry the authenticated anonymous uid. progress.uid only reads a
+  // device id an older build left behind; it never mints one.
   const myUid = cachedServerUid() ?? progress.uid;
   useEffect(() => {
     setMode(initialMode);
