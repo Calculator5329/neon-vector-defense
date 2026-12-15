@@ -839,6 +839,23 @@ describe('feedback callables', () => {
     assert.deepEqual(receipt, { accepted: false, reason: 'player-deleted' });
     assert.equal(await adminCollectionCount('feedback'), 0);
   });
+
+  test('a cosmetic bought while the player\'s data is being deleted is refused and grants nothing', async () => {
+    const user = signedInUser('grantdeleted');
+    const deletion = await callCallable<DeleteResult>('deleteMyData', {}, user);
+    assert.equal(deletion.ok, true, (deletion.errors ?? []).join('; '));
+    // a wallet that is still there while the marker is
+    await withAdminDb(async (db) => {
+      await setDoc(doc(db, `entitlements/${user.uid}`), { schemaVersion: 1, uid: user.uid, cosmeticIds: [], salvageBalance: 1000, salvageSpent: 0 });
+    });
+    const requestId = `req_${unique('grantdeleted')}`;
+    await assertCallableError(
+      () => callCallable('purchaseCosmeticEntitlement', { cosmeticId: 'palette-ember', requestId }, user),
+      'failed-precondition',
+    );
+    assert.equal(await adminDocData(`entitlements/${user.uid}/grants/${requestId}`), null);
+    assert.deepEqual((await adminDocData(`entitlements/${user.uid}`))?.cosmeticIds, []);
+  });
 });
 
 describe('verifyRun callable', () => {
