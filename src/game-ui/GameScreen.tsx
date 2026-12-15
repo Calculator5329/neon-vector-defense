@@ -56,7 +56,7 @@ import {
 } from '../game/gauntletProtocol';
 
 import { sfx, setMuted, isMuted, setMusic, isMusicOn, playBriefing, playSectorTheme } from '../game/sound';
-import { portal, SUPPORT_WIDGETS_ENABLED, type AdBreakResult, type AdBreakType } from '../game/portal';
+import { ANALYTICS_ENABLED, portal, SUPPORT_WIDGETS_ENABLED, type AdBreakResult, type AdBreakType } from '../game/portal';
 import DossierShare from '../DossierShare';
 import BotGhostHud from '../BotGhostHud';
 import Modal from '../Modal';
@@ -465,7 +465,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   }, [game, run]);
 
   const submitCheckpointNow = useCallback(async (reason: RunCheckpointReason) => {
-    if (PERF_MAP !== null || DEMO_MODE) return false;
+    if (!ANALYTICS_ENABLED || PERF_MAP !== null || DEMO_MODE) return false;
     const callsign = (progress.playerName.trim() || 'WARDEN').slice(0, 20);
     const doc = game.buildRunCheckpointDoc(callsign, progress.uid, TELEMETRY_BUILD, checkpointSeqRef.current++, reason);
     return submitRunCheckpoint(doc);
@@ -478,7 +478,8 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   }, [submitCheckpointNow]);
 
   const flushReplayStreamBoundary = useCallback(() => {
-    if (PERF_MAP !== null || DEMO_MODE || replayStreamBusyRef.current) return;
+    // The live replay mirror is not used by score verification, so portals skip it.
+    if (!ANALYTICS_ENABLED || PERF_MAP !== null || DEMO_MODE || replayStreamBusyRef.current) return;
     const chunk = game.recorder.buildReplayActionStreamChunk(replayStreamAckRef.current, replayStreamSeqRef.current);
     if (!chunk) return;
     replayStreamBusyRef.current = true;
@@ -631,10 +632,13 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
         widgetOpen: utilityWidgetOpen(),
         fps: qualRef.current.fps,
         enemyCount: game.enemies.length,
-        viewportW: window.innerWidth,
-        viewportH: window.innerHeight,
-        devicePixelRatio: window.devicePixelRatio,
-        userAgent: navigator.userAgent,
+        // device fields feed only run analytics, which portal builds omit
+        ...(ANALYTICS_ENABLED ? {
+          viewportW: window.innerWidth,
+          viewportH: window.innerHeight,
+          devicePixelRatio: window.devicePixelRatio,
+          userAgent: navigator.userAgent,
+        } : {}),
       });
       if (botRef.current) {
         botRef.current.act(game.time);
@@ -683,7 +687,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
           (game.phase === 'gameover' || game.phase === 'victory')) {
         loggedRunRef.current = true;
         void submitCheckpointNow('terminal');
-        logTelemetry({
+        if (ANALYTICS_ENABLED) logTelemetry({
           kind: game.phase, map: game.map.id, diff: game.diff.id,
           wave: game.wave, kills: game.totalKills, cash: Math.round(game.runStats.cashEarned),
           won: game.phase !== 'gameover', freeplay: game.freeplay, durationS: Math.round(game.time),
@@ -698,7 +702,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
           })(),
           abilities: game.runStats.abilitiesCast,
         });
-        void submitRunAnalytics(game.buildRunAnalyticsDoc(progress.playerName || 'WARDEN', progress.uid, TELEMETRY_BUILD));
+        sendRunAnalytics(game, progress.playerName || 'WARDEN');
         // credit the meta layer (XP/salvage/quests) — cosmetic only; reads engine values, never mutates the Game
         const reward = meta.creditRun(game.runId, {
           wave: game.wave, kills: game.totalKills, cashEarned: game.runStats.cashEarned,
@@ -1128,7 +1132,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       game.abandonRun('abort');
       if (PERF_MAP === null && !DEMO_MODE) {
         void submitCheckpointNow('abort');
-        void submitRunAnalytics(game.buildRunAnalyticsDoc(progress.playerName || 'WARDEN', progress.uid, TELEMETRY_BUILD));
+        sendRunAnalytics(game, progress.playerName || 'WARDEN');
       }
     }
     exitToMenu();
@@ -1208,7 +1212,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     if (!replay.ok) {
       game.freeplayState.lastCheckpointWave = prevCheckpoint;
       game.recorder.recordScoreSubmitResult(false);
-      void submitRunAnalytics(game.buildRunAnalyticsDoc(n, progress.uid, TELEMETRY_BUILD));
+      sendRunAnalytics(game, n);
       setCheckpointState('err');
       sfx.error();
       setTick((t) => t + 1);
@@ -1231,7 +1235,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       ? await submitDailyScore(meta.daily, scoreEntry)
       : await submitScore(boardId(map.id, diff.id, true), scoreEntry);
     game.recorder.recordScoreSubmitResult(ok);
-    void submitRunAnalytics(game.buildRunAnalyticsDoc(n, progress.uid, TELEMETRY_BUILD));
+    sendRunAnalytics(game, n);
     if (ok) {
       setCheckpointState('done');
       sfx.upgrade();
@@ -1862,6 +1866,13 @@ function AfterAction({ game }: { game: Game }) {
 }
 
 
+/** Private run analytics write. Portal builds compile it out (ANALYTICS_ENABLED),
+ *  which also keeps them from minting the local analytics id (progress.uid). */
+function sendRunAnalytics(game: Game, callsign: string): void {
+  if (!ANALYTICS_ENABLED) return;
+  void submitRunAnalytics(game.buildRunAnalyticsDoc(callsign, progress.uid, TELEMETRY_BUILD));
+}
+
 function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; map: GameMap; diff: DifficultyDef; gauntletProtocolRunIds?: string[] }) {
   const [name, setName] = useState(progress.playerName);
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'err'>('idle');
@@ -1938,7 +1949,7 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; 
     game.recorder.recordReplaySubmitResult(replay.ok);
     if (!replay.ok) {
       game.recorder.recordScoreSubmitResult(false);
-      void submitRunAnalytics(game.buildRunAnalyticsDoc(n, progress.uid, TELEMETRY_BUILD));
+      sendRunAnalytics(game, n);
       setState('err');
       sfx.error();
       return;
@@ -1968,7 +1979,7 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; 
       ? await submitDailyScore(dailyId, scoreEntry)
       : await submitScore(board, scoreEntry);
     game.recorder.recordScoreSubmitResult(ok);
-    void submitRunAnalytics(game.buildRunAnalyticsDoc(n, progress.uid, TELEMETRY_BUILD));
+    sendRunAnalytics(game, n);
     if (ok) {
       setTop(gauntletProtocolWeek
         ? await fetchGauntletProtocolTop(gauntletProtocolWeek)

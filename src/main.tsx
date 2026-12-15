@@ -9,17 +9,33 @@ import { loadRemoteBalance } from './game/balanceConfig';
 import { loadRemoteDailyOverride } from './game/dailyChallenge';
 import { loadRemoteWeeklyGauntlet, loadRemoteWeeklyOverride } from './game/weeklyChallenge';
 import { pruneStaleLocalData } from './game/localDataCleanup';
+import { needsAgeGate, onConsentChange } from './game/consent';
+import { IS_PORTAL_BUILD } from './game/portal';
+import { DEMO_MODE, PERF_MAP } from './appShared';
 
 // apply persisted accessibility prefs + cosmetic accent palette before first paint
 applyAccessibility();
 applyAccent();
 pruneStaleLocalData();
-// fetch remote balance overrides (fire-and-forget; identity fallback until it resolves)
-void loadRemoteBalance();
-// fetch today's optional Daily Challenge override; missing/offline falls back to computed seed
-void loadRemoteDailyOverride();
-void loadRemoteWeeklyOverride();
-void loadRemoteWeeklyGauntlet();
+
+// Remote balance and challenge overrides (fire-and-forget; built-in fallbacks until they
+// resolve). Nothing reaches Firebase, or writes its IndexedDB heartbeat, until the age
+// gate is answered; perf and demo runs skip the gate, so they load at once.
+function loadRemoteConfig(): void {
+  void loadRemoteBalance();
+  void loadRemoteDailyOverride();
+  void loadRemoteWeeklyOverride();
+  void loadRemoteWeeklyGauntlet();
+}
+if (!needsAgeGate() || PERF_MAP !== null || DEMO_MODE) {
+  loadRemoteConfig();
+} else {
+  const stop = onConsentChange(() => {
+    if (needsAgeGate()) return;
+    stop();
+    loadRemoteConfig();
+  });
+}
 
 // Top-level error boundary: in a sandboxed portal iframe a normally-safe API can throw
 // synchronously, and React 19 unmounts the whole tree on any render throw → blank screen,
@@ -72,7 +88,9 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Portal hosts serve and cache the build themselves, so portal builds register no
+// service worker and write no Cache Storage.
+if (!IS_PORTAL_BUILD && 'serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register(appUrl('sw.js')).catch((error) => {
       console.warn('Service worker registration failed', error);

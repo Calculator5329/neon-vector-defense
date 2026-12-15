@@ -35,6 +35,8 @@ const PORTAL = process.env.VITE_PORTAL === 'crazygames' || process.env.VITE_PORT
   ? process.env.VITE_PORTAL
   : 'none';
 
+const PORTAL_NO_ADMIN = '\0nvd-portal-no-admin';
+
 const BASE_CSP = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -84,6 +86,21 @@ export default defineConfig(async () => ({
       },
     },
     {
+      // App.tsx never routes a portal build to the admin console. Resolve its lazy
+      // import to an empty module so the dashboard and its admin-only Firestore
+      // readers stay out of the player upload.
+      name: 'nvd-portal-no-admin',
+      apply: 'build',
+      enforce: 'pre' as const,
+      resolveId(source, importer) {
+        if (PORTAL !== 'none' && source === './AdminDashboard' && importer?.endsWith('/src/App.tsx')) return PORTAL_NO_ADMIN;
+        return null;
+      },
+      load(id) {
+        return id === PORTAL_NO_ADMIN ? 'export default function AdminDashboard() { return null; }' : null;
+      },
+    },
+    {
       name: 'nvd-portal-csp',
       apply: 'build',
       generateBundle(_options, bundle) {
@@ -93,7 +110,8 @@ export default defineConfig(async () => ({
       writeBundle({ dir }) {
         if (PORTAL === 'none' || !dir) return;
         // Keep local admin reports and simulation exports out of player uploads.
-        for (const entry of ['art', 'audio', 'fonts', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'site.webmanifest', 'sw.js']) {
+        // Portal builds register no service worker, so sw.js is left out too.
+        for (const entry of ['art', 'audio', 'fonts', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'site.webmanifest']) {
           cpSync(join('public', entry), join(dir, entry), { recursive: true });
         }
       },

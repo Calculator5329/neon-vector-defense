@@ -95,3 +95,25 @@ export function ensureServerUid(): Promise<string | null> {
   }
   return signInPromise;
 }
+
+/**
+ * Forget the anonymous session persisted on this device (the privacy screen's
+ * delete). The account and anything already posted stay on the server. The auth
+ * SDK is loaded only when its IndexedDB store exists, so a player who never
+ * signed in gets no new storage from the delete itself.
+ */
+export async function forgetServerSession(): Promise<void> {
+  const hadUid = readCachedUid() !== null;
+  knownUid = null;
+  signInPromise = null;
+  try { localStorage.removeItem(CACHED_UID_KEY); } catch { /* storage blocked */ }
+  try {
+    const dbs = typeof indexedDB !== 'undefined' && indexedDB.databases ? await indexedDB.databases() : null;
+    const hasSession = dbs ? dbs.some((db) => db.name === 'firebaseLocalStorageDb') : hadUid;
+    if (!hasSession) return;
+    const { getAuth, signOut } = await import('firebase/auth');
+    await signOut(getAuth(app));
+  } catch (error) {
+    console.warn('Anonymous sign-out failed', error);
+  }
+}

@@ -1,7 +1,7 @@
 // Global leaderboards, feedback, and telemetry on Firestore.
 // Firebase web config is public by design; access control lives in firestore.rules.
 
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions, httpsCallable, type Functions, type HttpsCallableResult } from 'firebase/functions';
 import { app } from './firebaseClient';
 // The Firestore SDK (~88KB gzip) loads lazily on first data access — every
 // entry point below is already async, so each grabs { fs, db } on demand.
@@ -10,6 +10,7 @@ import { ensureServerUid } from './anonAuth';
 import { ALL_MAPS, DIFFICULTIES } from './maps';
 import { progress } from './storage';
 import { canSubmitScore, canWriteAnalytics } from './consent';
+import { ANALYTICS_ENABLED } from './portal';
 import { isSampledRun } from './writePolicy';
 import { sanitizeFirestoreData } from './firestoreSanitize';
 import { normalizeRunAnalyticsDoc, type NormalizedRunAnalytics } from './analyticsSchema';
@@ -268,7 +269,12 @@ function scorePayload(entry: ScoreEntry, serverUid: string): ScoreEntry {
 // Scores are written SERVER-SIDE by submitScore/submitDailyScore/submitWeeklyScore/submitGauntletScore Cloud Functions
 // (us-central1): they require a matching runs/{runId} replay, sanity-bound the claim,
 // and rate-limit per uid. Clients can no longer write boards directly (firestore.rules).
-const functions = getFunctions(app, 'us-central1');
+// The Functions client is created on first call, not at import: touching any Firebase
+// service makes the SDK write its heartbeat to IndexedDB, which must wait for the age gate.
+let functions: Functions | null = null;
+function callable<Req, Res>(name: string): (data: Req) => Promise<HttpsCallableResult<Res>> {
+  return (data) => httpsCallable<Req, Res>(functions ??= getFunctions(app, 'us-central1'), name)(data);
+}
 
 interface SubmitScoreResult {
   accepted: boolean;
@@ -327,21 +333,21 @@ function normalizeVerify(data: unknown, fallbackRunId = ''): RunVerifyRowStatus 
 }
 
 const callSubmitScore =
-  httpsCallable<{ board: string; entry: ScoreEntry }, SubmitScoreResult>(functions, 'submitScore');
+  callable<{ board: string; entry: ScoreEntry }, SubmitScoreResult>('submitScore');
 const callSubmitDailyScore =
-  httpsCallable<{ dailyId: string; entry: ScoreEntry }, SubmitScoreResult>(functions, 'submitDailyScore');
+  callable<{ dailyId: string; entry: ScoreEntry }, SubmitScoreResult>('submitDailyScore');
 const callSubmitWeeklyScore =
-  httpsCallable<{ weeklyId: string; entry: ScoreEntry }, SubmitScoreResult>(functions, 'submitWeeklyScore');
+  callable<{ weeklyId: string; entry: ScoreEntry }, SubmitScoreResult>('submitWeeklyScore');
 const callSubmitGauntletScore =
-  httpsCallable<{ week: string; entry: ScoreEntry }, SubmitScoreResult>(functions, 'submitGauntletScore');
+  callable<{ week: string; entry: ScoreEntry }, SubmitScoreResult>('submitGauntletScore');
 const callSubmitGauntletProtocolScore =
-  httpsCallable<{ week: string; entry: ScoreEntry; runIds: string[] }, SubmitScoreResult>(functions, 'submitGauntletProtocolScore');
+  callable<{ week: string; entry: ScoreEntry; runIds: string[] }, SubmitScoreResult>('submitGauntletProtocolScore');
 const callSubmitFeedback =
-  httpsCallable<{ uid: string; text: string; ctx: string }, SubmitFeedbackResult>(functions, 'submitFeedback');
+  callable<{ uid: string; text: string; ctx: string }, SubmitFeedbackResult>('submitFeedback');
 const callFetchFeedbackReplies =
-  httpsCallable<{ receipts: { id: string; token: string }[] }, FeedbackRepliesResult>(functions, 'fetchFeedbackReplies');
+  callable<{ receipts: { id: string; token: string }[] }, FeedbackRepliesResult>('fetchFeedbackReplies');
 const callVerifyRun =
-  httpsCallable<{ runId: string }, RunVerifyResult>(functions, 'verifyRun');
+  callable<{ runId: string }, RunVerifyResult>('verifyRun');
 
 export async function verifyRun(runId: string): Promise<RunVerifyResult> {
   if (!isValidRunId(runId)) return { runId, verdict: 'unverifiable', reason: 'invalid run id' };
@@ -645,7 +651,8 @@ export async function submitRunReplay(bundle: RunUploadBundle): Promise<RunRepla
     // stream exhausted maximum allowed queued writes") and time out the whole submit.
     const batch = fs.writeBatch(db);
     batch.set(fs.doc(db, 'replayOwners', serverUid, 'runs', run.runId), ownerDoc);
-    batch.set(fs.doc(db, 'replayStreams', serverUid, 'runs', run.runId), streamSealDoc, { merge: true });
+    // Seals the live replay mirror; portal builds never open one.
+    if (ANALYTICS_ENABLED) batch.set(fs.doc(db, 'replayStreams', serverUid, 'runs', run.runId), streamSealDoc, { merge: true });
     batch.set(fs.doc(db, 'runs', run.runId), run);
     for (const chunk of chunks) {
       batch.set(fs.doc(db, 'runs', run.runId, 'chunks', `c${chunk.chunk}`), chunk);

@@ -3,6 +3,7 @@ import { IS_PORTAL_BUILD } from './game/portal';
 import { useState } from 'react';
 import { consentState, setSell, gpcActive, resetConsent } from './game/consent';
 import { sfx } from './game/sound';
+import { cachedServerUid, forgetServerSession } from './game/anonAuth';
 
 /** /privacy route check, mirroring the admin pathname fork. */
 export function isPrivacyRoute(): boolean {
@@ -21,9 +22,19 @@ const LOCAL_KEYS = [
   'nvd-feedback-dismissed-v1',
 ];
 
+/** The keys above plus any other `nvd-` key, such as the per-account cosmetic
+ *  cache `nvd-entitlements-v1:<player id>`, so export and delete cover them all. */
+function localKeys(): string[] {
+  try {
+    return [...new Set([...LOCAL_KEYS, ...Object.keys(localStorage).filter((k) => k.startsWith('nvd-'))])];
+  } catch {
+    return LOCAL_KEYS;
+  }
+}
+
 function exportLocalData(): void {
   const dump: Record<string, unknown> = {};
-  for (const k of LOCAL_KEYS) {
+  for (const k of localKeys()) {
     try {
       const raw = localStorage.getItem(k);
       if (raw != null) dump[k] = JSON.parse(raw);
@@ -39,7 +50,7 @@ function exportLocalData(): void {
 }
 
 function clearLocalData(): void {
-  for (const k of LOCAL_KEYS) {
+  for (const k of localKeys()) {
     try { localStorage.removeItem(k); } catch { /* ignore */ }
   }
 }
@@ -50,6 +61,7 @@ export default function PrivacyView() {
   const [cleared, setCleared] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState('');
+  const [playerId] = useState(() => cachedServerUid() ?? '');
   const sold = state.sell === 'optout' || gpc;
 
   const toggleSell = () => {
@@ -69,6 +81,7 @@ export default function PrivacyView() {
     if (!confirm('Delete all the data this game stored on this device (progress, settings, callsign, privacy choices)? This cannot be undone.')) return;
     sfx.click();
     setDeleting(true);
+    await forgetServerSession();
     clearLocalData();
     resetConsent();
     setDeleting(false);
@@ -85,14 +98,22 @@ export default function PrivacyView() {
 
         {IS_PORTAL_BUILD ? <section>
           <h2>Playing on a portal</h2>
-          <p>This browser stores progress, settings, age choices and local IDs. The birth month
-            and year stay here. Players under 13 cannot post scores or request game ad breaks.</p>
-          <p>Google Firebase serves challenges, replays and rankings. It can receive network
-            information such as your IP address. For eligible players, the game uses anonymous
-            sign-in and saves replay actions, run IDs and progress needed to check scores.
-            Callsigns, submitted scores and replays can be public. Avoid real names.</p>
-          <p>Game analytics, AI help and feedback are off here. Your host receives loading
-            and play events and handles advertising under its own privacy policy.</p>
+          <p>Nothing is stored or sent before you answer the birth month and year question.</p>
+          <p><b>On this device:</b> your progress, settings, callsign and birth month and year.
+            The birth date never leaves this device; it only decides whether safe mode is on.</p>
+          <p><b>Game servers (Google Firebase):</b> to load game settings, challenges, leaderboards
+            and replays, your browser contacts Firebase, which receives your IP address and normal
+            browser request details. Firebase also keeps a small record on this device of the date
+            and its own version number.</p>
+          <p><b>Players 13 and older</b> who submit a score or buy a map theme are signed in
+            anonymously: a random player ID, no name or email. Submitting sends your callsign, the
+            score and the recorded moves of that run, which are kept to check the score. Callsigns,
+            scores and replays are public, so avoid real names.</p>
+          <p><b>Players under 13</b> are never signed in, cannot post scores, and get no game ad
+            breaks. The game saves nothing about them on its servers.</p>
+          <p>Game analytics, AI help and feedback are off in this version. Your portal receives
+            loading and play events through its own tools and handles advertising under its own
+            privacy policy.</p>
         </section> : <>
         <section>
           <h2>The short version</h2>
@@ -170,7 +191,7 @@ export default function PrivacyView() {
                 <div className="privacy-control-sub">
                   {cleared
                     ? 'Done — local data for this browser has been erased.'
-                    : IS_PORTAL_BUILD ? 'Erase local progress and settings. This does not erase server records.'
+                    : IS_PORTAL_BUILD ? 'Erase progress, settings, callsign and the anonymous player ID from this browser. Scores and replays already posted stay on the leaderboards.'
                     : 'Erase all local game data, including progress, rank, cosmetics, privacy choices, and private feedback reply receipts. For anonymous server-record deletion, send a request with the in-game feedback button.'}
                 </div>
               </div>
@@ -184,8 +205,10 @@ export default function PrivacyView() {
 
         <section>
           <h2>Contact</h2>
-          {IS_PORTAL_BUILD ? <p>For data requests, contact the portal’s support team and
-            identify the game as Lantern 7.</p> : <p>Use the in-game feedback button (✉) to reach the developer about anything, including a
+          {IS_PORTAL_BUILD ? <p>The developer, not the portal, holds posted scores and replays. To have
+            them removed, contact the portal's support team and ask for the Lantern 7 developer,
+            quoting your player ID: <code>{playerId || 'none (never signed in)'}</code>. Copy it before
+            you erase this browser's data.</p> : <p>Use the in-game feedback button (✉) to reach the developer about anything, including a
             data request.</p>}
         </section>
       </div>

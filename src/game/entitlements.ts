@@ -1,6 +1,8 @@
 // Cosmetic-only server entitlement cache. Never imported by simulation, score,
 // replay, tower, or bot paths.
-import { ensureServerUid } from './anonAuth';
+import { cachedServerUid, ensureServerUid } from './anonAuth';
+import { canSubmitScore } from './consent';
+import { IS_PORTAL_BUILD } from './portal';
 import { app } from './firebaseClient';
 import { firestore } from './firestoreLazy';
 
@@ -80,8 +82,15 @@ export function ownsEntitlement(cosmeticId: string, anonymousOfflineFallback = f
   return snapshot.source !== 'server' && anonymousOfflineFallback;
 }
 
+/** Server grants need an anonymous Firebase account, so under-13 and unanswered-gate
+ *  players never load them. Portal builds also wait until the player has signed in
+ *  for another reason (a score or a purchase) instead of signing in to view the tab. */
+function mayUseServerEntitlements(): boolean {
+  return canSubmitScore() && (!IS_PORTAL_BUILD || cachedServerUid() !== null);
+}
+
 export function loadEntitlements(): Promise<EntitlementSnapshot> {
-  if (DEMO_MODE) return Promise.resolve(snapshot);
+  if (DEMO_MODE || !mayUseServerEntitlements()) return Promise.resolve(snapshot);
   if (loadPromise) return loadPromise;
   loadPromise = (async () => {
     const uid = await ensureServerUid();
@@ -109,6 +118,7 @@ function requestId(): string {
 
 export async function purchaseEntitlement(cosmeticId: string): Promise<EntitlementSnapshot> {
   if (DEMO_MODE) throw new Error('demo-mode');
+  if (!canSubmitScore()) throw new Error('safe-mode');
   const uid = await ensureServerUid();
   if (!uid) throw new Error('auth-unavailable');
   const { getFunctions, httpsCallable } = await import('firebase/functions');

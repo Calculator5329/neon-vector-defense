@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { loadEntitlements, purchaseEntitlement, subscribeEntitlements } from '../game/entitlements';
 import { MAP_THEME_PACKS, ownsMapThemePack, type MapThemePack } from '../game/mapThemes';
 import { meta } from '../game/meta';
+import { canSubmitScore } from '../game/consent';
 
 export interface MapThemePickerProps { onChange?: (theme: MapThemePack) => void }
 
@@ -39,9 +40,10 @@ export function MapThemePicker({ onChange }: MapThemePickerProps) {
     <div aria-label="Map theme" role="group" data-testid="ui.map-theme-picker.root" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
       {MAP_THEME_PACKS.map((pack) => {
         const owned = ownsMapThemePack(pack);
-        const afford = meta.salvage >= pack.cost;
+        // purchases are server grants on an anonymous account, which safe mode never creates
+        const afford = meta.salvage >= pack.cost && canSubmitScore();
         const active = equipped === pack.id;
-        const label = owned ? `Equip ${pack.name} map theme` : afford ? `Buy ${pack.name} map theme for ${pack.cost} Salvage` : `${pack.name} needs ${pack.cost - meta.salvage} more Salvage`;
+        const label = owned ? `Equip ${pack.name} map theme` : afford ? `Buy ${pack.name} map theme for ${pack.cost} Salvage` : !canSubmitScore() ? `${pack.name} map theme is not available in safe mode` : `${pack.name} needs ${pack.cost - meta.salvage} more Salvage`;
         return (
           <button key={pack.id} type="button" aria-label={label} aria-pressed={active} disabled={purchasing !== null || (!owned && !afford)}
             onClick={() => void choose(pack)} data-testid={`ui.map-theme-picker.theme-${pack.id}`}

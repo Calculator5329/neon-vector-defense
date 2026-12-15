@@ -6,6 +6,7 @@
 // firestore.rules.
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { IS_PORTAL_BUILD } from './portal';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyAxKfk-rZAFLS7OeqCqIFEzNYKlv3tdrhs',
@@ -19,7 +20,9 @@ const viteEnv = (import.meta as ImportMeta & { env?: ImportMetaEnv }).env;
 const appCheckSiteKey = viteEnv?.VITE_FIREBASE_APPCHECK_SITE_KEY;
 const appCheckDebugToken = viteEnv?.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN;
 
-if (appCheckSiteKey) {
+// App Check loads Google reCAPTCHA Enterprise, a third-party script the portals do
+// not allow; portal builds leave it out.
+if (appCheckSiteKey && !IS_PORTAL_BUILD) {
   if (viteEnv?.DEV && appCheckDebugToken) {
     (globalThis as typeof globalThis & { FIREBASE_APPCHECK_DEBUG_TOKEN?: string }).FIREBASE_APPCHECK_DEBUG_TOKEN = appCheckDebugToken;
   }

@@ -38,6 +38,11 @@ export const PORTAL_ID: PortalId = requestedPortal === 'crazygames' || requested
 export const IS_PORTAL_BUILD = PORTAL_ID !== 'none';
 // Neither portal should mount the AI worker client or poll the feedback inbox.
 export const SUPPORT_WIDGETS_ENABLED = !IS_PORTAL_BUILD;
+// Portal builds send only what gameplay and the verified leaderboard need: no
+// telemetry, run analytics, checkpoints, live replay mirror or device fields.
+// Call sites test this constant so the bundler drops those writes from the
+// portal upload entirely.
+export const ANALYTICS_ENABLED = !IS_PORTAL_BUILD;
 
 type MaybePromise<T = void> = T | Promise<T>;
 

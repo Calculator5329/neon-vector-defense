@@ -1,6 +1,8 @@
 // Meta-progression persisted across sessions (localStorage).
 // The Archive is knowledge the Warden keeps; best waves are the service record.
 
+import { ANALYTICS_ENABLED } from './portal';
+
 const KEY = 'nvd-progress-v1';
 const DEMO_MODE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('demo') === '1';
 
@@ -250,8 +252,10 @@ export const progress = {
    *  analytics sampling and telemetry rows. NOT an auth token: server ownership
    *  is always the Firebase Anonymous Auth uid, never this value. Generated from
    *  crypto random when available (CodeQL: Math.random is not a security PRNG)
-   *  with a plain-random fallback for exotic environments. */
+   *  with a plain-random fallback for exotic environments. Portal builds carry no
+   *  analytics, so they never mint or store one and read it as ''. */
   get uid(): string {
+    if (!ANALYTICS_ENABLED) return '';
     const c = cache as unknown as { uid?: string };
     if (!c.uid) { c.uid = 'w_' + randomIdSuffix(); save(); }
     return c.uid;

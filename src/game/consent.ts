@@ -12,7 +12,7 @@
 //   privacy-conscious adult (opted out of sale / GPC on) can still post a verifiable score.
 //   under-13 => permanent restricted COPPA-safe path; 'unknown' => restricted until answered.
 
-import { IS_PORTAL_BUILD } from './portal';
+import { ANALYTICS_ENABLED } from './portal';
 
 const KEY = 'nvd-consent-v1';
 
@@ -139,7 +139,7 @@ export function consentTier(): ConsentTier {
 
 /** Gate for heavy analytics writes: runCheckpoints, runAnalytics, AND telemetry. */
 export function canWriteAnalytics(): boolean {
-  return !IS_PORTAL_BUILD && consentTier() === 'full';
+  return ANALYTICS_ENABLED && consentTier() === 'full';
 }
 
 /** Gate for posting to any public leaderboard, persisting a callsign, AND the run replay
