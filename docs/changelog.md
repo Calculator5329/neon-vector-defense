@@ -2,6 +2,30 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-14: portal bug-hunt fixes
+
+On Poki the portal build's own content security policy blocked Poki's ad
+stack (eight violations with the real SDK: doubleclick, the IMA loader,
+prebid and geo lookups), so no ad could play. Both portal builds now ship
+no meta CSP; the portal owns the frame and its policy. The real Poki and
+CrazyGames SDKs, run locally, now report zero violations. The hosted build's
+header CSP is unchanged.
+
+A browser that blocks storage in a cross-site iframe left a blank frame:
+the boot-time cleanup read `localStorage` outside a try and threw. It is now
+guarded, and both flavors reach the age gate and menu with storage throwing.
+
+Privacy and replay links pointed at the bare app directory and dropped the
+portal's query, which is a 404 on a bucket host and loses the `game_id`,
+`site_id` and other values the Poki loader reads. In portal builds those
+links now keep `index.html` and the query and change only their own keys.
+The privacy page's back button still needs a one-line caller change.
+
+Music kept playing in a hidden tab. Hiding the page now pauses the score and
+suspends the audio context, and returning restores only what was paused, so
+a player's or an ad break's mute stays. The test overrides the page's
+visibility; a real hidden tab was not measured.
+
 ## 2026-12-14: portal preparation
 
 Portal players could reach the paid helper and feedback inbox while the
