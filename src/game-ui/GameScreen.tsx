@@ -30,6 +30,7 @@ import {
   TELEMETRY_BUILD,
   type ScoreEntry,
 } from '../game/leaderboard';
+import { outcomeNotice, type ScoreSubmitOutcome } from '../game/scoreOutcome';
 import type { RunCheckpointReason, RunUploadBundle } from '../game/runTelemetry';
 import { buildAIHelpContext } from '../game/aiContext';
 import { appMetrics, METRIC_EVENTS } from '../game/metrics';
@@ -310,7 +311,10 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   const [sideOpen, setSideOpen] = useState(true);
   const [abortConfirm, setAbortConfirm] = useState(false);
   const [contractOpen, setContractOpen] = useState(false);
-  const [checkpointState, setCheckpointState] = useState<'idle' | 'busy' | 'done' | 'err'>('idle');
+  // 'err' offers RETRY BANK; 'closed' means the server answered and re-sending cannot help.
+  const [checkpointState, setCheckpointState] = useState<CheckpointState>('idle');
+  const [checkpointNotice, setCheckpointNotice] = useState('');
+  const bankBusyRef = useRef(false);
   const [metaReward, setMetaReward] = useState<RunMetaReward | null>(null);
   const [touchPreview, setTouchPreview] = useState<{ towerId: string; x: number; y: number } | null>(null);
   const [hostileReveal, setHostileReveal] = useState<EnemyDef | null>(null);
@@ -1137,7 +1141,9 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   };
 
   useEffect(() => {
-    if (checkpointState !== 'busy') setCheckpointState('idle');
+    if (checkpointState === 'busy') return;
+    setCheckpointState('idle');
+    setCheckpointNotice('');
   }, [game.wave]);
 
   const chooseContract = (id: FreeplayContractId) => {
@@ -1197,53 +1203,54 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   };
 
   const bankFreeplayCheckpoint = async () => {
-    if (!game.canBankFreeplay() || checkpointState === 'busy' || DEMO_MODE) return;
+    if (!game.canBankFreeplay() || bankBusyRef.current || DEMO_MODE) return;
+    bankBusyRef.current = true;
     const n = (progress.playerName.trim() || 'WARDEN').slice(0, 20);
     const prevCheckpoint = game.freeplayState.lastCheckpointWave;
     setCheckpointState('busy');
+    setCheckpointNotice('');
     game.markFreeplayCheckpoint();
-    await submitCheckpointNow('bank');
-    game.recorder.recordScoreSubmitAttempt(game.telemetryState());
-    const meta = game.freeplayMeta();
-    const replay = await submitRunReplay(game.buildRunUploadBundle(n, TELEMETRY_BUILD));
-    game.recorder.recordReplaySubmitResult(replay.ok);
-    if (!replay.ok) {
-      game.freeplayState.lastCheckpointWave = prevCheckpoint;
-      game.recorder.recordScoreSubmitResult(false);
+    try {
+      await submitCheckpointNow('bank');
+      game.recorder.recordScoreSubmitAttempt(game.telemetryState());
+      const meta = game.freeplayMeta();
+      const replay = await submitRunReplay(game.buildRunUploadBundle(n, TELEMETRY_BUILD));
+      game.recorder.recordReplaySubmitResult(replay.ok);
+      const scoreEntry = {
+        name: n,
+        cash: Math.round(game.runStats.cashEarned),
+        kills: game.totalKills,
+        wave: game.wave,
+        freeplay: true,
+        ts: Date.now(),
+        runId: replay.runId,
+        replayToken: replay.replayToken,
+        meta: meta.summary,
+        daily: meta.daily || undefined,
+        checkpoint: true,
+      };
+      const outcome: ScoreSubmitOutcome = !replay.ok
+        ? { kind: 'unreachable' }
+        : meta.daily
+          ? await submitDailyScore(meta.daily, scoreEntry)
+          : await submitScore(boardId(map.id, diff.id, true), scoreEntry);
+      game.recorder.recordScoreSubmitResult(outcome.kind === 'accepted');
       sendRunAnalytics(game, n);
-      setCheckpointState('err');
-      sfx.error();
+      const stopped = outcomeNotice(outcome);
+      if (!stopped) {
+        setCheckpointState('done');
+        sfx.upgrade();
+      } else {
+        // A held or rejected bank stays used: re-sending this wave gets the same answer.
+        if (stopped.retry) game.freeplayState.lastCheckpointWave = prevCheckpoint;
+        setCheckpointNotice(stopped.text);
+        setCheckpointState(stopped.retry ? 'err' : 'closed');
+        sfx.error();
+      }
       setTick((t) => t + 1);
-      return;
+    } finally {
+      bankBusyRef.current = false;
     }
-    const scoreEntry = {
-      name: n,
-      cash: Math.round(game.runStats.cashEarned),
-      kills: game.totalKills,
-      wave: game.wave,
-      freeplay: true,
-      ts: Date.now(),
-      runId: replay.runId,
-      replayToken: replay.replayToken,
-      meta: meta.summary,
-      daily: meta.daily || undefined,
-      checkpoint: true,
-    };
-    const outcome = meta.daily
-      ? await submitDailyScore(meta.daily, scoreEntry)
-      : await submitScore(boardId(map.id, diff.id, true), scoreEntry);
-    const ok = outcome.kind === 'accepted';
-    game.recorder.recordScoreSubmitResult(ok);
-    sendRunAnalytics(game, n);
-    if (ok) {
-      setCheckpointState('done');
-      sfx.upgrade();
-    } else {
-      game.freeplayState.lastCheckpointWave = prevCheckpoint;
-      setCheckpointState('err');
-      sfx.error();
-    }
-    setTick((t) => t + 1);
   };
 
   const displayedWaveLimit = activeGauntletRoute ? gauntletProtocolWaveCount(gauntletLeg) : activeDiff.waves;
@@ -1395,6 +1402,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
             <FreeplayBuildPanel
               game={game}
               checkpointState={checkpointState}
+              checkpointNotice={checkpointNotice}
               onAcceptRisk={acceptRisk}
               onDeclineRisk={declineRisk}
               onBank={bankFreeplayCheckpoint}
@@ -1527,15 +1535,20 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   );
 }
 
+type CheckpointState = 'idle' | 'busy' | 'done' | 'err' | 'closed';
+
 function FreeplayBuildPanel({
   game,
   checkpointState,
+  checkpointNotice,
   onAcceptRisk,
   onDeclineRisk,
   onBank,
 }: {
   game: Game;
-  checkpointState: 'idle' | 'busy' | 'done' | 'err';
+  checkpointState: CheckpointState;
+  /** Why the last bank did not post, shown in place of the bank hint. */
+  checkpointNotice: string;
   onAcceptRisk: (id: RiskWaveId) => void;
   onDeclineRisk: () => void;
   onBank: () => void;
@@ -1547,7 +1560,7 @@ function FreeplayBuildPanel({
   const meta = game.freeplayMeta();
   const risk = fp.riskOffer;
   const bankTarget = fp.daily ? 'DAILY' : 'FREEPLAY';
-  const bankLabel = checkpointState === 'busy' ? 'BANKING...' : checkpointState === 'done' ? 'BANKED' : checkpointState === 'err' ? 'RETRY BANK' : `BANK ${bankTarget} RECORD`;
+  const bankLabel = checkpointState === 'busy' ? 'VERIFYING…' : checkpointState === 'done' ? 'BANKED' : checkpointState === 'err' ? 'RETRY BANK' : checkpointState === 'closed' ? 'NOT BANKED' : `BANK ${bankTarget} RECORD`;
   if (collapsed) {
     return (
       <button className="freeplay-reopen" data-testid="game.freeplay.reopen" onClick={() => setCollapsed(false)} title="Show Freeplay Command">
@@ -1597,9 +1610,9 @@ function FreeplayBuildPanel({
         {bankLabel}
       </button>
       <div className="freeplay-bank-note">
-        {game.canBankFreeplay()
+        {checkpointNotice || (game.canBankFreeplay()
           ? `Bank wave ${game.wave} and keep playing.`
-          : `Next bank unlocks after wave ${fp.lastCheckpointWave}.`}
+          : `Next bank unlocks after wave ${fp.lastCheckpointWave}.`)}
       </div>
     </div>
   );
@@ -1883,10 +1896,21 @@ function sendRunAnalytics(game: Game, callsign: string): void {
 
 function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; map: GameMap; diff: DifficultyDef; gauntletProtocolRunIds?: string[] }) {
   const [name, setName] = useState(progress.playerName);
-  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'err'>('idle');
+  // 'err' offers RETRY; 'closed' means the server answered and re-sending cannot help.
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'err' | 'closed'>('idle');
+  const [notice, setNotice] = useState('');
   const [top, setTop] = useState<ScoreEntry[] | null>(null);
   const [dossier, setDossier] = useState<DossierInput | null>(null);
   const [sharedRunId, setSharedRunId] = useState<string | undefined>(undefined);
+  // The server can take minutes to verify. The player may leave meanwhile: the submit
+  // finishes on its own and leaves the gone screen alone, and a second click while
+  // one runs sends nothing.
+  const busyRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   const eligible = game.phase === 'victory' ||
     (game.phase === 'gameover' && (game.freeplay || game.isDailyChallenge || game.isGauntletChallenge));
   useEffect(() => {
@@ -1949,61 +1973,72 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; 
   }
 
   const submit = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await sendRun();
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  const sendRun = async () => {
     const n = (name.trim() || 'WARDEN').slice(0, 20);
     progress.playerName = n;
     setState('busy');
+    setNotice('');
     game.recorder.recordScoreSubmitAttempt(game.telemetryState());
     const replay = await submitRunReplay(game.buildRunUploadBundle(n, TELEMETRY_BUILD));
     game.recorder.recordReplaySubmitResult(replay.ok);
-    if (!replay.ok) {
-      game.recorder.recordScoreSubmitResult(false);
-      sendRunAnalytics(game, n);
-      setState('err');
+    const outcome: ScoreSubmitOutcome = !replay.ok ? { kind: 'unreachable' } : await (() => {
+      const scoreEntry = {
+        name: n,
+        cash: Math.round(game.runStats.cashEarned),
+        kills: game.totalKills,
+        wave: game.wave,
+        freeplay: game.freeplay,
+        ts: Date.now(),
+        runId: replay.runId,
+        replayToken: replay.replayToken,
+        meta: dailyMeta?.summary ?? freeplayMeta?.summary,
+        daily: dailyId || undefined,
+        weekly: weeklyId || undefined,
+        gauntlet: gauntletWeek || gauntletProtocolWeek || undefined,
+        checkpoint: false,
+      };
+      return gauntletProtocolWeek
+        ? submitGauntletProtocolScore(gauntletProtocolWeek, scoreEntry, gauntletProtocolRunIds ?? [game.runId])
+        : gauntletWeek
+          ? submitGauntletScore(gauntletWeek, scoreEntry)
+          : weeklyId
+            ? submitWeeklyScore(weeklyId, scoreEntry)
+            : dailyId
+              ? submitDailyScore(dailyId, scoreEntry)
+              : submitScore(board, scoreEntry);
+    })();
+    game.recorder.recordScoreSubmitResult(outcome.kind === 'accepted');
+    sendRunAnalytics(game, n);
+    if (!mountedRef.current) return;
+    const stopped = outcomeNotice(outcome);
+    if (stopped) {
+      setNotice(stopped.text);
+      setState(stopped.retry ? 'err' : 'closed');
       sfx.error();
       return;
     }
-    const scoreEntry = {
-      name: n,
-      cash: Math.round(game.runStats.cashEarned),
-      kills: game.totalKills,
-      wave: game.wave,
-      freeplay: game.freeplay,
-      ts: Date.now(),
-      runId: replay.runId,
-      replayToken: replay.replayToken,
-      meta: dailyMeta?.summary ?? freeplayMeta?.summary,
-      daily: dailyId || undefined,
-      weekly: weeklyId || undefined,
-      gauntlet: gauntletWeek || gauntletProtocolWeek || undefined,
-      checkpoint: false,
-    };
-    const outcome = gauntletProtocolWeek
-      ? await submitGauntletProtocolScore(gauntletProtocolWeek, scoreEntry, gauntletProtocolRunIds ?? [game.runId])
+    const rows = gauntletProtocolWeek
+      ? await fetchGauntletProtocolTop(gauntletProtocolWeek)
       : gauntletWeek
-      ? await submitGauntletScore(gauntletWeek, scoreEntry)
-      : weeklyId
-        ? await submitWeeklyScore(weeklyId, scoreEntry)
-        : dailyId
-      ? await submitDailyScore(dailyId, scoreEntry)
-      : await submitScore(board, scoreEntry);
-    const ok = outcome.kind === 'accepted';
-    game.recorder.recordScoreSubmitResult(ok);
-    sendRunAnalytics(game, n);
-    if (ok) {
-      setTop(gauntletProtocolWeek
-        ? await fetchGauntletProtocolTop(gauntletProtocolWeek)
-        : gauntletWeek
         ? await fetchGauntletTop(gauntletWeek)
         : weeklyId
           ? await fetchWeeklyTop(weeklyId)
-          : dailyId ? await fetchDailyTop(dailyId) : await fetchTop(board));
-      try { setDossier(buildDossierInputFromGame(game, n)); } catch (e) { console.warn('dossier build failed', e); }
-      setSharedRunId(replay.runId);
-      setState('done');
-      sfx.upgrade();
-    } else {
-      setState('err');
-    }
+          : dailyId ? await fetchDailyTop(dailyId) : await fetchTop(board);
+    if (!mountedRef.current) return;
+    setTop(rows);
+    try { setDossier(buildDossierInputFromGame(game, n)); } catch (e) { console.warn('dossier build failed', e); }
+    setSharedRunId(replay.runId);
+    setState('done');
+    sfx.upgrade();
   };
 
   return (
@@ -2016,16 +2051,21 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; 
             <span><b>Kills</b> {game.totalKills.toLocaleString()}</span>
             {(game.freeplay || game.isDailyChallenge) && <span><b>Wave</b> {game.wave}</span>}
           </div>
-          <div className="submit-row">
-            <input className="name-input" data-testid="game.debrief.callsign" maxLength={20} placeholder="CALLSIGN" aria-label="Leaderboard callsign"
-              value={name} onChange={(e) => setName(e.target.value)} />
-            <button className="start-btn small" data-testid="game.debrief.submit-score" disabled={state === 'busy'} onClick={submit}>
-              {state === 'busy' ? '…' : state === 'err' ? 'RETRY' : 'SUBMIT'}
-            </button>
-          </div>
-          <p className="submit-hint">Your callsign and score appear on the public {gauntletProtocolWeek ? 'gauntlet protocol' : gauntletWeek ? 'gauntlet' : weeklyId ? 'weekly' : dailyId ? 'daily' : 'global'} leaderboard.</p>
+          {state !== 'closed' && (
+            <div className="submit-row">
+              <input className="name-input" data-testid="game.debrief.callsign" maxLength={20} placeholder="CALLSIGN" aria-label="Leaderboard callsign"
+                value={name} onChange={(e) => setName(e.target.value)} />
+              <button className="start-btn small" data-testid="game.debrief.submit-score" disabled={state === 'busy'} onClick={submit}>
+                {state === 'busy' ? 'VERIFYING…' : state === 'err' ? 'RETRY' : 'SUBMIT'}
+              </button>
+            </div>
+          )}
+          {notice
+            ? <p className="submit-hint" role="status">{notice}</p>
+            : <p className="submit-hint">Your callsign and score appear on the public {gauntletProtocolWeek ? 'gauntlet protocol' : gauntletWeek ? 'gauntlet' : weeklyId ? 'weekly' : dailyId ? 'daily' : 'global'} leaderboard.</p>}
         </>
       )}
+
       {state === 'done' && (
         <p className="submit-hint success">Score uploaded. Current board snapshot:</p>
       )}
