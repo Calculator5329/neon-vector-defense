@@ -1719,13 +1719,12 @@ describe('deleting a player', () => {
 
   test('a player being erased is passed over for the next verified row', async () => {
     const [erased, next] = [runId('crownerased'), runId('crownnext')];
-    await seedReplayRun({ runId: erased, replayToken: `tok_${unique('crownerased')}` });
     await seedReplayRun({ runId: next, replayToken: `tok_${unique('crownnext')}` });
     const row = (uid: string, rid: string, wave: number) => ({
       name: 'CROWN', cash: 999, kills: 10, wave, freeplay: false, ts: isoWeekStartMs() - 3 * 86_400_000, uid, runId: rid, verify: 'verified',
     });
     await withAdminDb(async (db) => {
-      // Between the marker and the first erasure step, the row still reads as verified.
+      // Its replay is already gone; the row still reads as verified.
       await setDoc(doc(db, 'deletedPlayers/w_crownerased'), { schemaVersion: 1, expiresAt: new Date('9999-01-01T00:00:00Z') });
       await setDoc(doc(db, 'boards/orbital_easy/scores/crown-erased'), row('w_crownerased', erased, 999));
       await setDoc(doc(db, 'boards/orbital_easy/scores/crown-next'), row('w_crownnext', next, 998));
@@ -1907,6 +1906,20 @@ describe('self-service deleteMyData', () => {
     const top = await adminDocData('aggregates/globalTop');
     assert.deepEqual(((top?.campaign ?? []) as Array<{ uid?: string }>).map((row) => row.uid), [other.uid]);
     assert.equal(await authAccountExists(player), false);
+  });
+
+  test('asking again after a finished deletion does not open its marker again', async () => {
+    const uid = `w_${unique('twice')}`.slice(0, 40);
+    const expiry = async () => ((await adminDocData(`deletedPlayers/${uid}`))?.expiresAt as { toMillis(): number }).toMillis() - Date.now();
+    assert.equal((await callCallable<DeleteResult>('deleteMyData', { uid }, adminUser())).ok, true);
+    assert.ok(await expiry() <= 2 * 60 * 60_000);
+    // The second call cannot finish: a pointer names a replay nothing ties to this player.
+    const rid = runId('twice');
+    await seedReplayRun({ runId: rid, replayToken: `tok_${unique('twice')}` });
+    await withAdminDb(async (db) => { await setDoc(doc(db, `replayOwners/${uid}/runs/${rid}`), { schemaVersion: 1, uid, runId: rid, createdAt: 1 }); });
+    assert.equal((await callCallable<DeleteResult>('deleteMyData', { uid }, adminUser())).ok, false);
+    const left = await expiry();
+    assert.ok(left > 110 * 60_000 && left <= 2 * 60 * 60_000, `the marker runs out in two hours, not ${left} ms`);
   });
 
   test('a player cannot name another uid', async () => {

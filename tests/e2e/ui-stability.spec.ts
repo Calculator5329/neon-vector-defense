@@ -351,10 +351,10 @@ test.describe('UI stability guardrails', () => {
       expect.soft(abilities.x + abilities.width, `the last ability runs off screen at ${at}`).toBeLessThanOrEqual(width);
     }
 
-    // Closed, the panel leaves a button that covers neither, on a phone held sideways too.
+    // Closed, the panel leaves a button that covers neither, on a small phone held sideways too.
     // Dispatched, because the jump to wave 49 also opened an unlock card over the board.
     await page.getByTestId('game.freeplay.hide').dispatchEvent('click');
-    for (const [width, height] of [...sizes, [844, 390]]) {
+    for (const [width, height] of [...sizes, [844, 390], [667, 375]]) {
       await page.setViewportSize({ width, height });
       await settleLayout(page, 100);
       const { launch, abilities, reopen } = await captureRects(page, {

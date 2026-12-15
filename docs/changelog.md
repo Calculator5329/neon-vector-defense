@@ -13,6 +13,9 @@ it was done when the browser could not tell whether a player was signed in.
 - When the browser cannot check for a saved player, the privacy page says so
   and offers the retry. Changing the age answer never removes a player who was
   already there, because their deletion still needs it.
+- A delete always asks before it erases, also after a failed check, and shows a
+  player ID it recovered so it can be copied. Asking twice at once no longer
+  leaves the block in place after one of the two has finished.
 - Relics can be taken only between freeplay waves, as the game offers them, and
   freeplay boards rank only the standard contract, the one the game offers.
 - Challenge freeplay now says it cannot be posted, not that it stays on this

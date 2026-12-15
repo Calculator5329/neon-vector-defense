@@ -23,7 +23,7 @@ describe('deleting a player', () => {
   test('a clean deletion erases the rows without checking each one, and the account last', async () => {
     const log: string[] = [];
     assert.deepEqual(await runErasure(plan(log)), []);
-    assert.deepEqual(log, ['marker', 'rowRuns', 'telemetry', 'replays:r_row0000001', 'scoreRows:all', 'runAnalytics', 'finished', 'account']);
+    assert.deepEqual(log, ['marker', 'rowRuns', 'telemetry', 'replays:r_row0000001', 'scoreRows:all', 'runAnalytics', 'account', 'finished']);
   });
 
   test('when the marker cannot be written, nothing is erased', async () => {
@@ -47,6 +47,12 @@ describe('deleting a player', () => {
     assert.equal(log.includes('account'), false, 'the account stays so the player can retry');
     assert.equal(log.includes('finished'), false, 'the marker stays open until a retry finishes');
     assert.deepEqual(errors, ['runArtifacts: 1 replay left for operator review']);
+  });
+
+  test('an account that could not be deleted keeps the marker open', async () => {
+    const log: string[] = [];
+    assert.deepEqual(await runErasure(plan(log, { account: fail('unavailable') })), ['authAccount: unavailable']);
+    assert.equal(log.includes('finished'), false);
   });
 
   test('a replay that could not be deleted keeps every row', async () => {

@@ -22,8 +22,11 @@ export class LegReplayChain {
     this.posts = this.posts.then(async () => {
       while (this.queue.length > 0) {
         // A throw (the SDK did not load) is a failed upload too, or it would end the chain.
-        const sent = await this.upload(this.queue[0]).catch(() => ({ ok: false }));
-        if (!sent.ok) return false;
+        try {
+          if (!(await this.upload(this.queue[0])).ok) return false;
+        } catch {
+          return false;
+        }
         this.queue.shift();
       }
       return true;

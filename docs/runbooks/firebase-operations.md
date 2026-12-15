@@ -313,11 +313,12 @@ reloaded, and reloading is the advice for all of them:
 3. Never roll the rules back while tabs of the new hosting may be open: the
    old rules refuse the owner record the new client writes in its upload
    batch, which fails every upload.
-4. If the Functions must be rolled back anyway, roll `deleteMyData` back first
-   and by itself, wait 10 minutes, then the others, and only once every
-   deletion has finished and its marker has run out: no `deletedPlayers` doc
-   may have an `expiresAt` still to come (run `deleteMyData` again for a player
-   whose marker says 9999). The old score callables do
+4. If the Functions must be rolled back anyway, first finish every deletion
+   with the new `deleteMyData`: run it again for each player whose
+   `deletedPlayers` marker says 9999, since the old one cannot finish them.
+   Then roll `deleteMyData` back by itself, and wait 10 minutes. If a marker
+   says 9999 again, deploy the new one and repeat. Roll the others back only
+   when no marker has an `expiresAt` still to come: the old score callables do
    not know the marker or `deletionPending`. Take no player deletion
    until these Functions are back (the old `deleteMyData` does not know the
    owner records), re-verify nothing meanwhile, and never remove `runOwners` docs by hand: they are the record

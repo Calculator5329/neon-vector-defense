@@ -1,6 +1,6 @@
 import { appUrl } from './appUrl';
 import { IS_PORTAL_BUILD } from './game/portal';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { consentState, setSell, gpcActive, onConsentChange, resetConsent } from './game/consent';
 import { sfx } from './game/sound';
 import { cachedServerUid, forgetServerSession, savedServerUid, serverUidToDelete } from './game/anonAuth';
@@ -149,7 +149,10 @@ export default function PrivacyView() {
   // The server delete failed: nothing was erased, so the sign-in that can retry it stays.
   const [serverFailed, setServerFailed] = useState(false);
   const [notice, setNotice] = useState('');
+  const confirmed = useRef(false);
   const [playerId, setPlayerId] = useState(() => cachedServerUid() ?? '');
+  const [idUnreadable, setIdUnreadable] = useState(false);
+  const shownPlayerId = playerId || (idUnreadable ? 'could not be read' : 'none found in this browser');
   // No cached uid: a session saved on this device can still name the player.
   useEffect(() => {
     if (playerId) return;
@@ -184,21 +187,27 @@ export default function PrivacyView() {
   };
 
   // A signed-in player's server records go first: erasing the browser first would drop
-  // the only sign-in that can remove them. A retry after a failure skips the confirm.
+  // the only sign-in that can remove them. A retry of a delete the player confirmed
+  // skips the confirm; a check that failed before it does not.
   const doDelete = async () => {
     // A session saved on this device counts even when its uid was never cached.
     let signedIn: boolean;
     try {
-      signedIn = (await serverUidToDelete()) !== null;
+      const uid = await serverUidToDelete();
+      signedIn = uid !== null;
+      setIdUnreadable(false);
+      if (uid) setPlayerId(uid); // to copy, should the server delete fail
     } catch (error) {
       console.warn('Saved session check failed', error);
       setServerFailed(true);
-      setNotice('This browser could not check whether you have records on our servers, so nothing was erased. Try again, or erase this browser only.');
+      setIdUnreadable(true);
+      setNotice('This browser could not check whether you have records on our servers, so nothing was erased. Reload this page and try again, or erase this browser only.');
       return;
     }
-    if (!serverFailed && !confirm(signedIn
+    if (!confirmed.current && !confirm(signedIn
       ? `Delete your records on ${IS_PORTAL_BUILD ? "the game's" : 'our'} servers (posted scores, their replays${IS_PORTAL_BUILD ? '' : ', telemetry, run analytics and feedback'}) and everything this game stored in this browser (progress, settings, callsign, privacy choices)? This cannot be undone.`
       : 'Delete all the data this game stored on this device (progress, settings, callsign, privacy choices)? This cannot be undone.')) return;
+    confirmed.current = true;
     sfx.click();
     setDeleting(true);
     setNotice('');
@@ -368,9 +377,9 @@ export default function PrivacyView() {
           <h2>Contact</h2>
           {IS_PORTAL_BUILD ? <p>The developer, not the portal, holds posted scores and replays. The
             Delete button erases them. If it cannot, or you already erased only this browser,
-            {' '}{dataRequestChannel()}, quoting your player ID: <code>{playerId || 'none (never signed in)'}</code>. Copy it before you erase this
+            {' '}{dataRequestChannel()}, quoting your player ID: <code>{shownPlayerId}</code>. Copy it before you erase this
             browser's data.</p> : <>
-            <p>Your player ID: <code data-testid="privacy.page.player-id">{playerId || 'none (never signed in)'}</code></p>
+            <p>Your player ID: <code data-testid="privacy.page.player-id">{shownPlayerId}</code></p>
             <p>The Delete button erases the records tied to that ID from our servers. A replay the
               server cannot match to you by a second record is left for the developer to review. If the
               button cannot reach the servers and you erase only this browser, {dataRequestChannel()} quoting

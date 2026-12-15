@@ -59,3 +59,10 @@ test('an upload that throws counts as failed, and the retry still sends the leg'
   assert.equal(await chain.post(), true);
   assert.equal(chain.queue.length, 0);
 });
+
+test('an upload that throws before it returns a promise counts as failed too', async () => {
+  const chain = new LegReplayChain(() => { throw new Error('no bundle'); });
+  chain.queue.push(leg('leg-1'));
+  assert.equal(await chain.post(), false);
+  assert.equal(chain.queue.length, 1);
+});

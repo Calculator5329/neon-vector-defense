@@ -3487,7 +3487,7 @@ button, canvas, .tb-stat, .side-tabs, .ability-btn {
   .ability-btn { width: 46px; height: 46px; }
   .ability-btn .ability-icon { font-size: 19px; }
   .wave-btn { font-size: 13px; padding: 10px 18px; bottom: 62px; }
-  .coach-chip { bottom: 112px; max-width: min(440px, calc(100% - 16px)); }
+  .coach-chip { bottom: 128px; max-width: min(440px, calc(100% - 16px)); }
   .freeplay-build-panel {
     position: absolute;
     left: 10px;
@@ -3497,7 +3497,7 @@ button, canvas, .tb-stat, .side-tabs, .ability-btn {
     max-height: calc(100% - 20px);
     overflow-y: auto;
   }
-  .freeplay-reopen { left: 10px; bottom: 112px; }
+  .freeplay-reopen { left: 10px; bottom: 128px; }
   .replay-of-day-card { margin-bottom: 8px; }
   .menu-root {
     padding: 10px 34px 152px;

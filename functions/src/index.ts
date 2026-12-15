@@ -1420,36 +1420,36 @@ export const crownWeeklyGauntlet = onCall(
       .filter((row) => RUN_ID_RE.test(row.runId))
       .sort((a, b) => b.cash - a.cash || b.wave - a.wave || b.kills - a.kills);
     for (const champion of candidates) {
-      const runSnap = await db.doc(`runs/${champion.runId}`).get();
-      const run = runSnap.exists ? runSnap.data() as Record<string, unknown> : null;
-      const setup = (run?.setup ?? {}) as Record<string, unknown>;
-      const summary = (run?.summary ?? {}) as Record<string, unknown>;
-      const map = String(summary.map ?? setup.map ?? '');
-      const diff = String(summary.diff ?? setup.diff ?? '');
-      const seed = Math.floor(n(setup.seed, -1));
-      if (!VALID_MAPS.has(map) || !VALID_DIFFS.has(diff) || seed < 0) {
-        return { published: false, reason: 'champion-replay-missing-setup' };
-      }
-      const gauntlet = {
-        week,
-        runId: champion.runId,
-        callsign: champion.callsign,
-        map,
-        diff,
-        seed: seed >>> 0,
-        wave: champion.wave,
-        kills: champion.kills,
-      };
       // Read again with the write: the row may have been held, or its player erased,
-      // since the query. config/* is publicly readable, so the doc names no operator.
-      const published = await db.runTransaction(async (tx) => {
+      // since the query. A run doc can be gone for that reason, so eligibility comes first.
+      const result = await db.runTransaction(async (tx) => {
         const row = await tx.get(champion.ref);
-        if (row.get('verify') !== 'verified' || row.get('deletionPending') === true) return false;
-        if (validUid(champion.uid) && await playerDeleted(champion.uid, tx)) return false;
+        if (row.get('verify') !== 'verified' || row.get('deletionPending') === true) return null;
+        if (validUid(champion.uid) && await playerDeleted(champion.uid, tx)) return null;
+        const run = (await tx.get(db.doc(`runs/${champion.runId}`))).data() as Record<string, unknown> | undefined;
+        const setup = (run?.setup ?? {}) as Record<string, unknown>;
+        const summary = (run?.summary ?? {}) as Record<string, unknown>;
+        const map = String(summary.map ?? setup.map ?? '');
+        const diff = String(summary.diff ?? setup.diff ?? '');
+        const seed = Math.floor(n(setup.seed, -1));
+        if (!VALID_MAPS.has(map) || !VALID_DIFFS.has(diff) || seed < 0) {
+          return { published: false, reason: 'champion-replay-missing-setup' };
+        }
+        const gauntlet = {
+          week,
+          runId: champion.runId,
+          callsign: champion.callsign,
+          map,
+          diff,
+          seed: seed >>> 0,
+          wave: champion.wave,
+          kills: champion.kills,
+        };
+        // config/* is publicly readable, so the doc names no operator.
         tx.set(db.doc('config/weeklyGauntlet'), { ...gauntlet, crownedAt: Date.now(), source: 'callable' }, { merge: false });
-        return true;
+        return { published: true, gauntlet };
       });
-      if (published) return { published: true, gauntlet };
+      if (result) return result;
     }
     return { published: false, reason: 'no-verified-campaign-row' };
   },
@@ -1678,11 +1678,17 @@ export const deleteMyData = onCall(
     };
     const errors = await runErasure({
       marker: async () => {
-        await db.doc(`${DELETED_PLAYERS}/${uid}`).set({
-          schemaVersion: 1,
-          deletedAt: FieldValue.serverTimestamp(),
-          expiresAt: DELETION_OPEN,
-        }, { merge: false });
+        // A deletion that finished a moment ago, perhaps while this call was starting,
+        // left nothing to erase: its marker keeps its end, or a failure here would
+        // hold the player's ID with no account left to retry from.
+        await db.runTransaction(async (tx) => {
+          if (await playerDeleted(uid, tx)) return;
+          tx.set(db.doc(`${DELETED_PLAYERS}/${uid}`), {
+            schemaVersion: 1,
+            deletedAt: FieldValue.serverTimestamp(),
+            expiresAt: DELETION_OPEN,
+          }, { merge: false });
+        });
       },
       rowRuns: () => collectScoreRowRunIds(uid),
       first: [
@@ -1736,10 +1742,13 @@ export const deleteMyData = onCall(
           },
         },
       ],
-      finished: async () => {
-        await db.doc(`${DELETED_PLAYERS}/${uid}`).update({ expiresAt: Timestamp.fromMillis(Date.now() + DELETION_MARKER_TTL_MS) });
-      },
       account: async () => { deleted.authAccounts = await deleteAnonymousAuthAccount(uid); },
+      finished: async () => {
+        await db.doc(`${DELETED_PLAYERS}/${uid}`).set({
+          schemaVersion: 1,
+          expiresAt: Timestamp.fromMillis(Date.now() + DELETION_MARKER_TTL_MS),
+        }, { merge: true });
+      },
     });
 
     return errors.length ? { ok: false, uid, deleted, errors } : { ok: true, uid, deleted };

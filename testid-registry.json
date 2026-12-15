@@ -3,7 +3,7 @@
   "predicateVersion": 4,
   "grammar": "area.component.element[.qualifier]",
   "generatedFrom": "src/**/*.{tsx,jsx} and journeys/manifest.json",
-  "sourceDigest": "sha256:8134be221514b42b889ddfd6272c12fac1aeba562a6596e18d75e21c8aea336e",
+  "sourceDigest": "sha256:ecd095e5e31149a3b6befe4fad1d49826e773fa22d216f5a8fa97bf5e8bcf42a",
   "journeyCoverage": {
     "controlPath": 3,
     "urlPath": 1
@@ -3150,7 +3150,7 @@
     {
       "id": "privacy.controls.delete",
       "file": "src/PrivacyView.tsx",
-      "line": 350,
+      "line": 359,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3161,7 +3161,7 @@
     {
       "id": "privacy.controls.delete-local",
       "file": "src/PrivacyView.tsx",
-      "line": 360,
+      "line": 369,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3172,7 +3172,7 @@
     {
       "id": "privacy.controls.export",
       "file": "src/PrivacyView.tsx",
-      "line": 337,
+      "line": 346,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3183,7 +3183,7 @@
     {
       "id": "privacy.controls.opt-out",
       "file": "src/PrivacyView.tsx",
-      "line": 324,
+      "line": 333,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3194,7 +3194,7 @@
     {
       "id": "privacy.page.back",
       "file": "src/PrivacyView.tsx",
-      "line": 226,
+      "line": 235,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3205,7 +3205,7 @@
     {
       "id": "privacy.page.player-id",
       "file": "src/PrivacyView.tsx",
-      "line": 373,
+      "line": 382,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "code",
@@ -6977,7 +6977,7 @@
     {
       "id": "candidate:ad9f961036e789e1",
       "file": "src/PrivacyView.tsx",
-      "line": 226,
+      "line": 235,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6990,7 +6990,7 @@
     {
       "id": "candidate:bf55007e2c97f13c",
       "file": "src/PrivacyView.tsx",
-      "line": 324,
+      "line": 333,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7003,7 +7003,7 @@
     {
       "id": "candidate:1cb9fab54ff458cd",
       "file": "src/PrivacyView.tsx",
-      "line": 337,
+      "line": 346,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7016,7 +7016,7 @@
     {
       "id": "candidate:454608b48fa56dd1",
       "file": "src/PrivacyView.tsx",
-      "line": 350,
+      "line": 359,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7029,7 +7029,7 @@
     {
       "id": "candidate:04b1d5eeb4d2a11c",
       "file": "src/PrivacyView.tsx",
-      "line": 360,
+      "line": 369,
       "element": "button",
       "classification": "definite",
       "evidence": [

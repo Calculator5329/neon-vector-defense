@@ -256,3 +256,34 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   expect.soft(afterDelete.serviceWorkers, 'delete unregisters the service worker').toBe(0);
   await adultContext.close();
 });
+
+test('a delete that could not check for a saved player still asks before it erases', async ({ page }) => {
+  test.skip(PREVIEW || !!process.env.VITE_PORTAL, 'stands in for the dev server module of the auth SDK');
+  test.skip(test.info().project.name.includes('mobile'), 'one desktop check covers it');
+  await recordNetwork(page.context(), { name: 'privacy' });
+  // No cached player ID, a browser that cannot list its databases, and an SDK that fails to
+  // read the session once, then restores it.
+  await page.addInitScript(() => { Object.defineProperty(indexedDB, 'databases', { value: undefined }); });
+  await page.route(/firebase_auth\.js/, (route) => route.fulfill({ contentType: 'text/javascript', body: `
+    let reads = 0;
+    export const getAuth = () => ({});
+    export const onAuthStateChanged = (auth, next, fail) => {
+      setTimeout(() => (++reads === 1 ? fail(new Error('session read failed')) : next({ uid: '${UID}' })));
+      return () => {};
+    };` }));
+  await page.goto('/?view=privacy');
+  await page.evaluate(() => localStorage.setItem('nvd-progress-v1', '{"kept":true}'));
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => { asked.push(dialog.message()); void dialog.dismiss(); });
+
+  await page.getByTestId('privacy.controls.delete').click();
+  await expect(page.getByRole('status')).toContainText('nothing was erased');
+  await expect(page.getByTestId('privacy.page.player-id')).toHaveText('could not be read');
+
+  await page.getByTestId('privacy.controls.delete').click();
+  await expect.poll(() => asked.length, { message: 'the retry asks first' }).toBe(1);
+  expect(asked[0]).toContain('Delete your records on our servers');
+  await expect(page.getByTestId('privacy.page.player-id'), 'the recovered ID is there to copy').toHaveText(UID);
+  await expect(page.getByTestId('privacy.controls.delete')).not.toHaveText('DELETED');
+  expect(await page.evaluate(() => localStorage.getItem('nvd-progress-v1')), 'a declined delete erases nothing').toBe('{"kept":true}');
+});
