@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { GLOBAL_TOP_CAP, mergeGlobalTopRows, type GlobalTopRow } from '../../functions/src/aggregateHelpers';
+import { GLOBAL_TOP_CAP, mergeGlobalTopRows, strongestRowPerBoard, type GlobalTopRow } from '../../functions/src/aggregateHelpers';
 
 function row(patch: Partial<GlobalTopRow> = {}): GlobalTopRow {
   return {
@@ -40,6 +40,14 @@ describe('global-top aggregate merge', () => {
     const merged = mergeGlobalTopRows([first], upgraded);
     assert.equal(merged.length, 1);
     assert.equal(merged[0].cash, 500);
+  });
+
+  test('a verified run enters with its strongest checkpoint, whatever order its rows arrive in', () => {
+    const fp = { freeplay: true, board: 'orbital_easy_fp' };
+    const rows = [row({ ...fp, wave: 100 }), row({ ...fp, wave: 53 }), row({ ...fp, wave: 80 })];
+    let merged: GlobalTopRow[] = [];
+    for (const entry of strongestRowPerBoard(rows)) merged = mergeGlobalTopRows(merged, entry);
+    assert.deepEqual(merged.map((r) => r.wave), [100]);
   });
 
   test('caps the list length', () => {

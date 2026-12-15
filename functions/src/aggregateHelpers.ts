@@ -32,10 +32,31 @@ export const GLOBAL_TOP_CAP = 20;
  * list length.
  */
 export function mergeGlobalTopRows(rows: GlobalTopRow[], entry: GlobalTopRow, cap = GLOBAL_TOP_CAP): GlobalTopRow[] {
-  const sortField: 'cash' | 'wave' = entry.freeplay ? 'wave' : 'cash';
-  const keyOf = (r: GlobalTopRow) => `${r.uid}|${r.board}|${r.runId}`;
-  const kept = rows.filter((r) => keyOf(r) !== keyOf(entry));
+  const kept = rows.filter((r) => rowKey(r) !== rowKey(entry));
   kept.push(entry);
-  kept.sort((a, b) => (b[sortField] - a[sortField]) || (b.kills - a.kills) || (b.ts - a.ts));
+  kept.sort(rankOrder(entry.freeplay));
   return kept.slice(0, cap);
+}
+
+/**
+ * A run can hold several rows on one board (each freeplay checkpoint is its own
+ * row) and the merge keeps one per (uid, board, runId), last write winning. When
+ * a verdict publishes a whole run, feed the merge only each board's strongest
+ * row, so query order can never let an earlier checkpoint replace a later one.
+ */
+export function strongestRowPerBoard(rows: GlobalTopRow[]): GlobalTopRow[] {
+  const best = new Map<string, GlobalTopRow>();
+  for (const row of rows) {
+    const held = best.get(rowKey(row));
+    if (!held || rankOrder(row.freeplay)(row, held) < 0) best.set(rowKey(row), row);
+  }
+  return [...best.values()];
+}
+
+const rowKey = (r: GlobalTopRow) => `${r.uid}|${r.board}|${r.runId}`;
+
+/** Descending rank: the mode's field (campaign=cash, freeplay=wave), then kills, then recency. */
+function rankOrder(freeplay: boolean): (a: GlobalTopRow, b: GlobalTopRow) => number {
+  const field: 'cash' | 'wave' = freeplay ? 'wave' : 'cash';
+  return (a, b) => (b[field] - a[field]) || (b.kills - a.kills) || (b.ts - a.ts);
 }

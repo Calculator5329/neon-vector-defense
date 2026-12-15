@@ -43,7 +43,10 @@ rows: divergent or unverifiable pulls the run from its boards and the global
 top, and verified restores a held row. A re-simulation costs about 77 to
 229 ms of CPU per submit (`docs/store/cost.md`). Unverifiable runs stay hidden
 too, because a forger can choose that verdict (bad action data with a valid
-hash, a stale balance version).
+hash, a stale balance version). When a verdict publishes a whole freeplay run,
+only each board's strongest checkpoint enters the global top. Before, query
+order decided, so wave 80 could replace wave 100 (a unit test failed that
+way).
 
 ## 2026-12-15: Daily Challenge and sector 13-16 replays pass the rules again
 
