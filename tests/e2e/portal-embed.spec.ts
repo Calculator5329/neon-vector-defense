@@ -221,16 +221,25 @@ async function launchRun(frame: Frame) {
   await launchWave.click();
 }
 
+/** Firebase is unreachable in the embed, so both boards must show their error state, not "no records". */
+async function expectLeaderboardOffline(frame: Frame) {
+  await frame.getByTestId('menu.tabs.leaderboard').click();
+  await expect(frame.getByText('Leaderboard uplink failed - check your connection and try again.')).toBeVisible({ timeout: 20_000 });
+  await expect(frame.getByText('Could not load this sector board. Try again in a moment.')).toBeVisible();
+  await frame.getByTestId('menu.tabs.deploy').click();
+}
+
 async function abortRun(frame: Frame) {
   const abort = frame.getByTestId('game.hud.abort');
   await abort.click();
   if ((await abort.getAttribute('aria-label')) === 'Confirm abort run') await abort.click();
 }
 
-test('poki journey: a stuck ad hands control back fast and a break ending in portrait stays paused', async ({ page }) => {
+test('poki journey: offline leaderboard errors, a stuck ad hands control back fast and a break ending in portrait stays paused', async ({ page }) => {
   test.setTimeout(90_000);
   const frame = await embed(page, 'poki');
   await passAgeGate(frame);
+  await expectLeaderboardOffline(frame);
   await launchRun(frame);
   const pause = frame.getByTestId('game.hud.pause');
   // Poki shows its break on the way back into play.
@@ -263,7 +272,7 @@ test('poki journey: a stuck ad hands control back fast and a break ending in por
   await expect.poll(async () => (await sdkCalls(frame)).at(-1)).toBe('gameplayStart');
 });
 
-test('crazygames journey: back keeps the portal query, a stuck or failing ad returns to the menu fast', async ({ page }) => {
+test('crazygames journey: back keeps the portal query, offline leaderboard errors, a stuck or failing ad returns to the menu fast', async ({ page }) => {
   test.setTimeout(90_000);
   const frame = await embed(page, 'crazygames');
   await frame.getByTestId('app.age-gate.privacy-link').click();
@@ -271,6 +280,7 @@ test('crazygames journey: back keeps the portal query, a stuck or failing ad ret
   await expect(frame.getByTestId('app.age-gate.birth-month')).toBeVisible();
   expectPortalQuery(frame.url(), null);
   await passAgeGate(frame);
+  await expectLeaderboardOffline(frame);
 
   // CrazyGames shows its break on the way back to the menu.
   for (const [mode, budget] of [['never', 6_000], ['reject', 2_000]] as const) {

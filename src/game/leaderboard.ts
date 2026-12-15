@@ -966,6 +966,9 @@ async function readTop(board: string, limit = 10): Promise<ScoreEntry[]> {
   const { fs, db } = await firestore();
   const q = fs.query(fs.collection(db, 'boards', board, 'scores'), fs.orderBy(sortField, 'desc'), fs.limit(fetchLimit));
   const snap = await withTimeout(fs.getDocs(q));
+  // Offline, Firestore answers a query from its empty cache instead of failing. That is
+  // an unreachable board, not an empty one: throw so callers show the error, uncached.
+  if (snap.metadata.fromCache && snap.empty) throw new Error('board-offline');
   const rows = snap.docs.map((d) => {
     const data = d.data() as Partial<ScoreEntry>;
     return {
