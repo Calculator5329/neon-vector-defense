@@ -1,4 +1,5 @@
 import type { RunEvent } from './runTelemetry';
+import type { Vec } from './types';
 
 export const REPLAY_ACTION_CODEC = 'r3';
 
@@ -190,8 +191,8 @@ export function decodeReplayActions(pack: ReplayActionPack | null | undefined, t
         if (towerIdx == null || towerUid == null || x == null || y == null) return events;
         event.towerId = towerIds[towerIdx] ?? '';
         event.towerUid = towerUid;
-        event.x = uintToSigned(x) / 10;
-        event.y = uintToSigned(y) / 10;
+        event.x = uintToSigned(x) / POS_SCALE;
+        event.y = uintToSigned(y) / POS_SCALE;
         break;
       }
       case 'tower_upgrade': {
@@ -228,8 +229,8 @@ export function decodeReplayActions(pack: ReplayActionPack | null | undefined, t
         if (hasPos) {
           const x = read(); const y = read();
           if (x == null || y == null) return events;
-          event.x = uintToSigned(x) / 10;
-          event.y = uintToSigned(y) / 10;
+          event.x = uintToSigned(x) / POS_SCALE;
+          event.y = uintToSigned(y) / POS_SCALE;
         }
         break;
       }
@@ -237,8 +238,8 @@ export function decodeReplayActions(pack: ReplayActionPack | null | undefined, t
         const kind = read(); const x = read(); const y = read();
         if (kind == null || x == null || y == null) return events;
         event.kind = PICKUPS[kind] ?? PICKUPS[0];
-        event.x = uintToSigned(x) / 10;
-        event.y = uintToSigned(y) / 10;
+        event.x = uintToSigned(x) / POS_SCALE;
+        event.y = uintToSigned(y) / POS_SCALE;
         break;
       }
       case 'freeplay_enter': {
@@ -272,8 +273,8 @@ export function decodeReplayActions(pack: ReplayActionPack | null | undefined, t
       case 'bonus_shot': {
         const x = read(); const y = read(); const targetId = read();
         if (x == null || y == null || targetId == null) return events;
-        event.x = uintToSigned(x) / 10;
-        event.y = uintToSigned(y) / 10;
+        event.x = uintToSigned(x) / POS_SCALE;
+        event.y = uintToSigned(y) / POS_SCALE;
         event.targetId = targetId - 1;
         break;
       }
@@ -338,8 +339,8 @@ function normalizeActionEvent(event: RunEvent): RunEvent {
     case 'tower_place':
       out.towerId = str(event.towerId);
       out.towerUid = cleanInt(event.towerUid);
-      out.x = pos(event.x) / 10;
-      out.y = pos(event.y) / 10;
+      out.x = pos(event.x) / POS_SCALE;
+      out.y = pos(event.y) / POS_SCALE;
       break;
     case 'tower_upgrade':
       out.towerUid = cleanInt(event.towerUid);
@@ -359,14 +360,14 @@ function normalizeActionEvent(event: RunEvent): RunEvent {
     case 'ability_cast':
       out.abilityId = ABILITIES[enumCode(ABILITIES, str(event.abilityId))];
       if (typeof event.x === 'number' && typeof event.y === 'number') {
-        out.x = pos(event.x) / 10;
-        out.y = pos(event.y) / 10;
+        out.x = pos(event.x) / POS_SCALE;
+        out.y = pos(event.y) / POS_SCALE;
       }
       break;
     case 'pickup_collect':
       out.kind = PICKUPS[enumCode(PICKUPS, str(event.kind))];
-      out.x = pos(event.x) / 10;
-      out.y = pos(event.y) / 10;
+      out.x = pos(event.x) / POS_SCALE;
+      out.y = pos(event.y) / POS_SCALE;
       break;
     case 'freeplay_enter':
       out.contractId = CONTRACTS[enumCode(CONTRACTS, str(event.contractId) || 'standard')];
@@ -385,8 +386,8 @@ function normalizeActionEvent(event: RunEvent): RunEvent {
     case 'bonus_skip':
       break;
     case 'bonus_shot':
-      out.x = pos(event.x) / 10;
-      out.y = pos(event.y) / 10;
+      out.x = pos(event.x) / POS_SCALE;
+      out.y = pos(event.y) / POS_SCALE;
       out.targetId = typeof event.targetId === 'number' && event.targetId >= 0 ? Math.floor(event.targetId) : -1;
       break;
     case 'run_end':
@@ -444,8 +445,20 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** Stored position resolution: r3 keeps every coordinate as an integer count of 0.1 px. */
+const POS_SCALE = 10;
+
+/** Position as the r3 codec stores it, in 0.1 px units; non-finite input stores as 0. */
 function pos(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 10) : 0;
+  return typeof value === 'number' && Number.isFinite(value) ? Math.round(value * POS_SCALE) : 0;
+}
+
+/** A player-supplied position at exactly the precision the replay stores. The engine
+ *  passes every positional input (placement, strike, pickup click, bonus shot)
+ *  through this before acting on it, so live play and re-simulation consume
+ *  bit-identical values: the decoded event yields the same double. Idempotent. */
+export function quantizeReplayPos(p: Vec): Vec {
+  return { x: pos(p.x) / POS_SCALE, y: pos(p.y) / POS_SCALE };
 }
 
 function signedToUInt(value: number): number {

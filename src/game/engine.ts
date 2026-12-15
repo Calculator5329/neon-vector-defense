@@ -36,6 +36,7 @@ import {
   type RunTelemetryState,
   type RunUploadBundle,
 } from './runTelemetry';
+import { quantizeReplayPos } from './replayCodec';
 import { appMetrics, METRIC_EVENTS } from './metrics';
 import {
   applyMutatorsToWave,
@@ -290,8 +291,9 @@ export class Game {
     return true;
   }
 
-  shootBonusTarget(pos: Vec): number | null {
+  shootBonusTarget(click: Vec): number | null {
     if (!this.bonusRound || this.bonusRound.remaining <= 0) return null;
+    const pos = quantizeReplayPos(click);
     const target = this.bonusRound.targets.find((item) => Math.hypot(item.x - pos.x, item.y - pos.y) <= BONUS_TARGET_RADIUS);
     if (target) {
       this.bonusRound.targets = this.bonusRound.targets.filter((item) => item !== target);
@@ -299,8 +301,8 @@ export class Game {
       this.runStats.bonusSalvage += BONUS_SALVAGE_PER_HIT;
     }
     this.recorder.recordBonusAction(this.telemetryState(), 'bonus_shot', {
-      x: Math.round(pos.x * 10) / 10,
-      y: Math.round(pos.y * 10) / 10,
+      x: pos.x,
+      y: pos.y,
       targetId: target?.id ?? -1,
     });
     if (this.bonusRound.targets.length === 0) this.bonusRound.remaining = 0;
@@ -804,7 +806,9 @@ export class Game {
 
   // ---------- placement ----------
 
-  placementBlockReason(pos: Vec): string | null {
+  placementBlockReason(at: Vec): string | null {
+    // the same quantized spot placeTower would build on, so the preview never disagrees
+    const pos = quantizeReplayPos(at);
     if (pos.x < TOWER_R || pos.y < TOWER_R || pos.x > W - TOWER_R || pos.y > H - TOWER_R) return 'inside the build boundary';
     const clearance = this.map.pathWidth / 2 + TOWER_R - 4;
     for (let i = 1; i < this.map.path.length; i++) {
@@ -827,7 +831,10 @@ export class Game {
     return this.phase === 'gameover' || this.phase === 'victory';
   }
 
-  placeTower(def: TowerDef, pos: Vec): Tower | null {
+  /** Positions arrive fractional from the canvas; the tower is built at the 0.1 px
+   *  spot the replay records, so re-simulation builds the identical tower. */
+  placeTower(def: TowerDef, at: Vec): Tower | null {
+    const pos = quantizeReplayPos(at);
     const cost = this.cost(def);
     if (this.terminalControlsLocked()) {
       sfx.error();
@@ -1525,8 +1532,11 @@ export class Game {
     });
   }
 
-  /** Try to collect a pickup near a click. Returns true if one was collected. */
-  collectPickup(pos: Vec): boolean {
+  /** Try to collect a pickup near a click. Returns true if one was collected. The
+   *  replay stores the quantized click (not the pickup's own spot) so re-simulation
+   *  picks the same pickup even when two lie within reach of each other. */
+  collectPickup(click: Vec): boolean {
+    const pos = quantizeReplayPos(click);
     const p = this.pickups.find((pk) => Math.hypot(pk.pos.x - pos.x, pk.pos.y - pos.y) <= 20);
     if (!p) return false;
     this.pickups = this.pickups.filter((x) => x !== p);
@@ -1556,7 +1566,7 @@ export class Game {
         this.announce('⬢ Reactor core recovered: +1 core');
         break;
     }
-    this.recorder.recordPickupCollect(this.telemetryState(), p.kind, p.pos, value);
+    this.recorder.recordPickupCollect(this.telemetryState(), p.kind, pos, value);
     sfx.pickup();
     this.ring(p.pos, '#ffd32a', 26);
     return true;
@@ -1571,7 +1581,10 @@ export class Game {
     return this.wave >= a.def.unlockWave && (a.cd <= 0 || !!dailyRecharge);
   }
 
-  castAbility(id: AbilityId, pos?: Vec): boolean {
+  /** `at` (Orbital Strike's target) is quantized to the replay's 0.1 px first, so
+   *  an enemy on the edge of the blast resolves the same live and in re-simulation. */
+  castAbility(id: AbilityId, at?: Vec): boolean {
+    const pos = at && quantizeReplayPos(at);
     const a = this.abilities.find((x) => x.def.id === id)!;
     if (this.terminalControlsLocked()) { sfx.error(); return false; }
     if (!this.abilityReady(id)) { sfx.error(); return false; }
