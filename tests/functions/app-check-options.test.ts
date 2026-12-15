@@ -27,6 +27,13 @@ describe('callable App Check options', () => {
     assert.match(helper, /enforceAppCheck:\s*APP_CHECK_ENFORCED/);
   });
 
+  test('the five score callables run at most 3 instances each (docs/store/cost.md)', () => {
+    assert.match(source, /const SCORE_MAX_INSTANCES = 3;/);
+    for (const name of ['submitScore', 'submitDailyScore', 'submitWeeklyScore', 'submitGauntletScore', 'submitGauntletProtocolScore']) {
+      assert.match(source, new RegExp(`export const ${name} = onCall\\(\\s*callableOptions\\(SCORE_MAX_INSTANCES, RESIM_RUNTIME\\)`), name);
+    }
+  });
+
   test('every exported callable goes through callableOptions', () => {
     const exported = [...source.matchAll(/export const (\w+) = onCall\(/g)].map((match) => match[1]).sort();
     assert.deepEqual(exported, [...callableExports].sort());

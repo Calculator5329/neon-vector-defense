@@ -112,6 +112,11 @@ function callableOptions(maxInstances: number, runtime: CallableRuntime = {}) {
  */
 const RESIM_RUNTIME: CallableRuntime = { timeoutSeconds: 300, memory: '512MiB', concurrency: 1 };
 
+/** Cost cap for the five score callables: at most 3 busy instances each bounds a day of
+ *  abuse (docs/store/cost.md). A call past it is refused with resource-exhausted, which
+ *  the client shows as a busy server with RETRY. */
+const SCORE_MAX_INSTANCES = 3;
+
 interface ClaimedScore {
   name: string;
   cash: number;
@@ -949,7 +954,7 @@ export const fetchFeedbackReplies = onCall(
 );
 
 export const submitScore = onCall(
-  callableOptions(10, RESIM_RUNTIME),
+  callableOptions(SCORE_MAX_INSTANCES, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
     const board = String((req.data as Record<string, unknown> | undefined)?.board ?? '');
@@ -962,7 +967,7 @@ export const submitScore = onCall(
 );
 
 export const submitDailyScore = onCall(
-  callableOptions(10, RESIM_RUNTIME),
+  callableOptions(SCORE_MAX_INSTANCES, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
     const dailyId = String((req.data as Record<string, unknown> | undefined)?.dailyId ?? '');
@@ -975,7 +980,7 @@ export const submitDailyScore = onCall(
 );
 
 export const submitWeeklyScore = onCall(
-  callableOptions(10, RESIM_RUNTIME),
+  callableOptions(SCORE_MAX_INSTANCES, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
     const weeklyId = String((req.data as Record<string, unknown> | undefined)?.weeklyId ?? '');
@@ -988,7 +993,7 @@ export const submitWeeklyScore = onCall(
 );
 
 export const submitGauntletScore = onCall(
-  callableOptions(10, RESIM_RUNTIME),
+  callableOptions(SCORE_MAX_INSTANCES, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
     const week = String((req.data as Record<string, unknown> | undefined)?.week ?? '');
@@ -1003,7 +1008,7 @@ export const submitGauntletScore = onCall(
 );
 
 export const submitGauntletProtocolScore = onCall(
-  callableOptions(10, RESIM_RUNTIME),
+  callableOptions(SCORE_MAX_INSTANCES, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
     const week = String((req.data as Record<string, unknown> | undefined)?.week ?? '');

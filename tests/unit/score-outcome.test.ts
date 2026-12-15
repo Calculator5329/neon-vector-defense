@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { outcomeNotice, scoreOutcome } from '../../src/game/scoreOutcome';
+import { outcomeNotice, scoreOutcome, thrownOutcome } from '../../src/game/scoreOutcome';
 
 // The score callables answer accepted, held (stored, not ranked) or rejected; the
 // client adds "unreachable" for a call that never got an answer. Only an unreachable
@@ -31,4 +31,13 @@ test('held and rejected runs explain themselves and offer no retry', () => {
 test('only an unreachable server or a rate limit offers retry', () => {
   assert.equal(outcomeNotice({ kind: 'unreachable' })?.retry, true);
   assert.equal(outcomeNotice({ kind: 'rejected', reason: 'rate-limited' })?.retry, true);
+});
+
+test('a call refused because every instance is busy lands on RETRY, not "could not verify"', () => {
+  // The callable SDK throws code functions/resource-exhausted for an HTTP 429 (maxInstances reached).
+  const busy = thrownOutcome({ code: 'functions/resource-exhausted', message: 'resource-exhausted' });
+  assert.deepEqual(busy, { kind: 'unreachable', busy: true });
+  assert.deepEqual(outcomeNotice(busy), { text: 'The leaderboard server is busy. Try again in a minute.', retry: true });
+  assert.deepEqual(thrownOutcome(new Error('network down')), { kind: 'unreachable' });
+  assert.deepEqual(thrownOutcome({ code: 'functions/internal' }), { kind: 'unreachable' });
 });
