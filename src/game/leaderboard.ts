@@ -15,6 +15,9 @@ import { sanitizeFirestoreData } from './firestoreSanitize';
 import { normalizeRunAnalyticsDoc, type NormalizedRunAnalytics } from './analyticsSchema';
 import { type PrivateRunAnalyticsDoc, type RunCheckpointDoc, type RunEvent, type RunEventChunkDoc, type RunUploadBundle, type PublicRunDoc, type RunWaveSnapshot } from './runTelemetry';
 import { actionHash, decodeReplayActionBundle, type ReplayActionPack } from './replayCodec';
+import { scoreOutcome, type ScoreSubmitOutcome, type SubmitScoreResult } from './scoreOutcome';
+
+export type { ScoreSubmitOutcome } from './scoreOutcome';
 
 const VALID_MAPS = new Set(ALL_MAPS.map((m) => m.id));
 const VALID_DIFFS = new Set(DIFFICULTIES.map((d) => d.id));
@@ -281,12 +284,6 @@ function callable<Req, Res>(name: string, timeout?: number): (data: Req) => Prom
  *  re-simulation inside a 300 s function timeout), so the client waits past both. */
 const SCORE_CALL_TIMEOUT_MS = 310_000;
 
-interface SubmitScoreResult {
-  accepted: boolean;
-  reason?: string;
-  claimed?: { cash: number; kills: number; wave: number };
-  accepted_values?: { cash: number; kills: number; wave: number };
-}
 export interface RunReplaySubmitResult {
   ok: boolean;
   runId?: string;
@@ -361,91 +358,72 @@ export async function verifyRun(runId: string): Promise<RunVerifyResult> {
   return normalized ?? { runId, verdict: 'unverifiable', reason: 'verifyRun returned an invalid result' };
 }
 
-export async function submitScore(board: string, entry: ScoreEntry): Promise<boolean> {
-  if (!canSubmitScore()) return false; // under-13 / pre-gate may play, never post
-  if (!validBoard(board) || entry.daily) return false;
+const NOT_ELIGIBLE: ScoreSubmitOutcome = { kind: 'rejected', reason: 'client-not-eligible' };
+const UNREACHABLE: ScoreSubmitOutcome = { kind: 'unreachable' };
+
+/** Send one score claim and classify the answer. `invalidate` clears the board's
+ *  read cache, only when the score posted. A thrown or timed-out call is unreachable. */
+async function sendScore(label: string, call: () => Promise<HttpsCallableResult<SubmitScoreResult>>, invalidate: () => void): Promise<ScoreSubmitOutcome> {
+  try {
+    const res = await withTimeout(call(), SCORE_CALL_TIMEOUT_MS);
+    const outcome = scoreOutcome(res.data);
+    if (outcome.kind === 'accepted') invalidate();
+    else console.warn(`${label} not posted`, res.data?.reason ?? 'no verdict');
+    return outcome;
+  } catch (error) {
+    console.warn(`${label} submit failed`, error);
+    return UNREACHABLE;
+  }
+}
+
+export async function submitScore(board: string, entry: ScoreEntry): Promise<ScoreSubmitOutcome> {
+  if (!canSubmitScore()) return NOT_ELIGIBLE; // under-13 / pre-gate may play, never post
+  if (!validBoard(board) || entry.daily) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
-  if (!serverUid) return false;
+  if (!serverUid) return UNREACHABLE;
   const payload = scorePayload(entry, serverUid);
-  try {
-    const res = await withTimeout(callSubmitScore({ board, entry: payload }), SCORE_CALL_TIMEOUT_MS);
-    if (res.data?.accepted) { invalidateBoardCache(board); return true; }
-    // A definitive server REJECTION (with a reason) must NOT fall back to a direct
-    // write — that would bypass validation. Only an unreachable CF falls through.
-    if (res.data?.reason) { console.warn('Score rejected by server', res.data.reason); return false; }
-  } catch (error) {
-    console.warn('Score submit failed', error);
-  }
-  return false;
+  return sendScore('Score', () => callSubmitScore({ board, entry: payload }), () => invalidateBoardCache(board));
 }
 
-export async function submitDailyScore(dailyId: string, entry: ScoreEntry): Promise<boolean> {
-  if (!canSubmitScore()) return false;
+export async function submitDailyScore(dailyId: string, entry: ScoreEntry): Promise<ScoreSubmitOutcome> {
+  if (!canSubmitScore()) return NOT_ELIGIBLE;
   const board = dailyBoardId(dailyId);
-  if (!validDailyBoard(board)) return false;
+  if (!validDailyBoard(board)) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
-  if (!serverUid) return false;
+  if (!serverUid) return UNREACHABLE;
   const payload = scorePayload({ ...entry, freeplay: false, daily: board }, serverUid);
-  try {
-    const res = await withTimeout(callSubmitDailyScore({ dailyId: board, entry: payload }), SCORE_CALL_TIMEOUT_MS);
-    if (res.data?.accepted) { invalidateDailyBoardCache(board); return true; }
-    if (res.data?.reason) { console.warn('Daily score rejected by server', res.data.reason); return false; }
-  } catch (error) {
-    console.warn('Daily score submit failed', error);
-  }
-  return false;
+  return sendScore('Daily score', () => callSubmitDailyScore({ dailyId: board, entry: payload }), () => invalidateDailyBoardCache(board));
 }
 
-export async function submitWeeklyScore(weeklyId: string, entry: ScoreEntry): Promise<boolean> {
-  if (!canSubmitScore()) return false;
+export async function submitWeeklyScore(weeklyId: string, entry: ScoreEntry): Promise<ScoreSubmitOutcome> {
+  if (!canSubmitScore()) return NOT_ELIGIBLE;
   const board = weeklyBoardId(weeklyId);
-  if (!validWeeklyBoard(board)) return false;
+  if (!validWeeklyBoard(board)) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
-  if (!serverUid) return false;
+  if (!serverUid) return UNREACHABLE;
   const payload = scorePayload({ ...entry, freeplay: false, weekly: board }, serverUid);
-  try {
-    const res = await withTimeout(callSubmitWeeklyScore({ weeklyId: board, entry: payload }), SCORE_CALL_TIMEOUT_MS);
-    if (res.data?.accepted) { invalidateRitualBoardCache('weekly', board); return true; }
-    if (res.data?.reason) { console.warn('Weekly score rejected by server', res.data.reason); return false; }
-  } catch (error) {
-    console.warn('Weekly score submit failed', error);
-  }
-  return false;
+  return sendScore('Weekly score', () => callSubmitWeeklyScore({ weeklyId: board, entry: payload }), () => invalidateRitualBoardCache('weekly', board));
 }
 
-export async function submitGauntletScore(week: string, entry: ScoreEntry): Promise<boolean> {
-  if (!canSubmitScore()) return false;
+export async function submitGauntletScore(week: string, entry: ScoreEntry): Promise<ScoreSubmitOutcome> {
+  if (!canSubmitScore()) return NOT_ELIGIBLE;
   const board = weeklyBoardId(week);
-  if (!validWeeklyBoard(board)) return false;
+  if (!validWeeklyBoard(board)) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
-  if (!serverUid) return false;
+  if (!serverUid) return UNREACHABLE;
   const payload = scorePayload({ ...entry, freeplay: false, gauntlet: board }, serverUid);
-  try {
-    const res = await withTimeout(callSubmitGauntletScore({ week: board, entry: payload }), SCORE_CALL_TIMEOUT_MS);
-    if (res.data?.accepted) { invalidateRitualBoardCache('gauntlet', board); return true; }
-    if (res.data?.reason) { console.warn('Gauntlet score rejected by server', res.data.reason); return false; }
-  } catch (error) {
-    console.warn('Gauntlet score submit failed', error);
-  }
-  return false;
+  return sendScore('Gauntlet score', () => callSubmitGauntletScore({ week: board, entry: payload }), () => invalidateRitualBoardCache('gauntlet', board));
 }
 
-export async function submitGauntletProtocolScore(week: string, entry: ScoreEntry, runIds: string[]): Promise<boolean> {
-  if (!canSubmitScore()) return false;
+export async function submitGauntletProtocolScore(week: string, entry: ScoreEntry, runIds: string[]): Promise<ScoreSubmitOutcome> {
+  if (!canSubmitScore()) return NOT_ELIGIBLE;
   const board = weeklyBoardId(week);
   const cleanRunIds = runIds.filter(isValidRunId).slice(0, 3);
-  if (!validWeeklyBoard(board) || cleanRunIds.length !== 3) return false;
+  if (!validWeeklyBoard(board) || cleanRunIds.length !== 3) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
-  if (!serverUid) return false;
+  if (!serverUid) return UNREACHABLE;
   const payload = scorePayload({ ...entry, freeplay: false, gauntlet: board, gauntletRunIds: cleanRunIds }, serverUid);
-  try {
-    const res = await withTimeout(callSubmitGauntletProtocolScore({ week: board, entry: payload, runIds: cleanRunIds }), SCORE_CALL_TIMEOUT_MS);
-    if (res.data?.accepted) { invalidateRitualBoardCache('gauntlet', board); return true; }
-    if (res.data?.reason) { console.warn('Gauntlet Protocol score rejected by server', res.data.reason); return false; }
-  } catch (error) {
-    console.warn('Gauntlet Protocol score submit failed', error);
-  }
-  return false;
+  return sendScore('Gauntlet Protocol score', () => callSubmitGauntletProtocolScore({ week: board, entry: payload, runIds: cleanRunIds }), () => invalidateRitualBoardCache('gauntlet', board));
 }
 
 /** player feedback -> callable. A local private token correlates replies without login. */
