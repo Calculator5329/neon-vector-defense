@@ -45,6 +45,7 @@ address and ordinary browser request headers with each request.
 | `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Anonymous sign-in and token refresh, 13+ only, on a score submit or map theme purchase |
 | `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission, map theme purchase and the privacy screen's delete, 13+ only |
 | `sdk.crazygames.com` or `game-cdn.poki.com` | The portal's SDK |
+| `www.google.com`, path `/images/cleardot.gif` only | Firestore's connectivity probe: a 1x1 image Firestore's connection library loads after a failed request, to tell a blocked network from a dead one. No game data is sent |
 
 ## What the servers keep
 
