@@ -1659,6 +1659,53 @@ describe('deleting a player', () => {
     assert.deepEqual(row?.held, { cash: 7, kills: 5, wave: 3 });
   });
 
+  test('a row an unfinished deletion kept never ranks again, even after the marker expired', async () => {
+    const user = signedInUser('keptexpired');
+    const replayToken = `tok_${unique('keptexpired')}`;
+    const bundle = campaignWinBundle();
+    const rid = bundle.run.runId;
+    const unproven = runId('keptunproven');
+    const rowPath = `boards/${CAMPAIGN_WIN.board}/scores/${user.uid}_${rid}`;
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    await seedReplayRun({ runId: unproven, replayToken: `tok_${unique('keptunproven')}` });
+    const row = { name: 'KEPT', cash: 9_000_000, kills: 5, wave: 50, freeplay: false, ts: isoWeekStartMs() - 2 * 86_400_000, uid: user.uid, runId: rid, verify: 'verified' };
+    await withAdminDb(async (db) => {
+      // the second leg has no owner record, so the deletion stays unfinished and the row stays as its proof
+      await setDoc(doc(db, rowPath), { ...row, gauntletRunIds: [rid, unproven] });
+      await setDoc(doc(db, 'aggregates/globalTop'), { schemaVersion: 1, campaign: [{ ...row, board: CAMPAIGN_WIN.board }], freeplay: [] });
+      // the replay itself is another player's record, so this deletion leaves it in place
+      await setDoc(doc(db, 'runOwners', rid), { schemaVersion: 1, uid: 'w_someoneelse1', runId: rid, createdAt: 1 });
+    });
+    const deletion = await callCallable<DeleteResult>('deleteMyData', { uid: user.uid }, adminUser());
+    assert.equal(deletion.ok, false);
+    assert.equal(globalTopRunIds(await adminDocData('aggregates/globalTop')).includes(rid), false);
+    await withAdminDb((db) => setDoc(doc(db, `deletedPlayers/${user.uid}`), { schemaVersion: 1, expiresAt: new Date(Date.now() - 1000) }));
+
+    const verified = await callCallable<{ verdict: string; rowsUpdated: number; rows: Array<{ verdict: string; reason?: string }> }>('verifyRun', { runId: rid }, adminUser());
+    assert.equal(verified.rowsUpdated, 0);
+    assert.deepEqual(verified.rows.map((r) => [r.verdict, r.reason]), [['unverifiable', 'player-deleted']]);
+    const kept = await adminDocData(rowPath);
+    assert.ok(kept, 'the row stays as the proof');
+    for (const key of ['cash', 'kills', 'wave']) assert.equal(key in (kept ?? {}), false, `${key} does not come back`);
+    assert.equal(globalTopRunIds(await adminDocData('aggregates/globalTop')).includes(rid), false);
+
+    const crowned = await callCallable<{ published: boolean; gauntlet?: { runId: string } }>('crownWeeklyGauntlet', { week: currentIsoWeekId() }, adminUser());
+    assert.notEqual(crowned.gauntlet?.runId, rid, 'the row cannot be crowned');
+  });
+
+  test('calls made while a player is being deleted leave no rate counter behind', async () => {
+    const user = signedInUser('counterdelete');
+    const deletion = await callCallable<DeleteResult>('deleteMyData', {}, user);
+    assert.equal(deletion.ok, true, (deletion.errors ?? []).join('; '));
+    const bundle = campaignWinBundle();
+    const score = await callCallable<SubmitResult>('submitScore', { board: CAMPAIGN_WIN.board, entry: runScoreEntry(user, bundle, `tok_${unique('counterdelete')}`) }, user);
+    assert.equal(score.reason, 'player-deleted');
+    const feedback = await callCallable<{ accepted: boolean; reason?: string }>('submitFeedback', { text: 'hello', ctx: 'test', uid: user.uid }, user);
+    assert.equal(feedback.reason, 'player-deleted');
+    assert.equal(await adminDocData(`rateLimits/${user.uid}`), null);
+    assert.equal(await adminDocData(`rateLimits/feedback_${user.uid}`), null);
+  });
+
   test('a replay the player uploaded is deleted even when it never reached a board', async () => {
     const uid = `w_${unique('unposted')}`.slice(0, 40);
     const rid = runId('unposted');

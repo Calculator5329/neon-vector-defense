@@ -67,6 +67,7 @@ import {
   newFeedbackToken,
   RateLimitUnavailableError,
   rateLimitOk,
+  type RateLimitTransaction,
   replayTokenHash,
   sanitizeFeedbackReceipts,
   validUid,
@@ -426,6 +427,17 @@ async function playerDeleted(uid: string, tx?: Transaction): Promise<boolean> {
   return snap.exists && millis(snap.get('expiresAt')) > Date.now();
 }
 
+/** Write a player's score row, unless they are being deleted or an unfinished deletion
+ *  kept this very row. False when refused. */
+async function postScoreRow(uid: string, ref: ScoreRowRef, row: Record<string, unknown>): Promise<boolean> {
+  return db.runTransaction(async (tx) => {
+    if (await playerDeleted(uid, tx)) return false;
+    if ((await tx.get(ref)).get('deletionPending') === true) return false;
+    tx.set(ref, row, { merge: false });
+    return true;
+  });
+}
+
 /** Callers rate-limit before this, so a refused call reads nothing. */
 async function processSubmit(claim: ClaimedScore, board: string, kind: ScoreBoardKind): Promise<SubmitResult> {
   const claimed = { cash: claim.cash, kills: claim.kills, wave: claim.wave };
@@ -471,11 +483,7 @@ async function processSubmit(claim: ClaimedScore, board: string, kind: ScoreBoar
   const judged = rowJudgement(rowRef.path, result);
   const verdictFields = { verify: judged.verdict, verifyTs: FieldValue.serverTimestamp() };
   const ranked = { ...stored, ...simulatedRowValues(rowRef.path, result, 'set') };
-  const written = await db.runTransaction(async (tx) => {
-    if (await playerDeleted(claim.uid, tx)) return false;
-    tx.set(rowRef, judged.verdict === 'verified' ? { ...ranked, ...verdictFields } : { ...heldRow(stored), ...verdictFields }, { merge: false });
-    return true;
-  });
+  const written = await postScoreRow(claim.uid, rowRef, judged.verdict === 'verified' ? { ...ranked, ...verdictFields } : { ...heldRow(stored), ...verdictFields });
   if (!written) return { accepted: false, reason: 'player-deleted', claimed };
   // Settles every row of this run (an earlier checkpoint included) and the
   // global-top aggregate, then records the reason for the operator.
@@ -598,17 +606,18 @@ async function scoreRowsForRun(runId: string): Promise<ScoreRowRef[]> {
  * row drops out of every ranking (it stays readable by path) while its verdict and
  * values stay in place for the operator. A later `verified` verdict restores them,
  * and with the re-simulation `result` a verified row also takes the values it
- * reached (simulatedRowValues). A row whose player has deleted their data is left
- * alone (it is being removed). Returns the rows written and the standard-board rows
- * now ranked.
+ * reached (simulatedRowValues). A row whose player is being deleted, or that an
+ * unfinished deletion kept (`deletionPending`), is left alone. Returns the rows
+ * written, the paths left alone, and the standard-board rows now ranked.
  */
-async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verdict'], result?: ReSimResult): Promise<{ written: ScoreRowRef[]; ranked: GlobalTopRow[] }> {
+async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verdict'], result?: ReSimResult): Promise<{ written: ScoreRowRef[]; erasing: string[]; ranked: GlobalTopRow[] }> {
   const written: ScoreRowRef[] = [];
+  const erasing: string[] = [];
   const ranked: GlobalTopRow[] = [];
   for (let i = 0; i < rows.length; i += 200) {
     const slice = rows.slice(i, i + 200);
     const settled = await db.runTransaction(async (tx) => {
-      const out = { written: [] as ScoreRowRef[], ranked: [] as GlobalTopRow[] };
+      const out = { written: [] as ScoreRowRef[], erasing: [] as string[], ranked: [] as GlobalTopRow[] };
       const snaps = await tx.getAll(...slice);
       const uids = new Set(snaps.filter((snap) => snap.exists).map((snap) => String(snap.get('uid') ?? '')));
       const deleted = new Set<string>();
@@ -616,7 +625,10 @@ async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verd
       for (const snap of snaps) {
         if (!snap.exists) continue;
         const data = snap.data() as Record<string, unknown>;
-        if (deleted.has(String(data.uid ?? ''))) continue;
+        if (data.deletionPending === true || deleted.has(String(data.uid ?? ''))) {
+          out.erasing.push(snap.ref.path);
+          continue;
+        }
         const update: Record<string, unknown> = { verify: verdict, verifyTs: FieldValue.serverTimestamp() };
         const held = data.held && typeof data.held === 'object' ? data.held as Record<string, unknown> : null;
         let values: Record<string, unknown> = data;
@@ -640,9 +652,10 @@ async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verd
       return out;
     });
     written.push(...settled.written);
+    erasing.push(...settled.erasing);
     ranked.push(...settled.ranked);
   }
-  return { written, ranked };
+  return { written, erasing, ranked };
 }
 
 /** The verdict one row gets: a run that verified but may not rank on the row's
@@ -680,6 +693,11 @@ function boardPathOf(row: ScoreRowRef): string {
   return row.parent.parent?.path ?? row.parent.path;
 }
 
+/** What a row was settled with: `judged`, or that writeScoreVerdict left it alone. */
+function rowOutcome(row: ScoreRowRef, judged: RowJudgement, erasing: string[]): RowOutcome {
+  return { board: boardPathOf(row), ...(erasing.includes(row.path) ? { verdict: 'unverifiable', reason: 'player-deleted' } : judged) };
+}
+
 const VERDICT_SEVERITY: Record<ReSimResult['verdict'], number> = { verified: 0, unverifiable: 1, divergent: 2 };
 
 /** The answer a run gets from its rows: the first of the worst-settled rows, or the
@@ -696,17 +714,15 @@ function worstOutcome(result: ReSimResult, rows: RowOutcome[]): RowJudgement {
  *  happened to each. */
 async function settleRows(runId: string, result: ReSimResult, rows: ScoreRowRef[]): Promise<{ written: ScoreRowRef[]; outcomes: RowOutcome[] }> {
   const byVerdict = new Map<ReSimResult['verdict'], ScoreRowRef[]>();
-  const outcomes: RowOutcome[] = [];
-  for (const row of rows.filter((ref) => boardOfRowPath(ref.path))) {
-    const judged = rowJudgement(row.path, result);
-    byVerdict.set(judged.verdict, [...(byVerdict.get(judged.verdict) ?? []), row]);
-    outcomes.push({ board: boardPathOf(row), ...judged });
-  }
+  const judgements = rows.filter((ref) => boardOfRowPath(ref.path)).map((row) => ({ row, judged: rowJudgement(row.path, result) }));
+  for (const { row, judged } of judgements) byVerdict.set(judged.verdict, [...(byVerdict.get(judged.verdict) ?? []), row]);
+  const erasing: string[] = [];
   const written: ScoreRowRef[] = [];
   const heldBoards = new Set<string>();
   for (const [verdict, group] of byVerdict) {
     const settled = await writeScoreVerdict(group, verdict, result);
     written.push(...settled.written);
+    erasing.push(...settled.erasing);
     if (verdict !== 'verified') {
       for (const row of group) heldBoards.add(boardOfRowPath(row.path)?.board ?? '');
       continue;
@@ -721,7 +737,7 @@ async function settleRows(runId: string, result: ReSimResult, rows: ScoreRowRef[
   } else if (heldBoards.size > 0) {
     await pruneGlobalTop((row) => row.runId === runId && heldBoards.has(row.board));
   }
-  return { written, outcomes };
+  return { written, outcomes: judgements.map(({ row, judged }) => rowOutcome(row, judged, erasing)) };
 }
 
 /** Apply a verdict everywhere the server publishes a run's score (settleRows) and
@@ -989,8 +1005,9 @@ async function reverifyProtocolRows(rows: ScoreRowRef[], source: string): Promis
       ? await verifyProtocolChain(week, ids, String(snap.get('uid') ?? ''), source)
       : { ok: false as const, reason: 'bad-leg-count', verdict: 'divergent' as const };
     const judged: RowJudgement = check.ok ? { verdict: 'verified' } : { verdict: check.verdict, reason: check.reason };
-    out.written.push(...(await writeScoreVerdict([row], judged.verdict)).written);
-    out.outcomes.push({ board: boardPathOf(row), ...judged });
+    const settled = await writeScoreVerdict([row], judged.verdict);
+    out.written.push(...settled.written);
+    out.outcomes.push(rowOutcome(row, judged, settled.erasing));
   }
   return out;
 }
@@ -1017,15 +1034,22 @@ async function verifyRunCore(runId: string, source = 'callable'): Promise<Verify
   };
 }
 
-async function allowRateLimitedAction(key: string): Promise<boolean> {
+async function allowRateLimitedAction(key: string, uncounted?: (tx: RateLimitTransaction) => Promise<boolean>): Promise<boolean> {
   try {
-    return await rateLimitOk(db as unknown as RateLimitStore, key);
+    return await rateLimitOk(db as unknown as RateLimitStore, key, uncounted);
   } catch (error) {
     if (error instanceof RateLimitUnavailableError) {
       throw new HttpsError('unavailable', 'rate-limit-unavailable');
     }
     throw error;
   }
+}
+
+/** allowRateLimitedAction for a player's own call. While the player is being deleted it
+ *  counts nothing, so the deletion leaves no counter naming them, and lets the call
+ *  through: every caller checks playerDeleted next and refuses it. */
+function allowRateLimitedCall(uid: string, prefix = ''): Promise<boolean> {
+  return allowRateLimitedAction(`${prefix}${uid}`, (tx) => playerDeleted(uid, tx as unknown as Transaction));
 }
 
 interface FeedbackSubmitResult {
@@ -1167,7 +1191,7 @@ export const submitFeedback = onCall(
     const payload = readFeedbackPayload(req.data);
     if (!payload) throw new HttpsError('invalid-argument', 'bad-feedback');
     const feedback = { ...payload, uid: authUid };
-    if (!(await allowRateLimitedAction(`feedback_${feedback.uid}`))) {
+    if (!(await allowRateLimitedCall(feedback.uid, 'feedback_'))) {
       return { accepted: false, reason: 'rate-limited' };
     }
 
@@ -1235,7 +1259,7 @@ export const submitScore = onCall(
     const claim = readClaim((req.data as Record<string, unknown> | undefined)?.entry);
     if (!claim) throw new HttpsError('invalid-argument', 'bad-entry');
     if (claim.daily || claim.weekly || claim.gauntlet) throw new HttpsError('invalid-argument', 'ritual-on-board');
-    if (!(await allowRateLimitedAction(authUid))) return RATE_LIMITED(claim);
+    if (!(await allowRateLimitedCall(authUid))) return RATE_LIMITED(claim);
     return processSubmit({ ...claim, uid: authUid }, board, 'standard');
   },
 );
@@ -1249,7 +1273,7 @@ export const submitDailyScore = onCall(
     if (!dailyIsCurrent(dailyId)) throw new HttpsError('failed-precondition', 'stale-daily');
     const claim = readClaim((req.data as Record<string, unknown> | undefined)?.entry);
     if (!claim) throw new HttpsError('invalid-argument', 'bad-entry');
-    if (!(await allowRateLimitedAction(authUid))) return RATE_LIMITED(claim);
+    if (!(await allowRateLimitedCall(authUid))) return RATE_LIMITED(claim);
     return processSubmit({ ...claim, uid: authUid, freeplay: false, daily: dailyId }, dailyId, 'daily');
   },
 );
@@ -1263,7 +1287,7 @@ export const submitWeeklyScore = onCall(
     if (!weeklyIsCurrent(weeklyId)) throw new HttpsError('failed-precondition', 'stale-weekly');
     const claim = readClaim((req.data as Record<string, unknown> | undefined)?.entry);
     if (!claim) throw new HttpsError('invalid-argument', 'bad-entry');
-    if (!(await allowRateLimitedAction(authUid))) return RATE_LIMITED(claim);
+    if (!(await allowRateLimitedCall(authUid))) return RATE_LIMITED(claim);
     return processSubmit({ ...claim, uid: authUid, freeplay: false, weekly: weeklyId }, weeklyId, 'weekly');
   },
 );
@@ -1277,7 +1301,7 @@ export const submitGauntletScore = onCall(
     if (!weeklyIsCurrent(week)) throw new HttpsError('failed-precondition', 'stale-gauntlet');
     const claim = readClaim((req.data as Record<string, unknown> | undefined)?.entry);
     if (!claim) throw new HttpsError('invalid-argument', 'bad-entry');
-    if (!(await allowRateLimitedAction(authUid))) return RATE_LIMITED(claim);
+    if (!(await allowRateLimitedCall(authUid))) return RATE_LIMITED(claim);
     const gauntlet = await db.doc('config/weeklyGauntlet').get();
     if (!gauntlet.exists || gauntlet.get('week') !== week) throw new HttpsError('failed-precondition', 'gauntlet-not-crowned');
     return processSubmit({ ...claim, uid: authUid, freeplay: false, gauntlet: week }, week, 'gauntlet');
@@ -1304,7 +1328,7 @@ export const submitGauntletProtocolScore = onCall(
       throw new HttpsError('invalid-argument', 'bad-leg-runids');
     }
     const claimed = claimedOf(claim);
-    if (!(await allowRateLimitedAction(authUid))) return RATE_LIMITED(claim);
+    if (!(await allowRateLimitedCall(authUid))) return RATE_LIMITED(claim);
     if (await playerDeleted(authUid)) return { accepted: false, reason: 'player-deleted', claimed };
 
     const replay = await checkReplay({ ...claim, uid: authUid, freeplay: false, gauntlet: week }, week, 'protocol');
@@ -1340,11 +1364,7 @@ export const submitGauntletProtocolScore = onCall(
     };
     const docId = `${authUid}_${chain.gauntletRunId}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 180);
     const rowRef = db.collection(`gauntletProtocolBoards/${week}/scores`).doc(docId);
-    const written = await db.runTransaction(async (tx) => {
-      if (await playerDeleted(authUid, tx)) return false;
-      tx.set(rowRef, stored, { merge: false });
-      return true;
-    });
+    const written = await postScoreRow(authUid, rowRef, stored);
     if (!written) return { accepted: false, reason: 'player-deleted', claimed };
     return { accepted: true, claimed, accepted_values: { cash: totals.cash, kills: totals.kills, wave: totals.wave } };
   },
@@ -1379,7 +1399,7 @@ export const crownWeeklyGauntlet = onCall(
       .limit(100)
       .get();
     const candidates = snap.docs
-      .filter((docSnap) => /^boards\/[^/]+\/scores\/[^/]+$/.test(docSnap.ref.path))
+      .filter((docSnap) => /^boards\/[^/]+\/scores\/[^/]+$/.test(docSnap.ref.path) && docSnap.get('deletionPending') !== true)
       .map((docSnap) => {
         const data = docSnap.data() as Record<string, unknown>;
         return {
@@ -1545,15 +1565,18 @@ async function deleteRunArtifacts(uid: string, proven: string[], legs: string[])
   return out;
 }
 
-/** Take every score row of a player who is being deleted off the rankings before the
- *  rest of the deletion runs, so a row kept as proof for a retry or the operator's
- *  review is never still ranked meanwhile. */
+/** Take every score row of a player who is being deleted off the rankings for good,
+ *  before the rest of the deletion runs. `deletionPending` outlives the deletion
+ *  marker, so a row kept as proof for a retry or the operator's review can never be
+ *  ranked or crowned again. */
 async function unrankScoreRows(uid: string): Promise<void> {
   const snap = await db.collectionGroup('scores').where('uid', '==', uid).get();
-  const ranked = snap.docs.filter((d) => RANK_FIELDS.some((key) => key in d.data()));
-  for (let i = 0; i < ranked.length; i += BATCH) {
+  for (let i = 0; i < snap.docs.length; i += BATCH) {
     const batch = db.batch();
-    ranked.slice(i, i + BATCH).forEach((d) => batch.update(d.ref, heldFields(d.data())));
+    for (const d of snap.docs.slice(i, i + BATCH)) {
+      const ranked = RANK_FIELDS.some((key) => key in d.data());
+      batch.update(d.ref, { deletionPending: true, ...(ranked ? heldFields(d.data()) : {}) });
+    }
     await batch.commit();
   }
 }
@@ -1652,6 +1675,7 @@ export const deleteMyData = onCall(
       rowRuns: () => collectScoreRowRunIds(uid),
       first: [
         { name: 'unrankScores', run: () => unrankScoreRows(uid) },
+        { name: 'globalTop', run: async () => { deleted.globalTopRows = await pruneGlobalTop((row) => row.uid === uid); } },
         { name: 'telemetry', run: async () => { deleted.telemetry = await deleteByQuery(() => db.collection('telemetry').where('uid', '==', uid)); } },
         { name: 'feedback', run: async () => { deleted.feedback = await deleteByQuery(() => db.collection('feedback').where('uid', '==', uid)); } },
         {
@@ -1678,7 +1702,6 @@ export const deleteMyData = onCall(
         return r.kept;
       },
       last: [
-        { name: 'globalTop', run: async () => { deleted.globalTopRows = await pruneGlobalTop((row) => row.uid === uid); } },
         {
           name: 'replayStreams',
           run: async () => {

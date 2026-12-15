@@ -319,6 +319,23 @@ describe('reSimulate', () => {
     assert.equal(result.verdict, 'verified', result.reason ?? '');
   });
 
+  test('refuses a run that enters freeplay twice', () => {
+    const { bundle } = runFreeplayBank();
+    assert.equal(reSimulate(bundle).verdict, 'verified');
+    const events = allEvents(bundle);
+    const entered = events.findIndex((event) => event.type === 'freeplay_enter');
+    assert.ok(entered >= 0);
+    const entry = events[entered];
+
+    const twice = structuredClone(bundle);
+    twice.run.eventCount += 1;
+    twice.run.actions.count += 1;
+    replaceRootActions(twice, [...events.slice(0, entered), { ...entry, contractId: 'leanGrid' }, ...events.slice(entered)]);
+    const second = reSimulate(twice);
+    assert.equal(second.verdict, 'divergent');
+    assert.equal(second.reason, 'freeplay already entered');
+  });
+
   test('verifies a deep freeplay run with relic and risk choices', () => {
     const bundle = runDeepFreeplayChoices();
     const events = allEvents(bundle);

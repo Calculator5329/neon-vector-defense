@@ -2,6 +2,22 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: one contract per freeplay run, and an erased player's rows stay off the boards
+
+A replay could enter freeplay more than once, which the game never does and
+which changed the score multiplier. A score row kept because a deletion could
+not finish could be ranked again by a later re-verification, and a call made
+during a deletion left a new rate counter naming the player.
+
+- The server refuses a replay that enters freeplay twice. Real runs enter
+  once, so stored runs verify as before.
+- A row an unfinished deletion keeps is marked for good: no re-verification,
+  new post or weekly crown can rank it, and the operator sees why. The global
+  top drops the player at the start of the deletion.
+- Calls made while a player is being deleted are refused without a counter.
+- The launch runbook deploys `deleteMyData` by itself, after the other
+  Functions, and says what an old open tab cannot post.
+
 ## 2026-12-15: posts stay with the run, wave and board they were pressed for
 
 Starting the next wave while a freeplay bank was saving banked a mid-wave

@@ -251,8 +251,15 @@ Functions need, and a TTL policy. Each step must finish before the next starts.
    opened before the release cannot pin until it is reloaded. Must be live before step 4: the new client writes the owner record in
    its upload batch, and the old rules refuse it, which fails the whole upload.
    Clients already open keep uploading as before (they write no owner record).
-3. **Functions** (`npm --prefix functions run build`, then
-   `firebase deploy --only functions`). The score callables rate-limit first,
+3. **Functions, `deleteMyData` last.** `npm --prefix functions run build`, then
+   every other Function:
+   `firebase deploy --only functions:submitScore,functions:submitDailyScore,functions:submitWeeklyScore,functions:submitGauntletScore,functions:submitGauntletProtocolScore,functions:verifyRun,functions:crownWeeklyGauntlet,functions:submitFeedback,functions:fetchFeedbackReplies,functions:purchaseCosmeticEntitlement`.
+   **Wait 10 minutes**: a call the old Functions accepted just before can run
+   for up to its 300 s timeout, and they do not know the deletion marker. Then
+   `firebase deploy --only functions:deleteMyData`. Until that second deploy,
+   take no deletion request and do not run `deleteMyData` as the operator; the
+   version it replaces is operator-only, so no player can start one.
+   What changes: the score callables rate-limit first,
    check the owner record, refuse a run that names more than one mode, judge
    board eligibility from the re-simulated summary and end state (a freeplay
    bank must be taken between waves), check starting credits and cores, the
@@ -262,13 +269,12 @@ Functions need, and a TTL policy. Each step must finish before the next starts.
    `verifyRun` answers with what happened to each row. `deleteMyData` leaves
    the marker (and erases nothing without it), deletes by owner record, and
    reports anything left as not complete; `submitFeedback` stores nothing for
-   a player being deleted. `crownWeeklyGauntlet` writes no
+   a player being deleted. A score row that an unfinished deletion keeps is
+   marked `deletionPending`: it never ranks and cannot be crowned, and
+   `verifyRun` lists it as `player-deleted`. `crownWeeklyGauntlet` writes no
    operator field. Must be live before step 4, because the new client's
    freeplay banks keep the bank multiplier out of the run, which the old
    Functions engine re-simulates differently.
-   Then **wait 5 minutes** before step 4 and before taking any deletion
-   request: a call the old Functions accepted just before the deploy can run
-   for up to its 300 s timeout.
 4. **Hosting** (`npm run build`, then `firebase deploy --only hosting`), and the
    portal zips `npm run build:crazygames` and `npm run build:poki` from the
    same commit.
@@ -284,13 +290,18 @@ crowning again, or deleting that field in the console, removes it. Likewise, if
 `config/spotlight` exists and has the old operator field, pinning again or
 clearing the pin removes it.
 
-**A tab opened before the release** keeps working: its uploads carry no owner
-record, and the token alone ties those to the player. The one known
-exception is its freeplay banks: they record the bank multiplier into the run
-(so an overrun later in a run that banked can differ too), and the snapshot
-can be taken after the next wave began, so they are held as `outdated-client`
-and the player is told to reload; its campaign, daily, weekly and Protocol
-posts verify as before.
+**A tab opened before the release** can still post a first campaign, daily,
+weekly or Protocol result: its uploads carry no owner record, and the token
+alone ties those to the player. Three things in it can fail until it is
+reloaded, and reloading is the advice for all of them:
+
+- A freeplay bank records the bank multiplier into the run and can be taken
+  after the next wave began, so it is held as `outdated-client` and the player
+  is told to reload. An overrun later in that run can be held too.
+- A campaign win followed by a freeplay bank reuses one replay id, and a
+  stored replay is never replaced, so the second upload is refused.
+- Retrying a lost Protocol sector keeps the old chain, which the server
+  refuses.
 
 **Undo:**
 
@@ -302,9 +313,11 @@ posts verify as before.
 3. Never roll the rules back while tabs of the new hosting may be open: the
    old rules refuse the owner record the new client writes in its upload
    batch, which fails every upload.
-4. If the Functions must be rolled back anyway, take no player deletion until
-   these Functions are back (the old `deleteMyData` does not know the owner
-   records), and never remove `runOwners` docs by hand: they are the record
+4. If the Functions must be rolled back anyway, roll `deleteMyData` back first
+   and by itself, wait 10 minutes, then the others: the old score callables do
+   not know the deletion marker or `deletionPending`. Take no player deletion
+   until these Functions are back (the old `deleteMyData` does not know the
+   owner records), re-verify nothing meanwhile, and never remove `runOwners` docs by hand: they are the record
    of who uploaded each replay.
 
 GitHub Actions also includes manual production deploy workflows for

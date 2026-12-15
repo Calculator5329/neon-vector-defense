@@ -424,6 +424,8 @@ function applyAction(game: Game, event: RunEvent): { ok: true } | { ok: false; r
     }
     case 'freeplay_enter': {
       const id = stringField(event, 'contractId') ?? 'standard';
+      // Live play signs one contract, at the victory screen.
+      if (game.freeplay) return { ok: false, reason: 'freeplay already entered' };
       settleBuildPhase(game, event);
       game.enterFreeplay(id as FreeplayContractId);
       return game.freeplay ? { ok: true } : { ok: false, reason: 'freeplay enter failed' };

@@ -89,12 +89,16 @@ export function sanitizeFeedbackReceipts(raw: unknown, max = 20): FeedbackReceip
   return out.slice(-max);
 }
 
-export async function rateLimitOk(store: RateLimitStore, key: string): Promise<boolean> {
+/** Count one call against `key`; false when its window is full. When `uncounted` is
+ *  true, read in the same transaction, the call passes and leaves no counter; the
+ *  caller then refuses it itself. */
+export async function rateLimitOk(store: RateLimitStore, key: string, uncounted?: (tx: RateLimitTransaction) => Promise<boolean>): Promise<boolean> {
   if (!/^[A-Za-z0-9_:-]{6,80}$/.test(key)) return false;
   const ref = store.doc(`rateLimits/${key}`);
   try {
     return await store.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
+      if (uncounted && await uncounted(tx)) return true;
       const now = Date.now();
       const data = snap.exists ? snap.data() : null;
       const windowStart = n(data?.windowStart, 0);
