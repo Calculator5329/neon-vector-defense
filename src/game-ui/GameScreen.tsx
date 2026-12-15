@@ -9,7 +9,8 @@ import { BRIEFING, ABILITY_LORE } from '../game/lore';
 import { progress } from '../game/storage';
 import { Bot } from '../game/bot';
 import { isMilestoneWave } from '../game/writePolicy';
-import { ageBand, canSubmitScore, canWriteAnalytics } from '../game/consent';
+import { ageBand, asksAgeLater, canSubmitScore, canWriteAnalytics } from '../game/consent';
+import { askAgeToPost } from '../game/ageQuestion';
 import {
   boardId,
   submitScore,
@@ -245,6 +246,19 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   const [gauntletLegRunIds, setGauntletLegRunIds] = useState<string[]>([]);
   const [gauntletDraft, setGauntletDraft] = useState<ReturnType<typeof gauntletProtocolDraftOffer> | null>(null);
   const pendingGauntletReplayRef = useRef<{ leg: 1 | 2; bundle: RunUploadBundle } | null>(null);
+  // Portal builds: leg replays finished while the age question is unanswered wait here in
+  // leg order and post once the player answers 13 or older, at the latest with the final
+  // submit, which waits for them so the server finds every leg.
+  const heldLegReplaysRef = useRef<RunUploadBundle[]>([]);
+  const legPostsRef = useRef<Promise<void>>(Promise.resolve());
+  const legAskedRef = useRef(false);
+  const postHeldLegReplays = useCallback((): Promise<void> => {
+    const held = heldLegReplaysRef.current.splice(0);
+    legPostsRef.current = legPostsRef.current.then(async () => {
+      for (const bundle of held) await submitRunReplay(bundle);
+    });
+    return legPostsRef.current;
+  }, []);
   const activeGauntletRoute = gauntletProtocol ?? null;
   const activeMap = activeGauntletRoute ? gauntletProtocolMap(activeGauntletRoute, gauntletLeg) : map;
   const activeDiff = activeGauntletRoute ? gauntletProtocolDifficulty(gauntletLeg) : diff;
@@ -366,7 +380,8 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     pending.bundle.run.summary.gauntletNextRunId = game.runId;
     if (pending.bundle.run.setup.gauntletProtocol) pending.bundle.run.setup.gauntletProtocol.nextRunId = game.runId;
     pendingGauntletReplayRef.current = null;
-    void submitRunReplay(pending.bundle);
+    if (asksAgeLater()) heldLegReplaysRef.current.push(pending.bundle);
+    else void submitRunReplay(pending.bundle);
   }, [activeGauntletRoute, game]);
   useEffect(() => {
     if (!briefed) game.recorder.recordControl(METRIC_EVENTS.BRIEFING_VIEW);
@@ -1167,6 +1182,14 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     const offer = gauntletProtocolDraftOffer(game.seed, (gauntletLeg + 1) as 2 | 3, gauntletRelicIds);
     const callsign = (progress.playerName.trim() || 'WARDEN').slice(0, 20);
     pendingGauntletReplayRef.current = { leg: gauntletLeg as 1 | 2, bundle: game.buildRunUploadBundle(callsign, TELEMETRY_BUILD) };
+    // The first leg replay of a run is the first send: ask once here, without holding the draft.
+    if (asksAgeLater() && !legAskedRef.current) {
+      legAskedRef.current = true;
+      void askAgeToPost().then((access) => {
+        if (access === 'post') void postHeldLegReplays();
+        else if (access === 'local') heldLegReplaysRef.current = [];
+      });
+    }
     setGauntletLegRunIds((ids) => {
       const next = [...ids];
       next[gauntletLeg - 1] = game.runId;
@@ -1206,7 +1229,14 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   const bankFreeplayCheckpoint = async () => {
     if (!game.canBankFreeplay() || bankBusyRef.current || DEMO_MODE) return;
     bankBusyRef.current = true;
-    const n = (progress.playerName.trim() || 'WARDEN').slice(0, 20);
+    const access = await askAgeToPost();
+    if (access !== 'post' || !game.canBankFreeplay()) {
+      if (access === 'local') setCheckpointNotice(SCORE_STAYS_LOCAL);
+      bankBusyRef.current = false;
+      setTick((t) => t + 1);
+      return;
+    }
+    const n =(progress.playerName.trim() || 'WARDEN').slice(0, 20);
     const prevCheckpoint = game.freeplayState.lastCheckpointWave;
     const bankedWave = game.wave;
     setCheckpointState('busy');
@@ -1447,7 +1477,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
             />
           )}
           {game.phase === 'gameover' && (
-            <Overlay title="GRID OFFLINE" color="#ff4757" art={appUrl('/art/defeat.webp')} report={<EndReport game={game} map={activeMap} diff={activeDiff} reward={metaReward} gauntletProtocolRunIds={activeGauntletRoute ? [...gauntletLegRunIds.slice(0, gauntletLeg - 1), game.runId] : undefined} />}
+            <Overlay title="GRID OFFLINE" color="#ff4757" art={appUrl('/art/defeat.webp')} report={<EndReport game={game} map={activeMap} diff={activeDiff} reward={metaReward} gauntletProtocolRunIds={activeGauntletRoute ? [...gauntletLegRunIds.slice(0, gauntletLeg - 1), game.runId] : undefined} beforePost={postHeldLegReplays} />}
               lines={[`The armada broke through on wave ${game.wave}.`, `${game.totalKills} hostiles destroyed.`]}
               buttons={[
                 { label: '↻ RETRY SECTOR', fn: () => { sfx.click(); setSelectedUid(null); setPlacementMode(null); setRun((r) => r + 1); } },
@@ -1496,7 +1526,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
           {contractOpen && <FreeplayContractModal onSelect={chooseContract} onCancel={() => { setContractOpen(false); game.paused = false; sfx.click(); }} />}
           {relicOfferOpen && <FreeplayRelicModal game={game} onSelect={chooseRelic} />}
           {game.phase === 'victory' && (
-            <Overlay title={activeGauntletRoute && gauntletLeg < 3 ? `LEG ${gauntletLeg} SECURED` : 'SECTOR SECURED'} color="#2ed573" art={appUrl('/art/victory.webp')} report={<EndReport game={game} map={activeMap} diff={activeDiff} reward={metaReward} gauntletProtocolRunIds={activeGauntletRoute ? [...gauntletLegRunIds.slice(0, gauntletLeg - 1), game.runId] : undefined} />}
+            <Overlay title={activeGauntletRoute && gauntletLeg < 3 ? `LEG ${gauntletLeg} SECURED` : 'SECTOR SECURED'} color="#2ed573" art={appUrl('/art/victory.webp')} report={<EndReport game={game} map={activeMap} diff={activeDiff} reward={metaReward} gauntletProtocolRunIds={activeGauntletRoute ? [...gauntletLegRunIds.slice(0, gauntletLeg - 1), game.runId] : undefined} beforePost={postHeldLegReplays} />}
               lines={[`All ${activeGauntletRoute ? gauntletProtocolWaveCount(gauntletLeg) : activeDiff.waves} waves repelled on ${activeMap.name}.`, `${game.totalKills} hostiles destroyed.`]}
               buttons={activeGauntletRoute
                 ? [
@@ -1749,7 +1779,7 @@ function MusicButton({ adBreakBusy }: { adBreakBusy: () => boolean }) {
 
 // Run-end report: a balanced 2-column layout (reward + after-action on the left,
 // score submit + dossier + leaderboard on the right) instead of one tall stack.
-function EndReport({ game, map, diff, reward, gauntletProtocolRunIds }: { game: Game; map: GameMap; diff: DifficultyDef; reward: RunMetaReward | null; gauntletProtocolRunIds?: string[] }) {
+function EndReport({ game, map, diff, reward, gauntletProtocolRunIds, beforePost }: { game: Game; map: GameMap; diff: DifficultyDef; reward: RunMetaReward | null; gauntletProtocolRunIds?: string[]; beforePost?: () => Promise<void> }) {
   const submitEligible = game.phase === 'victory' ||
     (game.phase === 'gameover' && (game.freeplay || game.isDailyChallenge || game.isGauntletProtocol));
   // Unlocks banked during the final combat never reach another build phase, so the
@@ -1821,7 +1851,7 @@ function EndReport({ game, map, diff, reward, gauntletProtocolRunIds }: { game: 
         <MetaReward reward={reward} />
         <AfterAction game={game} />
       </div>
-      {submitEligible && <div className="debrief-submit"><SubmitScore game={game} map={map} diff={diff} gauntletProtocolRunIds={gauntletProtocolRunIds} /></div>}
+      {submitEligible && <div className="debrief-submit"><SubmitScore game={game} map={map} diff={diff} gauntletProtocolRunIds={gauntletProtocolRunIds} beforePost={beforePost} /></div>}
     </div>
   );
 }
@@ -1901,8 +1931,14 @@ function sendRunAnalytics(game: Game, callsign: string): void {
   void submitRunAnalytics(game.buildRunAnalyticsDoc(callsign, progress.uid, TELEMETRY_BUILD));
 }
 
-function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; map: GameMap; diff: DifficultyDef; gauntletProtocolRunIds?: string[] }) {
+const SCORE_STAYS_LOCAL = 'Your score stays on this device.';
+
+/** The debrief's score post. In portal builds an unanswered player sees the same form;
+ *  SUBMIT asks the age question first and, for 13 or older, carries on with that press.
+ *  beforePost runs first (Gauntlet Protocol: the held leg replays). */
+function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { game: Game; map: GameMap; diff: DifficultyDef; gauntletProtocolRunIds?: string[]; beforePost?: () => Promise<void> }) {
   const [name, setName] = useState(progress.playerName);
+  const [, setAnswered] = useState(0);
   // 'err' offers RETRY; 'closed' means the server answered and re-sending cannot help.
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'err' | 'closed'>('idle');
   const [notice, setNotice] = useState('');
@@ -1970,11 +2006,11 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; 
     );
   }
 
-  if (!canSubmitScore()) {
+  if (!canSubmitScore() && !asksAgeLater()) {
     return (
-      <div className="submit-score demo-score-disabled">
+      <div className="submit-score demo-score-disabled" data-testid="game.debrief.safe-mode">
         <div className="debrief-section-title">SAFE MODE</div>
-        <p>Leaderboard callsigns, public replays, and feedback messages are disabled, so nothing personal is sent off this device.</p>
+        <p>{SCORE_STAYS_LOCAL} Leaderboard callsigns, public replays, and feedback messages are disabled, so nothing personal is sent off this device.</p>
       </div>
     );
   }
@@ -1983,6 +2019,15 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; 
     if (busyRef.current) return;
     busyRef.current = true;
     try {
+      const access = await askAgeToPost();
+      if (access !== 'post') {
+        if (mountedRef.current) setAnswered((n) => n + 1);
+        return;
+      }
+      if (beforePost) {
+        setState('busy');
+        await beforePost();
+      }
       await sendRun();
     } finally {
       busyRef.current = false;

@@ -3,10 +3,13 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 // Portal privacy contract, one journey per portal flavor (run with VITE_PORTAL set,
 // see docs/runbooks/portal-submission.md). Firebase is never reached: anonymous
 // sign-up is answered with a local fake so the write paths run, and Firestore and
-// Functions are blocked and only recorded. Asserts that nothing leaves the browser
-// or is stored before the age gate, an under-13 player never signs in or writes,
-// and a 13+ player's run opens no Firestore write stream (telemetry, analytics,
-// checkpoints and the live replay mirror are all off; only a score submit writes).
+// Functions are blocked and only recorded. Portal builds ask the age question at the
+// first post, not at boot. Asserts that before an answer only the portal's SDK, public
+// Firestore reads and Firestore's connectivity probe leave the browser and only local
+// progress is stored; that the privacy page opens without an answer; that an under-13
+// answer (asked at a map theme purchase) never signs in, writes or is asked again; and
+// that an answered 13+ player's run opens no Firestore write stream (telemetry,
+// analytics, checkpoints and the live replay mirror are all off; only a post writes).
 
 const portalId = process.env.VITE_PORTAL;
 const SDK_HOST = portalId === 'crazygames' ? 'sdk.crazygames.com' : 'game-cdn.poki.com';
@@ -22,6 +25,7 @@ const PROBE = { host: 'www.google.com', path: '/images/cleardot.gif' };
 const SDK_STUB = portalId === 'crazygames'
   ? 'window.CrazyGames={SDK:{init:async()=>{},game:{},ad:{requestAd:(t,c)=>c&&c.adFinished&&c.adFinished()}}};'
   : 'window.PokiSDK={init:async()=>{},gameLoadingFinished(){},gameplayStart(){},gameplayStop(){},commercialBreak:async()=>{},rewardedBreak:async()=>false};';
+const ADULT = { ageBand: 'adult', birthYear: 1990, birthMonth: 1, sell: 'unset', gpc: false, ts: 1 };
 
 interface Seen { phase: string; method: string; host: string; path: string }
 
@@ -57,13 +61,19 @@ async function storageSummary(page: Page) {
   }));
 }
 
-async function answerAgeGate(page: Page, age: number) {
-  await expect(page.getByTestId('app.age-gate.dialog')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('app.age-gate.birth-month').selectOption('1');
-  await page.getByTestId('app.age-gate.birth-year').selectOption(String(new Date().getFullYear() - age));
-  await page.getByTestId('app.age-gate.confirm').click();
-  if (age < 13) await page.getByTestId('app.age-gate.enter').click();
-  await expect(page.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
+const isFirestoreWrite = (r: Seen) => r.host === 'firestore.googleapis.com' && /\/Write\/|:commit|:batchWrite/.test(r.path);
+const isSignInOrCall = (r: Seen) => /identitytoolkit|securetoken|cloudfunctions/.test(r.host);
+
+/** Before an answer and for under-13: the restricted path. */
+async function expectRestricted(page: Page, seen: Seen[], label: string, localKeys: string[]) {
+  expect(seen.filter(isSignInOrCall), `${label}: no sign-in and no function call`).toEqual([]);
+  expect(seen.filter(isFirestoreWrite), `${label}: no Firestore write`).toEqual([]);
+  const storage = await storageSummary(page);
+  expect(storage.indexedDB, `${label}: no Firebase sign-in store`).not.toContain('firebaseLocalStorageDb');
+  expect(storage.indexedDB.filter((name) => name !== 'firebase-heartbeat-database'), `${label}: only Firebase's own date record in IndexedDB`).toEqual([]);
+  expect(storage.localStorage.filter((key) => !localKeys.includes(key)), `${label}: only local progress in localStorage`).toEqual([]);
+  expect(storage.caches, `${label}: no cache`).toEqual([]);
+  expect(storage.serviceWorkers, `${label}: no service worker`).toBe(0);
 }
 
 /** Open the leaderboard and Operations tabs, then play wave 1 to its end at 4x. */
@@ -80,46 +90,75 @@ async function browseAndPlayWave(page: Page) {
   await expect(page.getByTestId('game.hud.launch-wave')).toContainText('WAVE 2', { timeout: 60_000 });
   // the wave-boundary writes are fire-and-forget; give them a moment to start
   await page.waitForTimeout(2_000);
+  await page.getByTestId('game.hud.abort').click();
+  const confirm = page.getByRole('button', { name: 'Confirm abort run' });
+  if (await confirm.isVisible({ timeout: 1_000 }).catch(() => false)) await confirm.click();
+  await expect(page.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
 }
 
 test('portal build sends and stores nothing beyond the verified leaderboard @portal', async ({ browser }) => {
   test.skip(portalId !== 'crazygames' && portalId !== 'poki', 'requires VITE_PORTAL=crazygames or VITE_PORTAL=poki');
   test.skip(test.info().project.name.includes('mobile'), 'one desktop journey covers the data contract');
-  test.setTimeout(150_000);
-
-  // Under 13: the gate itself, then menus and one wave.
-  const phase = { name: 'before-age-gate' };
+  test.setTimeout(180_000);
   const contextOptions = { baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } };
+
+  // Unanswered: the menu is the first screen; menus, the privacy page and one wave.
+  const phase = { name: 'unanswered' };
   const kidContext = await browser.newContext(contextOptions);
   const kidSeen = await recordNetwork(kidContext, phase);
   const kid = await kidContext.newPage();
+  // Enough Salvage for a map theme, so the purchase that asks the age question is open.
+  await kid.addInitScript(() => {
+    if (!localStorage.getItem('nvd-meta-v2')) localStorage.setItem('nvd-meta-v2', JSON.stringify({ salvage: 1000, seeded: true }));
+  });
   await kid.goto('/');
-  await expect(kid.getByTestId('app.age-gate.dialog')).toBeVisible({ timeout: 15_000 });
+  await expect(kid.getByTestId('menu.deploy.launch'), 'the game starts without an age question').toBeVisible({ timeout: 15_000 });
+  await expect(kid.getByTestId('app.age-gate.dialog')).toHaveCount(0);
   await kid.waitForTimeout(2_000);
-  expect(kidSeen, 'nothing leaves the browser before the age gate is answered').toEqual([]);
-  expect(await storageSummary(kid)).toEqual({ localStorage: [], indexedDB: [], caches: [], serviceWorkers: 0 });
+  expect(kidSeen.some((r) => r.host === SDK_HOST), 'the portal SDK loads at boot').toBe(true);
+  await expectRestricted(kid, kidSeen, 'unanswered at boot', ['nvd-meta-v2', 'nvd-progress-v1']);
 
-  phase.name = 'under13';
-  await answerAgeGate(kid, 10);
+  await kid.getByTestId('menu.deploy.privacy-link').click();
+  await expect(kid.getByTestId('privacy.page.back'), 'the privacy page opens without an answer').toBeVisible({ timeout: 15_000 });
+  await expect(kid.getByTestId('app.age-gate.dialog')).toHaveCount(0);
+  await kid.getByTestId('privacy.page.back').click();
+  await expect(kid.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
   await browseAndPlayWave(kid);
-  const kidStorage = await storageSummary(kid);
-  expect(kidSeen.filter((r) => /identitytoolkit|securetoken|cloudfunctions/.test(r.host)), 'under-13 never signs in or calls a function').toEqual([]);
-  expect(kidSeen.filter((r) => r.path.includes('/Write/')), 'under-13 opens no Firestore write stream').toEqual([]);
-  expect(kidStorage.indexedDB).not.toContain('firebaseLocalStorageDb');
-  expect(kidStorage.localStorage.filter((key) => !['nvd-consent-v1', 'nvd-meta-v2', 'nvd-progress-v1'].includes(key))).toEqual([]);
+  await expectRestricted(kid, kidSeen, 'unanswered after a wave', ['nvd-meta-v2', 'nvd-progress-v1']);
+
+  // Under 13, asked at a theme purchase: the theme stays locked and the answer persists.
+  phase.name = 'under13';
+  await kid.getByTestId('menu.tabs.operations').click();
+  await kid.getByTestId('ui.map-theme-picker.theme-ember').click();
+  await expect(kid.getByTestId('app.age-gate.dialog')).toBeVisible();
+  await kid.getByTestId('app.age-gate.birth-month').selectOption('1');
+  await kid.getByTestId('app.age-gate.birth-year').selectOption(String(new Date().getFullYear() - 10));
+  await kid.getByTestId('app.age-gate.confirm').click();
+  await expect(kid.getByTestId('app.age-gate.dialog')).toContainText('Your scores stay on this device.');
+  await kid.getByTestId('app.age-gate.enter').click();
+  await expect(kid.getByTestId('ui.map-theme-picker.theme-ember')).toBeDisabled();
+  await kid.reload();
+  await expect(kid.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
+  await kid.getByTestId('menu.tabs.operations').click();
+  await expect(kid.getByTestId('ui.map-theme-picker.theme-ember'), 'under-13 is never asked again').toBeDisabled();
+  await expect(kid.getByTestId('app.age-gate.dialog')).toHaveCount(0);
+  await kid.waitForTimeout(1_000);
+  await expectRestricted(kid, kidSeen, 'under-13', ['nvd-consent-v1', 'nvd-meta-v2', 'nvd-progress-v1']);
   await kidContext.close();
 
-  // 13+: same journey; the run must not write anything until a score is submitted.
-  phase.name = 'before-age-gate';
+  // 13+ (answered earlier): the run must not write anything until a score is posted.
+  phase.name = '13plus';
   const adultContext = await browser.newContext(contextOptions);
   const adultSeen = await recordNetwork(adultContext, phase);
   const adult = await adultContext.newPage();
+  await adult.addInitScript((consent) => {
+    if (!localStorage.getItem('nvd-consent-v1')) localStorage.setItem('nvd-consent-v1', JSON.stringify(consent));
+  }, ADULT);
   await adult.goto('/');
-  phase.name = '13plus';
-  await answerAgeGate(adult, 30);
+  await expect(adult.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
   await browseAndPlayWave(adult);
   const adultStorage = await storageSummary(adult);
-  expect(adultSeen.filter((r) => r.path.includes('/Write/')), 'a 13+ run opens no Firestore write stream before a score submit').toEqual([]);
+  expect(adultSeen.filter(isFirestoreWrite), 'a 13+ run opens no Firestore write stream before a score submit').toEqual([]);
   expect(adultSeen.filter((r) => r.host === 'identitytoolkit.googleapis.com'), 'browsing and playing need no sign-in').toEqual([]);
   expect(adultStorage.caches).toEqual([]);
   expect(adultStorage.serviceWorkers).toBe(0);

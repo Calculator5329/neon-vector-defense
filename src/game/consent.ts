@@ -14,8 +14,9 @@
 //   boundaries) is NOT read by verification, so it is analytics-tier (canWriteAnalytics):
 //   an opted-out or GPC adult is signed in only when they post a score or buy a theme.
 //   under-13 => permanent restricted COPPA-safe path; 'unknown' => restricted until answered.
+//   The hosted build asks at entry; portal builds ask at the first post (asksAgeLater).
 
-import { ANALYTICS_ENABLED } from './portal';
+import { ANALYTICS_ENABLED, IS_PORTAL_BUILD } from './portal';
 
 const KEY = 'nvd-consent-v1';
 
@@ -151,9 +152,17 @@ export function canSubmitScore(): boolean {
   return cache.ageBand === 'adult';
 }
 
-/** True until the entry age gate has been answered; blocks first paint. */
+/** True until the age question has been answered. The hosted build asks it at entry and
+ *  blocks first paint; portal builds ask it later (asksAgeLater). */
 export function needsAgeGate(): boolean {
   return cache.ageBand === 'unknown';
+}
+
+/** Portal builds start unanswered and ask the age question at the first action that would
+ *  sign in or post (a score, a freeplay bank, a Gauntlet Protocol leg, a theme purchase).
+ *  Until then the player is on the restricted path, like an under-13 player. */
+export function asksAgeLater(): boolean {
+  return IS_PORTAL_BUILD && cache.ageBand === 'unknown';
 }
 
 // ---- setters ----

@@ -116,15 +116,14 @@ async function embed(page: Page, portal: Portal): Promise<Frame> {
   await page.goto(`${portalOrigin}/portal/${portal}`);
   const frame = await (await page.waitForSelector('iframe#game')).contentFrame();
   if (!frame) throw new Error('game iframe has no frame');
-  await expect(frame.getByTestId('app.age-gate.birth-month')).toBeVisible({ timeout: 15_000 });
+  await expect(frame.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
   return frame;
 }
 
-async function passAgeGate(frame: Frame) {
-  await frame.getByTestId('app.age-gate.birth-month').selectOption('5');
-  await frame.getByTestId('app.age-gate.birth-year').selectOption('1990');
-  await frame.getByTestId('app.age-gate.confirm').click();
+/** Portal builds ask the age question at the first post, so a framed boot lands on the menu. */
+async function expectMenuFirst(frame: Frame) {
   await expect(frame.getByTestId('menu.deploy.launch')).toBeVisible();
+  await expect(frame.getByTestId('app.age-gate.dialog')).toHaveCount(0);
 }
 
 function expectPortalQuery(url: string, view: string | null) {
@@ -142,7 +141,7 @@ for (const portal of PORTALS) {
 
   test(`${portal} build boots framed with storage blocked and keeps the portal query on the privacy link`, async ({ page }) => {
     const frame = await embed(page, portal);
-    await passAgeGate(frame);
+    await expectMenuFirst(frame);
     await frame.getByTestId('menu.deploy.privacy-link').click();
     await expect(frame.getByTestId('privacy.page.back')).toBeVisible();
     expectPortalQuery(frame.url(), 'privacy');
@@ -151,22 +150,22 @@ for (const portal of PORTALS) {
 
 test('poki privacy back button and replay exit return with the portal query', async ({ page }) => {
   const frame = await embed(page, 'poki');
-  await frame.getByTestId('app.age-gate.privacy-link').click();
+  await frame.getByTestId('menu.deploy.privacy-link').click();
   await frame.getByTestId('privacy.page.back').click();
-  await expect(frame.getByTestId('app.age-gate.birth-month')).toBeVisible();
+  await expect(frame.getByTestId('menu.deploy.launch')).toBeVisible();
   expectPortalQuery(frame.url(), null);
   // Firestore is unreachable, so the replay viewer lands on its unavailable state.
   await frame.goto(`${frame.url()}&run=r_portalembed01`);
   await frame.getByTestId('replay.viewer.return').click({ timeout: 20_000 });
-  await expect(frame.getByTestId('app.age-gate.birth-month')).toBeVisible();
+  await expect(frame.getByTestId('menu.deploy.launch')).toBeVisible();
   expectPortalQuery(frame.url(), null);
   expect(new URL(frame.url()).searchParams.has('run')).toBe(false);
 });
 
 test('poki music and audio context pause while the tab is hidden, without undoing a mute', async ({ page }) => {
   type Probe = { __media: Set<HTMLMediaElement>; __contexts: Set<AudioContext> };
-  const frame = await embed(page, 'poki');
-  await frame.evaluate(() => {
+  // The menu, and its music, come up at boot, so the probe goes in before the frame loads.
+  await page.addInitScript(() => {
     const w = window as unknown as Probe;
     w.__media = new Set();
     w.__contexts = new Set();
@@ -175,7 +174,8 @@ test('poki music and audio context pause while the tab is hidden, without undoin
     const createGain = AudioContext.prototype.createGain;
     AudioContext.prototype.createGain = function () { w.__contexts.add(this); return createGain.call(this); };
   });
-  await passAgeGate(frame);
+  const frame = await embed(page, 'poki');
+  await expectMenuFirst(frame);
   const audio = () => frame.evaluate(() => {
     const w = window as unknown as Probe;
     return { playing: [...w.__media].filter((el) => !el.paused).length, contexts: [...w.__contexts].map((c) => c.state).join() };
@@ -238,7 +238,7 @@ async function abortRun(frame: Frame) {
 test('poki journey: offline leaderboard errors, a stuck ad hands control back fast, audio waits out a break, portrait stays paused', async ({ page }) => {
   test.setTimeout(90_000);
   const frame = await embed(page, 'poki');
-  await passAgeGate(frame);
+  await expectMenuFirst(frame);
   await expectLeaderboardOffline(frame);
   await launchRun(frame);
   const pause = frame.getByTestId('game.hud.pause');
@@ -289,11 +289,11 @@ test('poki journey: offline leaderboard errors, a stuck ad hands control back fa
 test('crazygames journey: back keeps the portal query, offline leaderboard errors, a stuck or failing ad returns to the menu fast', async ({ page }) => {
   test.setTimeout(90_000);
   const frame = await embed(page, 'crazygames');
-  await frame.getByTestId('app.age-gate.privacy-link').click();
+  await frame.getByTestId('menu.deploy.privacy-link').click();
   await frame.getByTestId('privacy.page.back').click();
-  await expect(frame.getByTestId('app.age-gate.birth-month')).toBeVisible();
+  await expect(frame.getByTestId('menu.deploy.launch')).toBeVisible();
   expectPortalQuery(frame.url(), null);
-  await passAgeGate(frame);
+  await expectMenuFirst(frame);
   await expectLeaderboardOffline(frame);
 
   // CrazyGames shows its break on the way back to the menu.

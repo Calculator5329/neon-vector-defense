@@ -1,12 +1,15 @@
 import { appUrl } from './appUrl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ADULT_MIN_AGE, setAgeFromBirthDate } from './game/consent';
+import { ageQuestionOpen, closeAgeQuestion, onAgeQuestion } from './game/ageQuestion';
 import { sfx } from './game/sound';
 import Modal from './Modal';
 
-// Neutral entry age gate (a birth-year selection, NOT "are you 18?"). Required for
-// US COPPA: under-13 takes a restricted, no-PII / no-behavioral-data path. Blocks
-// first paint until answered. perf/demo bypass this (see App()).
+// Neutral age question (a birth month and year, NOT "are you 18?"). Required for
+// US COPPA: under-13 takes a restricted, no-PII / no-behavioral-data path. The hosted
+// build shows it at entry and blocks first paint until answered; perf/demo bypass it
+// (see App()). Portal builds show it through AgeQuestionHost when a send first needs
+// the answer, with a "not now" that leaves it unanswered.
 const NOW_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: 100 }, (_, i) => NOW_YEAR - i);
 const MONTHS = [
@@ -15,7 +18,16 @@ const MONTHS = [
   ['9', 'September'], ['10', 'October'], ['11', 'November'], ['12', 'December'],
 ];
 
-export default function AgeGate({ onDone }: { onDone: () => void }) {
+/** Shows the age question while a portal send has one open (see game/ageQuestion.ts). */
+export function AgeQuestionHost() {
+  const open = useSyncExternalStore(onAgeQuestion, ageQuestionOpen);
+  return open ? <AgeGate onDone={closeAgeQuestion} onLater={closeAgeQuestion} /> : null;
+}
+
+/** onLater set: the in-game question, which offers "not now" and keeps the player on
+ *  the current screen (no privacy link, which would leave the run). */
+export default function AgeGate({ onDone, onLater }: { onDone: () => void; onLater?: () => void }) {
+  const inGame = onLater !== undefined;
   const [year, setYear] = useState<number | ''>('');
   const [month, setMonth] = useState<number | ''>('');
   const [kid, setKid] = useState(false);
@@ -54,16 +66,24 @@ export default function AgeGate({ onDone }: { onDone: () => void }) {
       {kid ? (
         <>
           <h2 id="age-gate-safe-title">WELCOME, RECRUIT</h2>
-          <p className="age-gate-copy" id="age-gate-safe-copy">
-            You're in <b>safe mode</b>: the game plays exactly the same, but we never sign you
-            in, keep a public callsign, or save your scores or gameplay on our servers. Have fun out there.
-          </p>
-          <button ref={enterRef} className="start-btn" data-testid="app.age-gate.enter" onClick={() => { sfx.click(); onDone(); }}>ENTER THE GRID ▸</button>
+          {inGame ? (
+            <p className="age-gate-copy" id="age-gate-safe-copy">
+              Your scores stay on this device. You're in <b>safe mode</b>: the game plays exactly the
+              same, but we never sign you in, keep a public callsign, or save your scores or gameplay
+              on our servers. Have fun out there.
+            </p>
+          ) : (
+            <p className="age-gate-copy" id="age-gate-safe-copy">
+              You're in <b>safe mode</b>: the game plays exactly the same, but we never sign you
+              in, keep a public callsign, or save your scores or gameplay on our servers. Have fun out there.
+            </p>
+          )}
+          <button ref={enterRef} className="start-btn" data-testid="app.age-gate.enter" onClick={() => { sfx.click(); onDone(); }}>{inGame ? 'BACK TO THE GRID ▸' : 'ENTER THE GRID ▸'}</button>
         </>
       ) : (
         <>
-          <h2 id="age-gate-title">BEFORE YOU DEPLOY</h2>
-          <p className="age-gate-copy" id="age-gate-copy">What month and year were you born? This sets your privacy options — we never share it.</p>
+          <h2 id="age-gate-title">{inGame ? 'ONE QUICK QUESTION' : 'BEFORE YOU DEPLOY'}</h2>
+          <p className="age-gate-copy" id="age-gate-copy">What month and year were you born? This sets your privacy options{inGame ? '. We' : ' — we'} never share it.</p>
           <div className="age-gate-row">
             <select
               ref={monthRef}
@@ -88,12 +108,17 @@ export default function AgeGate({ onDone }: { onDone: () => void }) {
             </select>
             <button className="start-btn" data-testid="app.age-gate.confirm" disabled={year === '' || month === ''} onClick={confirm}>CONFIRM ▸</button>
           </div>
-          <p className="age-gate-fine">
+          {inGame ? (
+            <>
+              <p className="age-gate-fine">Your answer stays on this device. The privacy policy is on the main menu.</p>
+              <button className="start-btn small age-gate-later" data-testid="app.age-gate.later" onClick={() => { sfx.click(); onLater?.(); }}>NOT NOW</button>
+            </>
+          ) : <p className="age-gate-fine">
             Once you answer, the game loads its settings and leaderboards from our servers
             (Google Firebase), which see your IP address like any website. Players under {ADULT_MIN_AGE} get
             a safe mode: no sign-in, no public leaderboard, no scores or gameplay saved on our servers.
             See our <a href={appUrl('?view=privacy')} data-testid="app.age-gate.privacy-link">Privacy Policy</a>.
-          </p>
+          </p>}
         </>
       )}
     </Modal>

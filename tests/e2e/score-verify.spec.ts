@@ -38,12 +38,16 @@ function replaceBody(source: string, name: string, body: string): string {
 }
 
 async function installNetwork(page: Page, answers: Answer[]) {
-  const seen = { signUps: 0, writeStreams: 0, scoreCalls: [] as string[] };
+  const seen = { signUps: 0, writeStreams: 0, scoreCalls: [] as string[], scoreBodies: [] as unknown[] };
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' };
   const json = (body: object) => ({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
   await page.route((url) => url.pathname === '/src/game/leaderboard.ts', async (route) => {
     const response = await route.fetch();
+    // The stub records each posted replay, in order, and whether posting was allowed.
     const body = replaceBody(await response.text(), 'submitRunReplay', `{
+  const posted = window.__postedReplays ??= [];
+  if (!canSubmitScore()) return { ok: false };
+  posted.push(bundle.run.runId);
   return { ok: true, runId: bundle.run.runId, replayToken: 'scoreverifyreplaytoken01' };
 }`);
     await route.fulfill({ response, body });
@@ -60,6 +64,7 @@ async function installNetwork(page: Page, answers: Answer[]) {
     if (url.host === FUNCTIONS_HOST) {
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
       seen.scoreCalls.push(url.pathname);
+      seen.scoreBodies.push(request.postDataJSON());
       const answer = answers.shift();
       if (!answer || answer === 'network-failure') return route.abort('failed');
       await new Promise((resolve) => setTimeout(resolve, answer.delayMs));
@@ -163,4 +168,132 @@ test('a slow or held score verify never offers a pointless RETRY', async ({ page
   await page.waitForTimeout(SLOW_MS + 1_000);
   expect.soft(seen.scoreCalls, 'leaving while verifying sends nothing twice').toHaveLength(4);
   expect(pageErrors, 'no page errors').toEqual([]);
+});
+
+const ACCEPTED: Answer = { delayMs: 200, result: { accepted: true, claimed, accepted_values: claimed } };
+const PROGRESS = { archive: [], best: {}, totalWaves: 0, runs: 2, victories: 1, kills: 0, blueprints: {}, history: [], playerName: '', clearedMaps: [], tut: true, cloakTip: true, veteranIntroSeen: true };
+
+async function answerAge(page: Page, age: number) {
+  await expect(page.getByTestId('app.age-gate.dialog')).toBeVisible();
+  await page.getByTestId('app.age-gate.birth-month').selectOption('1');
+  await page.getByTestId('app.age-gate.birth-year').selectOption(String(new Date().getFullYear() - age));
+  await page.getByTestId('app.age-gate.confirm').click();
+}
+
+const postedReplays = (page: Page) => page.evaluate(() => (window as unknown as { __postedReplays?: string[] }).__postedReplays ?? []);
+
+/** From the debrief: continue into freeplay, take a relic if offered, and open a bank. */
+async function openFreeplayBank(page: Page) {
+  await page.getByTestId('game.result.action-continue-freeplay').click();
+  const relic = page.locator('[data-testid^="game.freeplay-relic.select-"]').first();
+  if (await relic.isVisible({ timeout: 3_000 }).catch(() => false)) await relic.click();
+  await page.evaluate(() => { (window as unknown as { game: any }).game.freeplayState.lastCheckpointWave = 0; });
+  return page.getByTestId('game.freeplay.bank');
+}
+
+async function winGauntletLeg(page: Page) {
+  await page.evaluate(() => {
+    const game = (window as unknown as { game: any }).game;
+    game.paused = false;
+    game.phase = 'wave';
+    game.wave = game.diff.waves;
+    game.enemies = [];
+    game.queue = [];
+    game.totalKills = Math.max(game.totalKills, 25);
+    game.runStats.cashEarned = Math.max(game.runStats.cashEarned, 500);
+    game.finishRun(true, 'victory');
+  });
+}
+
+test('a portal player is asked their age at the first post, and the same press posts @portal', async ({ browser }) => {
+  test.skip(process.env.PLAYWRIGHT_PREVIEW === '1', 'drives the run through the dev-only window.game');
+  test.skip(process.env.VITE_PORTAL !== 'crazygames' && process.env.VITE_PORTAL !== 'poki', 'portal builds only');
+  test.skip(test.info().project.name.includes('mobile'), 'one desktop journey covers the asks');
+  test.setTimeout(240_000);
+  const newPage = async () => {
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await page.addInitScript((seed) => {
+      if (!localStorage.getItem('nvd-progress-v1')) localStorage.setItem('nvd-progress-v1', JSON.stringify(seed));
+    }, PROGRESS);
+    return page;
+  };
+
+  // 1. The freeplay bank is the first post: asked there; 13+ banks on that same press.
+  const banker = await newPage();
+  const bankSeen = await installNetwork(banker, [ACCEPTED]);
+  await banker.goto('/');
+  await expect(banker.getByTestId('menu.deploy.launch'), 'no age question at boot').toBeVisible({ timeout: 15_000 });
+  await expect(banker.getByTestId('app.age-gate.dialog')).toHaveCount(0);
+  await startRun(banker);
+  await finishAsVictory(banker);
+  const bank = await openFreeplayBank(banker);
+  await bank.click();
+  expect(bankSeen.signUps, 'nothing signs in before the answer').toBe(0);
+  await answerAge(banker, 30);
+  await expect(banker.getByTestId('app.age-gate.dialog')).toHaveCount(0);
+  await expect(bank, 'the bank goes on with the press that asked').toHaveText('BANKED', { timeout: 10_000 });
+  expect(bankSeen.scoreCalls).toEqual(['/submitScore']);
+  expect(bankSeen.signUps).toBe(1);
+  await banker.context().close();
+
+  // 2. Gauntlet Protocol: asked at the first leg replay, "not now"; asked again at the final
+  //    submit, where 13+ posts all three leg replays in order and then the score.
+  const runner = await newPage();
+  const runSeen = await installNetwork(runner, [ACCEPTED]);
+  await runner.goto('/');
+  await runner.getByTestId('menu.dock.tab-challenges').click();
+  await runner.getByTestId('menu.weekly-ops.gauntlet-protocol').click();
+  await runner.getByTestId('menu.deploy.launch').click();
+  const legIds: string[] = [];
+  for (const leg of [1, 2, 3]) {
+    await expect.poll(() => runner.evaluate(() => (window as unknown as { game: any }).game.gauntletProtocol?.leg)).toBe(leg);
+    const ack = runner.getByRole('button', { name: /ACKNOWLEDGE/ });
+    const launchWave = runner.getByTestId('game.hud.launch-wave');
+    await expect(ack.or(launchWave).first()).toBeVisible();
+    if (await ack.isVisible()) await ack.click();
+    legIds.push(await runner.evaluate(() => (window as unknown as { game: any }).game.runId));
+    await winGauntletLeg(runner);
+    if (leg === 3) break;
+    await expect(runner.getByRole('heading', { name: `LEG ${leg} SECURED` })).toBeVisible({ timeout: 10_000 });
+    await runner.getByRole('button', { name: 'DRAFT RELIC' }).click();
+    if (leg === 1) {
+      await expect(runner.getByTestId('app.age-gate.dialog'), 'asked at the first leg replay').toBeVisible();
+      await runner.getByTestId('app.age-gate.later').click();
+    }
+    await expect(runner.getByTestId('app.age-gate.dialog'), 'asked once per run before the final submit').toHaveCount(0);
+    await runner.locator('[data-testid^="game.gauntlet-relic.select-"]').first().click();
+  }
+  await expect(runner.getByRole('heading', { name: 'SECTOR SECURED' })).toBeVisible();
+  expect(await postedReplays(runner), 'nothing posts while unanswered').toEqual([]);
+  await runner.getByTestId('game.debrief.submit-score').click();
+  await answerAge(runner, 30);
+  await expect(runner.getByText('Score uploaded. Current board snapshot:'), 'the same press posts the run').toBeVisible({ timeout: 15_000 });
+  expect(await postedReplays(runner), 'every leg replay, in order').toEqual(legIds);
+  expect(runSeen.scoreCalls).toEqual(['/submitGauntletProtocolScore']);
+  expect((runSeen.scoreBodies[0] as { data: { runIds: string[] } }).data.runIds).toEqual(legIds);
+  await runner.context().close();
+
+  // 3. Under 13 at the debrief: told the score stays here; nothing posts; never asked again.
+  const kid = await newPage();
+  const kidSeen = await installNetwork(kid, [ACCEPTED]);
+  await kid.goto('/');
+  await startRun(kid);
+  await finishAsVictory(kid);
+  await kid.getByTestId('game.debrief.submit-score').click();
+  await answerAge(kid, 10);
+  await expect(kid.getByTestId('app.age-gate.dialog')).toContainText('Your scores stay on this device.');
+  await kid.getByTestId('app.age-gate.enter').click();
+  await expect(kid.getByTestId('game.debrief.safe-mode')).toContainText('Your score stays on this device.');
+  const kidBank = await openFreeplayBank(kid);
+  await kidBank.click();
+  await expect(kid.getByText('Your score stays on this device.')).toBeVisible();
+  await expect(kid.getByTestId('app.age-gate.dialog'), 'under-13 is never asked again').toHaveCount(0);
+  expect(await postedReplays(kid)).toEqual([]);
+  await kid.reload();
+  await expect(kid.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
+  await expect(kid.getByTestId('app.age-gate.dialog')).toHaveCount(0);
+  expect(kidSeen.signUps).toBe(0);
+  expect(kidSeen.scoreCalls).toEqual([]);
+  await kid.context().close();
 });

@@ -18,9 +18,9 @@ applyAccessibility();
 applyAccent();
 pruneStaleLocalData();
 
-/** Runs `fn` once the age gate is answered (at once if it already is). Nothing reaches
- *  Firebase, writes its IndexedDB heartbeat, or installs the service worker before then;
- *  perf and demo runs skip the gate, so they start at once. */
+/** Hosted builds: runs `fn` once the age gate is answered (at once if it already is).
+ *  Nothing reaches Firebase, writes its IndexedDB heartbeat, or installs the service
+ *  worker before then; perf and demo runs skip the gate, so they start at once. */
 function afterAgeGate(fn: () => void): void {
   if (!needsAgeGate() || PERF_MAP !== null || DEMO_MODE) {
     fn();
@@ -33,13 +33,17 @@ function afterAgeGate(fn: () => void): void {
   });
 }
 
-// Remote balance and challenge overrides (fire-and-forget; built-in fallbacks until they resolve).
-afterAgeGate(() => {
+// Remote balance and challenge overrides (fire-and-forget; built-in fallbacks until they
+// resolve). Portal builds read them at boot, before any age answer: they are public reads,
+// and a score verifies only against the live balance snapshot.
+const loadRemoteConfig = () => {
   void loadRemoteBalance();
   void loadRemoteDailyOverride();
   void loadRemoteWeeklyOverride();
   void loadRemoteWeeklyGauntlet();
-});
+};
+if (IS_PORTAL_BUILD) loadRemoteConfig();
+else afterAgeGate(loadRemoteConfig);
 
 // Top-level error boundary: in a sandboxed portal iframe a normally-safe API can throw
 // synchronously, and React 19 unmounts the whole tree on any render throw → blank screen,

@@ -201,13 +201,16 @@ export default function PrivacyView() {
 
         {IS_PORTAL_BUILD ? <section>
           <h2>Playing on a portal</h2>
-          <p>Nothing is stored or sent before you answer the birth month and year question.</p>
-          <p><b>On this device:</b> your progress, settings, callsign and birth month and year.
-            The birth date never leaves this device; it only decides whether safe mode is on.</p>
-          <p><b>Game servers (Google Firebase):</b> to load game settings, challenges, leaderboards
-            and replays, your browser contacts Firebase, which receives your IP address and normal
-            browser request details. Firebase also keeps a small record on this device of the date
-            and its own version number.</p>
+          <p>The game asks for your birth month and year the first time you post a score, bank a
+            freeplay wave, finish a Gauntlet Protocol leg or buy a map theme. Until you answer, the
+            game never signs you in and saves nothing about you on its servers.</p>
+          <p><b>On this device:</b> your progress, settings and callsign, and your birth month and
+            year once you answer. The birth date never leaves this device; it only decides whether
+            safe mode is on.</p>
+          <p><b>Game servers (Google Firebase):</b> from the start, to load game settings, challenges,
+            leaderboards and replays, your browser contacts Firebase, which receives your IP address
+            and normal browser request details. Firebase also keeps a small record on this device of
+            the date and its own version number.</p>
           <p><b>Players 13 and older</b> who submit a score or buy a map theme are signed in
             anonymously: a random player ID, no name or email. Submitting sends your callsign, the
             score and the recorded moves of that run, which are kept to check the score. Callsigns,
