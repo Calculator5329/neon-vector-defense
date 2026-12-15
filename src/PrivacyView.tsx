@@ -1,6 +1,6 @@
 import { appUrl } from './appUrl';
 import { IS_PORTAL_BUILD } from './game/portal';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { consentState, setSell, gpcActive, resetConsent } from './game/consent';
 import { sfx } from './game/sound';
 import { cachedServerUid, forgetServerSession } from './game/anonAuth';
@@ -126,9 +126,18 @@ async function clearHostedBrowserData(): Promise<void> {
 }
 
 /** Where a player who erased only this browser sends a request to erase the server records
- *  tied to their player ID. Not decided yet: while it is null, the page points at the
- *  in-game feedback button, the only channel to the developer today. */
+ *  tied to their player ID, in every build. Not decided yet: while it is null, the hosted
+ *  page points at the in-game feedback button and portal builds at the portal's support
+ *  team. Setting an address here changes both pages. */
 const DATA_REQUEST_CONTACT: string | null = null;
+
+/** How the Contact section tells a player to send a data request. */
+function dataRequestChannel(): ReactNode {
+  if (DATA_REQUEST_CONTACT) return <>email <b>{DATA_REQUEST_CONTACT}</b></>;
+  return IS_PORTAL_BUILD
+    ? "contact the portal's support team and ask for the Lantern 7 developer"
+    : 'send a request with the in-game feedback button (✉)';
+}
 
 export default function PrivacyView() {
   const [state, setState] = useState(consentState());
@@ -338,14 +347,13 @@ export default function PrivacyView() {
         <section>
           <h2>Contact</h2>
           {IS_PORTAL_BUILD ? <p>The developer, not the portal, holds posted scores and replays. The
-            Delete button erases them. If it cannot, or you already erased only this browser, contact
-            the portal's support team and ask for the Lantern 7 developer, quoting your player
-            ID: <code>{playerId || 'none (never signed in)'}</code>. Copy it before you erase this
+            Delete button erases them. If it cannot, or you already erased only this browser,
+            {' '}{dataRequestChannel()}, quoting your player ID: <code>{playerId || 'none (never signed in)'}</code>. Copy it before you erase this
             browser's data.</p> : <>
             <p>Your player ID: <code data-testid="privacy.page.player-id">{playerId || 'none (never signed in)'}</code></p>
             <p>The Delete button erases the records tied to that ID from our servers. A replay the
               server cannot match to you by a second record is left for the developer to review. If the
-              button cannot reach the servers and you erase only this browser, {DATA_REQUEST_CONTACT ? <>email <b>{DATA_REQUEST_CONTACT}</b></> : 'send a request with the in-game feedback button (✉)'} quoting
+              button cannot reach the servers and you erase only this browser, {dataRequestChannel()} quoting
               that player ID, and the developer removes the records tied to it. Copy it first:
               afterwards the ID is gone from this device and a new one is made the next time you are
               signed in.</p>

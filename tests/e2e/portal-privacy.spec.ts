@@ -120,6 +120,7 @@ test('portal build sends and stores nothing beyond the verified leaderboard @por
 
   await kid.getByTestId('menu.deploy.privacy-link').click();
   await expect(kid.getByTestId('privacy.page.back'), 'the privacy page opens without an answer').toBeVisible({ timeout: 15_000 });
+  await expect.soft(kid.getByText("contact the portal's support team and ask for the Lantern 7 developer, quoting your player ID"), 'with no contact address set, requests go through the portal').toBeVisible();
   await expect(kid.getByTestId('app.age-gate.dialog')).toHaveCount(0);
   await kid.getByTestId('privacy.page.back').click();
   await expect(kid.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
