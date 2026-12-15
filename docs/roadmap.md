@@ -292,6 +292,11 @@ site, majors only; the full report lists 14 more minor items:
 - [x] <!-- workspace:id=work:d989eb44-648c-58c2-a0df-be7ebd16ad31 --> CrazyGames/Poki SDK adapter and portal build flavors
 - [x] <!-- workspace:id=work:a751eab7-3eea-5b52-ba5f-d94bd407f56d --> Portal data pass: portal builds send and store only what play and the verified leaderboard need
   *(done 2026-12-14, lane/portal-privacy: measured both flavors against emulators, compiled out analytics paths, nothing before the age gate, no under-13 sign-in, delete clears the session, [data statement](store/data.md))*
+- [x] <!-- workspace:id=work:3bfe23cf-a733-5ee9-a965-d5f9144faa0c --> Portal server pass: Daily Challenge and sector 13-16 replays fit the rules budget, only verified scores rank, players can erase their own server data
+  *(done 2026-12-15, lane/portal-server, source only: deploy order in
+  [firebase-operations.md](runbooks/firebase-operations.md) "Portal server fixes")*
+- [ ] <!-- workspace:id=work:8cb60ed8-1dad-5194-ac4f-24c0a6b588a7 --> [ETHAN] Deploy the portal server pass (rules, then Functions), then run the admin `verifyRun` over board rows published before it
+- [ ] <!-- workspace:id=work:7c7eeddc-6dbd-58eb-83ee-998cacbcb7fd --> Privacy screen Delete calls the self-service `deleteMyData` before it forgets the session (client lane, `src/PrivacyView.tsx`)
 - [ ] <!-- workspace:id=work:8b1ea672-f61f-57b9-975e-4d1fc5a2a490 --> [ETHAN] Portal account setup, store copy, thumbnails, screenshots, and external-request approvals
   *(2026-12-14: Ethan unparked Lantern 7 for CrazyGames first and Poki second
   in the Games and money ruling, planning/decisions/RULINGS.md, 2026-12-14.

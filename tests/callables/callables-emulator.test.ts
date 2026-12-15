@@ -85,6 +85,8 @@ interface DeleteResult {
     runs: number;
     rateLimits: number;
     skippedRuns: number;
+    replayStreams?: number;
+    authAccounts?: number;
   };
   errors?: string[];
 }
@@ -1119,5 +1121,76 @@ describe('deleteMyData callable', () => {
     assert.equal(await adminDocData(`replayOwners/${targetUid}/runs/${goodRunId}`), null);
     assert.equal(await adminDocData(`replayOwners/${targetUid}/runs/${skippedRunId}`), null);
     assert.equal(await adminDocData('boards/orbital_easy/scores/delete-row'), null);
+  });
+});
+
+/** A real anonymous account in the Auth emulator, so account deletion is observable. */
+async function anonymousAuthUser(): Promise<TestAuth> {
+  const { host, port } = emulatorHost('FIREBASE_AUTH_EMULATOR_HOST', 9099);
+  const response = await fetch(`http://${host}:${port}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=emulator-key`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ returnSecureToken: true }),
+  });
+  const body = await response.json() as { idToken?: string; localId?: string };
+  assert.ok(body.idToken && body.localId, 'auth emulator anonymous sign-up failed');
+  return { uid: body.localId, idToken: body.idToken };
+}
+
+async function authAccountExists(user: TestAuth): Promise<boolean> {
+  const { host, port } = emulatorHost('FIREBASE_AUTH_EMULATOR_HOST', 9099);
+  const response = await fetch(`http://${host}:${port}/identitytoolkit.googleapis.com/v1/accounts:lookup?key=emulator-key`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken: user.idToken }),
+  });
+  const body = await response.json() as { users?: unknown[] };
+  return response.ok && (body.users?.length ?? 0) > 0;
+}
+
+describe('self-service deleteMyData', () => {
+  test('a signed-in player erases everything keyed by their uid, the anonymous account included', async () => {
+    const player = await anonymousAuthUser();
+    const other = { name: 'OTHER', cash: 50, kills: 5, wave: 5, freeplay: false, ts: 1, uid: 'w_otherplayer1', runId: 'r_otherrun0001', board: 'orbital_easy' };
+    const rid = runId('selfdelete');
+    await seedReplayRun({ runId: rid, replayToken: `tok_${unique('selfdelete')}` });
+    await withAdminDb(async (db) => {
+      await setDoc(doc(db, `boards/orbital_easy/scores/${player.uid}_${rid}`), {
+        name: 'SELF', cash: 100, kills: 2, wave: 3, freeplay: false, ts: 2, uid: player.uid, runId: rid, verify: 'verified',
+      });
+      await setDoc(doc(db, `replayOwners/${player.uid}/runs/${rid}`), { schemaVersion: 1, uid: player.uid, runId: rid, createdAt: 1, build: 'callables-emulator-test' });
+      await setDoc(doc(db, `replayStreams/${player.uid}/runs/${rid}`), { schemaVersion: 1, uid: player.uid, runId: rid, build: 'callables-emulator-test', updatedAt: 1 });
+      await setDoc(doc(db, `replayStreams/${player.uid}/runs/${rid}/chunks/c0`), { schemaVersion: 3, uid: player.uid, runId: rid, chunk: 0 });
+      await setDoc(doc(db, `runVerificationReasons/${rid}`), { runId: rid, verdict: 'divergent', rowPaths: [`boards/orbital_easy/scores/${player.uid}_${rid}`] });
+      await setDoc(doc(db, 'aggregates/globalTop'), {
+        schemaVersion: 1,
+        campaign: [{ ...other }, { name: 'SELF', cash: 100, kills: 2, wave: 3, freeplay: false, ts: 2, uid: player.uid, runId: rid, board: 'orbital_easy' }],
+        freeplay: [],
+      });
+    });
+
+    const result = await callCallable<DeleteResult>('deleteMyData', {}, player);
+
+    assert.equal(result.ok, true, (result.errors ?? []).join('; '));
+    assert.equal(result.uid, player.uid);
+    assert.equal(result.deleted.replayStreams, 1);
+    assert.equal(result.deleted.authAccounts, 1);
+    assert.equal(await adminDocData(`replayStreams/${player.uid}/runs/${rid}`), null);
+    assert.equal(await adminDocData(`replayStreams/${player.uid}/runs/${rid}/chunks/c0`), null);
+    assert.equal(await adminDocData(`boards/orbital_easy/scores/${player.uid}_${rid}`), null);
+    assert.equal(await adminDocData(`runs/${rid}`), null);
+    assert.equal(await adminDocData(`runVerificationReasons/${rid}`), null);
+    const top = await adminDocData('aggregates/globalTop');
+    assert.deepEqual(((top?.campaign ?? []) as Array<{ uid?: string }>).map((row) => row.uid), [other.uid]);
+    assert.equal(await authAccountExists(player), false);
+  });
+
+  test('a player cannot name another uid', async () => {
+    const player = await anonymousAuthUser();
+    await assertCallableError(
+      () => callCallable('deleteMyData', { uid: 'w_someoneelse1' }, player),
+      'permission-denied',
+    );
+    assert.equal(await authAccountExists(player), true);
   });
 });

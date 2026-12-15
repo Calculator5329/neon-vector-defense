@@ -10,7 +10,8 @@
  *   aggregates/globalTop; any other verdict is stored with its rank fields held
  *   back (see writeScoreVerdict) and the claim is rejected.
  *
- * deleteMyData: cascade-delete all docs keyed by a given anonymous uid.
+ * deleteMyData: cascade-delete all docs keyed by one anonymous uid and its
+ *   anonymous Auth account; the operator names any uid, a player erases their own.
  *
  * Trust model: the player uid is the Firebase Anonymous Auth uid from the
  * callable auth context — payload uids are ignored. Rate limits key on that
@@ -20,6 +21,7 @@
  */
 
 import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import {
   getFirestore,
   FieldValue,
@@ -161,11 +163,13 @@ function requireAuthUid(req: CallableRequest): string {
   return uid;
 }
 
-function requireAdmin(req: CallableRequest): void {
+function isAdminRequest(req: CallableRequest): boolean {
   const email = String(req.auth?.token?.email ?? '').toLowerCase();
-  if (!req.auth || req.auth.token?.email_verified !== true || !isAdminEmail(email)) {
-    throw new HttpsError('permission-denied', 'admin-only');
-  }
+  return !!req.auth && req.auth.token?.email_verified === true && isAdminEmail(email);
+}
+
+function requireAdmin(req: CallableRequest): void {
+  if (!isAdminRequest(req)) throw new HttpsError('permission-denied', 'admin-only');
 }
 
 function validBoard(board: string): boolean {
@@ -408,17 +412,19 @@ async function updateGlobalTop(entry: GlobalTopRow): Promise<void> {
   });
 }
 
-/** Drop every global-top entry for a run (both lists), e.g. after it diverged. */
-async function removeFromGlobalTop(runId: string): Promise<void> {
-  await db.runTransaction(async (tx) => {
+/** Drop global-top entries (both lists) matching `drop`, e.g. a run that diverged
+ *  or a player who deleted their data. Returns how many entries were removed. */
+async function pruneGlobalTop(drop: (row: GlobalTopRow) => boolean): Promise<number> {
+  return db.runTransaction(async (tx) => {
     const ref = db.doc(GLOBAL_TOP_PATH);
     const snap = await tx.get(ref);
-    if (!snap.exists) return;
+    if (!snap.exists) return 0;
     const data = snap.data() as { campaign?: GlobalTopRow[]; freeplay?: GlobalTopRow[] };
-    const campaign = (data.campaign ?? []).filter((row) => row.runId !== runId);
-    const freeplay = (data.freeplay ?? []).filter((row) => row.runId !== runId);
-    if (campaign.length === (data.campaign ?? []).length && freeplay.length === (data.freeplay ?? []).length) return;
-    tx.set(ref, { schemaVersion: 1, campaign, freeplay, updatedAt: FieldValue.serverTimestamp() }, { merge: false });
+    const campaign = (data.campaign ?? []).filter((row) => !drop(row));
+    const freeplay = (data.freeplay ?? []).filter((row) => !drop(row));
+    const removed = (data.campaign ?? []).length + (data.freeplay ?? []).length - campaign.length - freeplay.length;
+    if (removed > 0) tx.set(ref, { schemaVersion: 1, campaign, freeplay, updatedAt: FieldValue.serverTimestamp() }, { merge: false });
+    return removed;
   });
 }
 
@@ -522,7 +528,7 @@ async function applyVerdict(runId: string, result: ReSimResult, rows: ScoreRowRe
       await updateGlobalTop(row).catch((error) => console.warn('globalTop aggregate update failed', error));
     }
   } else {
-    await removeFromGlobalTop(runId);
+    await pruneGlobalTop((row) => row.runId === runId);
   }
   await writeVerificationReason(runId, result, rows, source);
   return written;
@@ -1055,8 +1061,6 @@ export const verifyRun = onCall(
   },
 );
 
-// ---- deleteMyData (1A) — cascade delete everything keyed by uid ----
-
 export const crownWeeklyGauntlet = onCall(
   callableOptions(5, 120),
   async (req: CallableRequest): Promise<WeeklyGauntletResult> => {
@@ -1135,6 +1139,9 @@ interface DeleteResult {
     entitlements: number;
     runs: number;
     rateLimits: number;
+    replayStreams: number;
+    globalTopRows: number;
+    authAccounts: number;
     /** owner-index runIds with no corroborating signal — left for manual review */
     skippedRuns: number;
   };
@@ -1201,32 +1208,65 @@ async function deleteRunArtifacts(uid: string, knownRunIds: Iterable<string> = [
   for (const runId of deletable) {
     await db.doc(`runCheckpoints/${runId}`).delete().catch(() => undefined);
     await deleteByQuery(() => db.collection(`runs/${runId}/chunks`));
+    // the operator reason doc lists this run's row paths, which carry the uid
+    await db.doc(`${VERIFY_REASON_COLLECTION}/${runId}`).delete().catch(() => undefined);
     const runRef = db.doc(`runs/${runId}`);
     if ((await runRef.get()).exists) { await runRef.delete().catch(() => undefined); runs++; }
   }
   return { runCheckpoints, replayOwners, runs, skippedRuns: skipped.length };
 }
 
-// Admins (the operator) only — NOT public. uids appear in public leaderboard reads,
-// so a public delete-by-uid endpoint would let anyone grief-delete other players'
-// data. Players' own PII lives in localStorage and is cleared client-side; server
-// records are anonymous + TTL-expiring. Server deletion-on-request is operator-run.
+/** Delete the uid's Firebase Auth account, but only an anonymous one: an operator
+ *  typo must never remove a Google-signed-in admin. Returns 1 when deleted. Inside
+ *  the Functions emulator it acts only when the Auth emulator is running, because
+ *  otherwise the Admin SDK would reach the production project. */
+async function deleteAnonymousAuthAccount(uid: string): Promise<number> {
+  if (process.env.FUNCTIONS_EMULATOR === 'true' && !process.env.FIREBASE_AUTH_EMULATOR_HOST) return 0;
+  try {
+    const user = await getAuth().getUser(uid);
+    if (user.providerData.length > 0) return 0;
+    await getAuth().deleteUser(uid);
+    return 1;
+  } catch (error) {
+    if ((error as { code?: string })?.code === 'auth/user-not-found') return 0;
+    throw error;
+  }
+}
+
+/**
+ * deleteMyData: erase everything keyed by one anonymous uid. Two callers:
+ *   - the operator (admin) names any `uid`, for a removal request by email;
+ *   - a signed-in player sends no uid and erases their own. The server uses the
+ *     verified auth uid, so a player can never name someone else's (uids are
+ *     public on board rows), and the call is rate-limited per uid.
+ * Phases are independent and idempotent so a partial failure can be retried; the
+ * anonymous Auth account goes last and only when every other phase succeeded, so
+ * a player can always retry under the same uid.
+ */
 export const deleteMyData = onCall(
   callableOptions(5, 300),
   async (req: CallableRequest): Promise<DeleteResult> => {
-    requireAdmin(req);
-    const uid = String((req.data as Record<string, unknown> | undefined)?.uid ?? '');
-    if (!UID_RE.test(uid)) throw new HttpsError('invalid-argument', 'bad-uid');
+    const requested = (req.data as Record<string, unknown> | undefined)?.uid;
+    let uid: string;
+    if (isAdminRequest(req)) {
+      uid = String(requested ?? '');
+      if (!UID_RE.test(uid)) throw new HttpsError('invalid-argument', 'bad-uid');
+    } else {
+      uid = requireAuthUid(req);
+      if (requested !== undefined && requested !== uid) throw new HttpsError('permission-denied', 'own-data-only');
+      // Keyed apart from the score limiter and never cleared by the delete itself,
+      // so repeating the call cannot reset it. The counter doc expires by TTL.
+      if (!(await allowRateLimitedAction(`delete_${uid}`))) throw new HttpsError('resource-exhausted', 'rate-limited');
+    }
 
     const deleted = {
       telemetry: 0, runAnalytics: 0, runCheckpoints: 0,
-      replayOwners: 0, boardScores: 0, feedback: 0, entitlementGrants: 0, entitlements: 0,
-      runs: 0, rateLimits: 0,
+      replayOwners: 0, replayStreams: 0, boardScores: 0, globalTopRows: 0,
+      feedback: 0, entitlementGrants: 0, entitlements: 0,
+      runs: 0, rateLimits: 0, authAccounts: 0,
       skippedRuns: 0,
     };
     const errors: string[] = [];
-    // Each phase is independent + idempotent so a partial failure (e.g. a missing
-    // index) doesn't abort the rest — the user can safely retry to finish.
     const phase = async (name: string, fn: () => Promise<void>): Promise<void> => {
       try { await fn(); } catch (e) { errors.push(`${name}: ${String((e as Error)?.message ?? e)}`); }
     };
@@ -1241,7 +1281,16 @@ export const deleteMyData = onCall(
       if ((await ref.get()).exists) { await ref.delete(); deleted.entitlements = 1; }
     });
     await phase('boardScores', async () => { deleted.boardScores = await deleteByQuery(() => db.collectionGroup('scores').where('uid', '==', uid)); });
+    await phase('globalTop', async () => { deleted.globalTopRows = await pruneGlobalTop((row) => row.uid === uid); });
     await phase('runArtifacts', async () => { const r = await deleteRunArtifacts(uid, leaderboardRunIds); deleted.runCheckpoints = r.runCheckpoints; deleted.replayOwners = r.replayOwners; deleted.runs = r.runs; deleted.skippedRuns = r.skippedRuns; });
+    await phase('replayStreams', async () => {
+      const streams = await db.collection(`replayStreams/${uid}/runs`).get();
+      for (const stream of streams.docs) {
+        await deleteByQuery(() => stream.ref.collection('chunks'));
+        await stream.ref.delete();
+        deleted.replayStreams++;
+      }
+    });
     await phase('runAnalytics', async () => { deleted.runAnalytics = await deleteByQuery(() => db.collection('runAnalytics').where('uid', '==', uid)); });
     await phase('rateLimits', async () => {
       for (const key of [uid, `feedback_${uid}`]) {
@@ -1249,6 +1298,9 @@ export const deleteMyData = onCall(
         if ((await rl.get()).exists) { await rl.delete(); deleted.rateLimits++; }
       }
     });
+    if (errors.length === 0) {
+      await phase('authAccount', async () => { deleted.authAccounts = await deleteAnonymousAuthAccount(uid); });
+    }
 
     return errors.length ? { ok: false, uid, deleted, errors } : { ok: true, uid, deleted };
   },

@@ -2,6 +2,26 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: players can erase their own server data
+
+`deleteMyData` was admin-only, so a player could not remove their posted
+scores and replays without emailing the operator. It also skipped
+`replayStreams/{uid}` and its chunks, kept the player's entries in
+`aggregates/globalTop` and the run's `runVerificationReasons` doc (which lists
+row paths containing the uid), and never deleted the Firebase anonymous
+account.
+
+A signed-in player can now call `deleteMyData` with no uid to erase
+everything keyed by their own verified uid. Naming another uid is refused, and
+the call is rate-limited per player on a counter the delete does not clear.
+Both paths now remove replay streams, global-top entries and verification
+reason docs, then delete the anonymous Auth account. That step runs last and
+only if every other phase succeeded, so a failed delete can be retried under
+the same uid. A Google-linked account is never deleted. `firebase.json` now
+starts the Auth emulator, so `npm run test:callables` checks the account
+deletion. The new tests failed on the admin-only code with
+`permission-denied`. No client button calls this yet.
+
 ## 2026-12-15: a forged score no longer reaches any leaderboard
 
 A signed-in anonymous player could write a real replay with an inflated
