@@ -478,7 +478,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
 
   const submitCheckpointNow = useCallback(async (reason: RunCheckpointReason) => {
     if (!ANALYTICS_ENABLED || PERF_MAP !== null || DEMO_MODE) return false;
-    const callsign = (progress.playerName.trim() || 'WARDEN').slice(0, 20);
+    const callsign = progress.callsign;
     const doc = game.buildRunCheckpointDoc(callsign, progress.uid, TELEMETRY_BUILD, checkpointSeqRef.current++, reason);
     return submitRunCheckpoint(doc);
   }, [game]);
@@ -718,7 +718,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
           })(),
           abilities: game.runStats.abilitiesCast,
         });
-        sendRunAnalytics(game, progress.playerName || 'WARDEN');
+        sendRunAnalytics(game, progress.callsign);
         // credit the meta layer (XP/salvage/quests) — cosmetic only; reads engine values, never mutates the Game
         const reward = meta.creditRun(game.runId, {
           wave: game.wave, kills: game.totalKills, cashEarned: game.runStats.cashEarned,
@@ -1150,7 +1150,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       game.abandonRun('abort');
       if (PERF_MAP === null && !DEMO_MODE) {
         void submitCheckpointNow('abort');
-        sendRunAnalytics(game, progress.playerName || 'WARDEN');
+        sendRunAnalytics(game, progress.callsign);
       }
     }
     exitToMenu();
@@ -1180,7 +1180,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   const openGauntletDraft = () => {
     if (!activeGauntletRoute || !game.gauntletProtocol || gauntletLeg >= 3) return;
     const offer = gauntletProtocolDraftOffer(game.seed, (gauntletLeg + 1) as 2 | 3, gauntletRelicIds);
-    const callsign = (progress.playerName.trim() || 'WARDEN').slice(0, 20);
+    const callsign = progress.callsign;
     pendingGauntletReplayRef.current = { leg: gauntletLeg as 1 | 2, bundle: game.buildRunUploadBundle(callsign, TELEMETRY_BUILD) };
     // The first leg replay of a run is the first send: ask once here, without holding the draft.
     if (asksAgeLater() && !legAskedRef.current) {
@@ -1236,7 +1236,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       setTick((t) => t + 1);
       return;
     }
-    const n =(progress.playerName.trim() || 'WARDEN').slice(0, 20);
+    const n = progress.callsign;
     const prevCheckpoint = game.freeplayState.lastCheckpointWave;
     const bankedWave = game.wave;
     setCheckpointState('busy');
@@ -1937,7 +1937,7 @@ const SCORE_STAYS_LOCAL = 'Your score stays on this device.';
  *  SUBMIT asks the age question first and, for 13 or older, carries on with that press.
  *  beforePost runs first (Gauntlet Protocol: the held leg replays). */
 function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { game: Game; map: GameMap; diff: DifficultyDef; gauntletProtocolRunIds?: string[]; beforePost?: () => Promise<void> }) {
-  const [name, setName] = useState(progress.playerName);
+  const [name, setName] = useState(() => progress.callsign);
   const [, setAnswered] = useState(0);
   // 'err' offers RETRY; 'closed' means the server answered and re-sending cannot help.
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'err' | 'closed'>('idle');
@@ -2035,8 +2035,7 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
   };
 
   const sendRun = async () => {
-    const n = (name.trim() || 'WARDEN').slice(0, 20);
-    progress.playerName = n;
+    const n = name;
     setState('busy');
     setNotice('');
     game.recorder.recordScoreSubmitAttempt(game.telemetryState());
@@ -2105,8 +2104,9 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
           </div>
           {state !== 'closed' && (
             <div className="submit-row">
-              <input className="name-input" data-testid="game.debrief.callsign" maxLength={20} placeholder="CALLSIGN" aria-label="Leaderboard callsign"
-                value={name} onChange={(e) => setName(e.target.value)} />
+              <span className="name-input callsign-shown" data-testid="game.debrief.callsign" aria-label="Leaderboard callsign">{name}</span>
+              <button className="start-btn small ghost" data-testid="game.debrief.callsign-roll" disabled={state === 'busy'} aria-label="Roll another callsign"
+                onClick={() => { sfx.click(); setName(progress.rollCallsign()); }}>↻</button>
               <button className="start-btn small" data-testid="game.debrief.submit-score" disabled={state === 'busy'} onClick={submit}>
                 {state === 'busy' ? 'VERIFYING…' : state === 'err' ? 'RETRY' : 'SUBMIT'}
               </button>
@@ -2124,7 +2124,7 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
       {state === 'done' && top && (
         <div className="lb-table">
           {top.slice(0, 6).map((r, i) => (
-            <div key={i} className={`lb-row ${r.name === name.trim() ? 'me' : ''}`}>
+            <div key={i} className={`lb-row ${r.name === name ? 'me' : ''}`}>
               <span className="lb-rank">{i + 1}</span>
               <span className="lb-name">{r.name}</span>
               <span className="lb-cash">CR {r.cash.toLocaleString()}</span>

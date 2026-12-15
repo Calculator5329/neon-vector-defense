@@ -213,8 +213,9 @@ export default function PrivacyView() {
             the date and its own version number.</p>
           <p><b>Players 13 and older</b> who submit a score or buy a map theme are signed in
             anonymously: a random player ID, no name or email. Submitting sends your callsign, the
-            score and the recorded moves of that run, which are kept to check the score. Callsigns,
-            scores and replays are public, so avoid real names.</p>
+            score and the recorded moves of that run, which are kept to check the score. The game
+            generates your callsign from a fixed list of plain words; callsigns, scores and replays
+            are public.</p>
           <p><b>Players under 13</b> are never signed in, cannot post scores, and get no game ad
             breaks. The game saves nothing about them on its servers.</p>
           <p>Game analytics, AI help and feedback are off in this version. Your portal receives
@@ -233,7 +234,7 @@ export default function PrivacyView() {
         <section>
           <h2>What's stored on your device</h2>
           <p>In your browser's local storage: your progress and service record, saved layouts,
-            audio settings, your leaderboard callsign (if you set one), private score-retry tokens,
+            audio settings, your generated leaderboard callsign, private score-retry tokens,
             your anonymous player ID once you have one, and your privacy choices. Firebase keeps
             your anonymous sign-in and a small record of the date and its own version number in the
             browser's IndexedDB, and the game keeps an offline copy of its own files. None of

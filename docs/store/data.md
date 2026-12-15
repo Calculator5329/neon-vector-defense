@@ -11,8 +11,9 @@ project. Server-side storage below is read from the Cloud Functions code.
 
 * **Does the game collect personal information?** No name, email, contact
   details, precise location, device identifiers or browser fingerprint. A
-  player aged 13 or older who posts a score chooses a public callsign (free
-  text, 20 characters) and receives a random anonymous player ID.
+  player aged 13 or older who posts a score gets a public callsign the game
+  generates from a fixed list of plain words (no free text) and a random
+  anonymous player ID.
 * **Analytics or tracking?** None in the game. No telemetry, no run analytics,
   no advertising or analytics SDK other than the portal's own SDK.
 * **Cookies?** None set by the game.

@@ -15,6 +15,7 @@ const UID = 'scoreverifyuid0001';
 const FUNCTIONS_HOST = 'us-central1-neon-vector-defense-7.cloudfunctions.net';
 const OPTED_OUT_ADULT = { ageBand: 'adult', birthYear: 1990, birthMonth: 1, sell: 'optout', gpc: false, ts: 1 };
 const SLOW_MS = 9_500;
+const GENERATED_CALLSIGN = /^[A-Z]+ [A-Z]+ \d{2}$/;
 
 type Answer = { delayMs: number; result: object } | 'network-failure' | 'all-instances-busy';
 
@@ -132,7 +133,11 @@ test('a slow or held score verify never offers a pointless RETRY', async ({ page
   // Posting signs them in; the answer comes after 8 s and the run is held.
   await finishAsVictory(page);
   const submit = page.getByTestId('game.debrief.submit-score');
-  await page.getByTestId('game.debrief.callsign').fill('VERIFY QA');
+  // The debrief shows a generated callsign and a control to roll another; no free text.
+  const callsign = page.getByTestId('game.debrief.callsign');
+  await page.getByTestId('game.debrief.callsign-roll').click();
+  const chosen = (await callsign.innerText()).trim();
+  expect(chosen).toMatch(GENERATED_CALLSIGN);
   await submit.click();
   await page.waitForTimeout(8_500);
   await expect.soft(submit, 'still verifying past the old 8 s limit').toHaveText('VERIFYING…');
@@ -140,6 +145,7 @@ test('a slow or held score verify never offers a pointless RETRY', async ({ page
   await expect.soft(submit, 'a held run offers no RETRY').toHaveCount(0);
   expect.soft(seen.signUps, 'posting a score signs an opted-out adult in').toBe(1);
   expect.soft(seen.scoreCalls).toEqual(['/submitScore']);
+  expect((seen.scoreBodies[0] as { data: { entry: { name: string } } }).data.entry.name, 'the score posts the chosen name').toBe(chosen);
 
   // The freeplay bank: same slow answer, held as divergent, no RETRY BANK.
   await page.getByTestId('game.result.action-continue-freeplay').click();
@@ -160,6 +166,7 @@ test('a slow or held score verify never offers a pointless RETRY', async ({ page
   if (await confirm.isVisible({ timeout: 1_000 }).catch(() => false)) await confirm.click();
   await startRun(page);
   await finishAsVictory(page);
+  await expect(callsign, 'the chosen name is kept between runs').toHaveText(chosen);
   await submit.click();
   await expect(submit, 'a network failure offers RETRY').toHaveText('RETRY', { timeout: 10_000 });
   await submit.click();

@@ -6,6 +6,7 @@ import { ALL_MAPS, DIFFICULTIES } from '../game/maps';
 import { ENEMY_LIST } from '../game/enemies';
 import { progress } from '../game/storage';
 import { appMetrics } from '../game/metrics';
+import { shownCallsign } from '../game/callsignDisplay';
 import { dailyModifierNames, type DailyChallenge } from '../game/dailyChallenge';
 import { THE_YAKKOB } from '../game/yakkob';
 import { YakkobDwarf } from './YakkobDwarf';
@@ -121,7 +122,7 @@ function ReplayOfTheDayCard() {
     <div className="replay-of-day-card">
       <div>
         <div className="replay-of-day-kicker">REPLAY OF THE DAY</div>
-        <div className="replay-of-day-title">{spot.callsign} · Wave {spot.wave}</div>
+        <div className="replay-of-day-title">{shownCallsign(spot.callsign, spot.runId)} · Wave {spot.wave}</div>
         <div className="replay-of-day-rules">{spot.mapName} · {spot.diffName}</div>
       </div>
       <a className="replay-of-day-watch" data-testid="menu.commander.replay-of-day-watch" href={appUrl(`/?run=${spot.runId}`)} title="Watch today's featured battle plan">▶ WATCH</a>
@@ -202,11 +203,11 @@ function WeeklyOpsSection(props: {
         data-testid="menu.weekly-ops.champion-gauntlet"
         aria-pressed={props.deployMode === 'gauntlet'}
         aria-disabled={!props.gauntlet}
-        title={props.gauntlet ? `Beat ${props.gauntlet.callsign}'s Wave ${props.gauntlet.wave}` : 'Weekly Champion Gauntlet has not been crowned yet.'}
+        title={props.gauntlet ? `Beat ${shownCallsign(props.gauntlet.callsign, props.gauntlet.runId)}'s Wave ${props.gauntlet.wave}` : 'Weekly Champion Gauntlet has not been crowned yet.'}
         onClick={() => { if (props.gauntlet) { props.setDeployMode('gauntlet'); sfx.click(); } }}
       >
         <span>CHAMPION GAUNTLET</span>
-        <b>{props.gauntlet ? `Beat ${props.gauntlet.callsign}'s Wave ${props.gauntlet.wave}` : 'Not crowned yet'}</b>
+        <b>{props.gauntlet ? `Beat ${shownCallsign(props.gauntlet.callsign, props.gauntlet.runId)}'s Wave ${props.gauntlet.wave}` : 'Not crowned yet'}</b>
       </button>
       <button
         className={`weekly-op-card ${props.deployMode === 'gauntletProtocol' ? 'active' : ''}`}
