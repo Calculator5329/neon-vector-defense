@@ -33,7 +33,7 @@ import {
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { setGlobalOptions } from 'firebase-functions/v2/options';
 import { isAdminEmail } from './adminEmails.js';
-import { mergeGlobalTopRows, type GlobalTopRow } from './aggregateHelpers.js';
+import { mergeGlobalTopRows, strongestRowPerBoard, type GlobalTopRow } from './aggregateHelpers.js';
 import { partitionRunDeletions, validDeletedRunIds } from './deleteHelpers.js';
 import {
   dailyChallengeForId,
@@ -524,7 +524,7 @@ async function applyVerdict(runId: string, result: ReSimResult, rows: ScoreRowRe
   const { written, ranked } = await writeScoreVerdict(rows, result.verdict);
   if (result.verdict === 'verified') {
     // Best-effort, as before: an aggregate failure must not reject a verified score.
-    for (const row of ranked) {
+    for (const row of strongestRowPerBoard(ranked)) {
       await updateGlobalTop(row).catch((error) => console.warn('globalTop aggregate update failed', error));
     }
   } else {
