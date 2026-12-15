@@ -32,18 +32,21 @@ export function MapThemePicker({ onStatus }: MapThemePickerProps) {
   };
 
   return (
-    <div aria-label="Map theme" role="group" data-testid="ui.map-theme-picker.root" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+    <div aria-label="Map theme" role="group" className="palette-row" data-testid="ui.map-theme-picker.root">
       {MAP_THEME_PACKS.map((pack) => {
         const owned = ownsMapThemePack(pack);
         const afford = meta.salvage >= pack.cost;
+        const short = Math.max(0, pack.cost - meta.salvage);
         const active = equipped === pack.id;
-        const label = owned ? `Equip ${pack.name} map theme` : afford ? `Buy ${pack.name} map theme for ${pack.cost} Salvage` : `${pack.name} needs ${pack.cost - meta.salvage} more Salvage`;
+        const label = owned ? `Equip ${pack.name} map theme` : afford ? `Buy ${pack.name} map theme for ${pack.cost} Salvage` : `${pack.name} needs ${short} more Salvage`;
         return (
-          <button key={pack.id} type="button" aria-label={label} aria-pressed={active} disabled={!owned && !afford}
-            onClick={() => choose(pack)} data-testid={`ui.map-theme-picker.theme-${pack.id}`}
-            style={{ borderColor: active ? 'var(--accent)' : pack.palette?.pathEdge, opacity: !owned && !afford ? 0.45 : 1 }}>
-            <span aria-hidden="true" style={{ display: 'inline-block', width: 12, height: 12, marginRight: 6, borderRadius: 2, background: pack.palette?.pathEdge ?? 'var(--accent)' }} />
-            {pack.name}{!owned && ` · ${pack.cost}`}
+          <button key={pack.id} type="button" className={`palette-chip ${active ? 'equipped' : ''}`} aria-label={label} aria-pressed={active} disabled={!owned && !afford}
+            onClick={() => choose(pack)} data-testid={`ui.map-theme-picker.theme-${pack.id}`}>
+            <span className="palette-swatch" aria-hidden="true" style={{ background: pack.palette?.pathEdge ?? 'var(--accent)' }} />
+            <span className="palette-name">{pack.name}</span>
+            <span className="palette-tag">
+              {active ? '✓ EQUIPPED' : owned ? 'EQUIP' : <><i className="ico-diamond" aria-hidden="true" /> {afford ? pack.cost : `need ${short}`}</>}
+            </span>
           </button>
         );
       })}

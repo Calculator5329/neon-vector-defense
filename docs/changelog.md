@@ -2,6 +2,19 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: short windows can scroll the whole menu
+
+On a window wider than 980 px and under about 1000 px tall, the Operations
+page was longer than the screen and could not scroll: the lower quests were
+unreachable and the footer links were drawn over the ones above. Leaderboard
+(and Deploy at 1024x576) lost its bottom edge the same way. Portal frames are
+often that short.
+
+- A menu tab keeps its height and the menu scrolls, so the footer always
+  follows the content.
+- Map theme buttons use the same chips as the signal palettes, in place of
+  unstyled browser buttons.
+
 ## 2026-12-15: privacy choices reach every open tab, and cosmetics buy on the device
 
 A second open tab kept the privacy answer it loaded with, so an under-13

@@ -3,7 +3,7 @@
   "predicateVersion": 4,
   "grammar": "area.component.element[.qualifier]",
   "generatedFrom": "src/**/*.{tsx,jsx} and journeys/manifest.json",
-  "sourceDigest": "sha256:253f7e96086addcc02e72200ed2a847ec8399bac12e4ed0d9201804753e25dd2",
+  "sourceDigest": "sha256:afb3d5481947adb9b09bd2cd98b0acfa26467462f3b91fecd9c3899b8fd577da",
   "journeyCoverage": {
     "controlPath": 3,
     "urlPath": 1
@@ -24,10 +24,11 @@
   },
   "interactionFingerprint": {
     "algorithm": "candidate-site-sha256/v1",
-    "digest": "sha256:8644441afd4d031327c7be8337db77c779d089053104d6b39f31b2b3e70a9cd8",
+    "digest": "sha256:41e1a9d26e83451da1dfbad9f96a18ef8b552f474be9961d9a4455416a8c20c5",
     "sites": [
       "candidate:018fe43c6d97d69d",
       "candidate:0267e13bf071a85f",
+      "candidate:0293ad4b1477acd8",
       "candidate:02ed9b506afc7b38",
       "candidate:0316f374fef383b1",
       "candidate:04b1d5eeb4d2a11c",
@@ -190,7 +191,6 @@
       "candidate:ab1e0228a7b0fc8b",
       "candidate:ab792c7f4d153a08",
       "candidate:ac76ba45cb37f6b8",
-      "candidate:acbf66553fcbeaea",
       "candidate:ad9f961036e789e1",
       "candidate:ae0b629bf511a140",
       "candidate:b04702c49c7c2f90",
@@ -284,6 +284,7 @@
     "identities": {
       "candidate:018fe43c6d97d69d": "admin.nav.tab-weekly",
       "candidate:0267e13bf071a85f": "admin.spotlight.run-id",
+      "candidate:0293ad4b1477acd8": "ui.map-theme-picker.theme-*",
       "candidate:02ed9b506afc7b38": "admin.nav.tab-inbox",
       "candidate:0316f374fef383b1": "app.feedback.tab-inbox",
       "candidate:04b1d5eeb4d2a11c": "privacy.controls.delete-local",
@@ -446,7 +447,6 @@
       "candidate:ab1e0228a7b0fc8b": "admin.gauntlet.publish",
       "candidate:ab792c7f4d153a08": "admin.weekly-override.week",
       "candidate:ac76ba45cb37f6b8": "admin.gauntlet.seed",
-      "candidate:acbf66553fcbeaea": "ui.map-theme-picker.theme-*",
       "candidate:ad9f961036e789e1": "privacy.page.back",
       "candidate:ae0b629bf511a140": "app.comeback.resume",
       "candidate:b04702c49c7c2f90": "app.update-toast.reload",
@@ -3769,7 +3769,7 @@
     {
       "pattern": "ui.map-theme-picker.theme-*",
       "file": "src/ui/MapThemePicker.tsx",
-      "line": 43,
+      "line": 44,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -7119,9 +7119,9 @@
       "disposition": "identified"
     },
     {
-      "id": "candidate:acbf66553fcbeaea",
+      "id": "candidate:0293ad4b1477acd8",
       "file": "src/ui/MapThemePicker.tsx",
-      "line": 42,
+      "line": 43,
       "element": "button",
       "classification": "definite",
       "evidence": [

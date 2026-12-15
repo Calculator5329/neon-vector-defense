@@ -879,6 +879,20 @@ test.describe('desktop UX layout', () => {
     expect(calls).toEqual([]);
   });
 
+  test('a short window scrolls to the last operation, with the footer below it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await seedProgress(page);
+    await seedMeta(page);
+    await openOperationsMenu(page);
+    await page.mouse.move(640, 500);
+    await page.mouse.wheel(0, 5_000);
+    const footer = page.getByLabel('More by Ethan');
+    await expect(footer).toBeInViewport({ ratio: 1 });
+    const board = await page.locator('.ops-board').boundingBox();
+    const links = await footer.boundingBox();
+    expect(links!.y).toBeGreaterThanOrEqual(board!.y + board!.height);
+  });
+
   test('map theme purchase spends local Salvage once, with no server call', async ({ page }) => {
     await seedProgress(page);
     await seedMeta(page, {

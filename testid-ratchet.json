@@ -26,6 +26,7 @@
   "interactionSites": [
     "candidate:018fe43c6d97d69d",
     "candidate:0267e13bf071a85f",
+    "candidate:0293ad4b1477acd8",
     "candidate:02ed9b506afc7b38",
     "candidate:0316f374fef383b1",
     "candidate:04b1d5eeb4d2a11c",
@@ -188,7 +189,6 @@
     "candidate:ab1e0228a7b0fc8b",
     "candidate:ab792c7f4d153a08",
     "candidate:ac76ba45cb37f6b8",
-    "candidate:acbf66553fcbeaea",
     "candidate:ad9f961036e789e1",
     "candidate:ae0b629bf511a140",
     "candidate:b04702c49c7c2f90",
@@ -282,6 +282,7 @@
   "siteIdentities": {
     "candidate:018fe43c6d97d69d": "admin.nav.tab-weekly",
     "candidate:0267e13bf071a85f": "admin.spotlight.run-id",
+    "candidate:0293ad4b1477acd8": "ui.map-theme-picker.theme-*",
     "candidate:02ed9b506afc7b38": "admin.nav.tab-inbox",
     "candidate:0316f374fef383b1": "app.feedback.tab-inbox",
     "candidate:04b1d5eeb4d2a11c": "privacy.controls.delete-local",
@@ -444,7 +445,6 @@
     "candidate:ab1e0228a7b0fc8b": "admin.gauntlet.publish",
     "candidate:ab792c7f4d153a08": "admin.weekly-override.week",
     "candidate:ac76ba45cb37f6b8": "admin.gauntlet.seed",
-    "candidate:acbf66553fcbeaea": "ui.map-theme-picker.theme-*",
     "candidate:ad9f961036e789e1": "privacy.page.back",
     "candidate:ae0b629bf511a140": "app.comeback.resume",
     "candidate:b04702c49c7c2f90": "app.update-toast.reload",
