@@ -55,8 +55,8 @@ export default function AgeGate({ onDone }: { onDone: () => void }) {
         <>
           <h2 id="age-gate-safe-title">WELCOME, RECRUIT</h2>
           <p className="age-gate-copy" id="age-gate-safe-copy">
-            You're in <b>safe mode</b>: the game plays exactly the same, but we don't keep a
-            public callsign for you or collect usage data. Have fun out there.
+            You're in <b>safe mode</b>: the game plays exactly the same, but we never sign you
+            in, keep a public callsign, or save your scores or gameplay on our servers. Have fun out there.
           </p>
           <button ref={enterRef} className="start-btn" data-testid="app.age-gate.enter" onClick={() => { sfx.click(); onDone(); }}>ENTER THE GRID ▸</button>
         </>
@@ -89,8 +89,10 @@ export default function AgeGate({ onDone }: { onDone: () => void }) {
             <button className="start-btn" data-testid="app.age-gate.confirm" disabled={year === '' || month === ''} onClick={confirm}>CONFIRM ▸</button>
           </div>
           <p className="age-gate-fine">
-            Players under {ADULT_MIN_AGE} get a safe mode with no data collection and no public
-            leaderboard. See our <a href={appUrl('?view=privacy')} data-testid="app.age-gate.privacy-link">Privacy Policy</a>.
+            Once you answer, the game loads its settings and leaderboards from our servers
+            (Google Firebase), which see your IP address like any website. Players under {ADULT_MIN_AGE} get
+            a safe mode: no sign-in, no public leaderboard, no scores or gameplay saved on our servers.
+            See our <a href={appUrl('?view=privacy')} data-testid="app.age-gate.privacy-link">Privacy Policy</a>.
           </p>
         </>
       )}

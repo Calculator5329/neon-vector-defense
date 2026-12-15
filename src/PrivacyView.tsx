@@ -119,21 +119,27 @@ export default function PrivacyView() {
           <h2>The short version</h2>
           <p>Lantern 7 is a browser game. You don't make an account and we don't ask for
             your name, email, or any contact info. We keep your progress on your own device and send
-            a small amount of <b>anonymous</b> gameplay data to improve the game's balance.</p>
+            a small amount of <b>anonymous</b> gameplay data to improve the game's balance.
+            The game stores and sends nothing before you answer the birth month and year question;
+            only a shared replay link loads its replay from our servers without asking.</p>
         </section>
 
         <section>
           <h2>What's stored on your device</h2>
           <p>In your browser's local storage: your progress and service record, saved layouts,
             audio settings, your leaderboard callsign (if you set one), private score-retry tokens,
-            a random per-device id (e.g. <code>w_ab12cd34</code>), and your privacy choices. None of
+            your anonymous player ID once you have one, and your privacy choices. Firebase keeps
+            your anonymous sign-in and a small record of the date and its own version number in the
+            browser's IndexedDB, and the game keeps an offline copy of its own files. None of
             this leaves your device except as described below. Clearing your browser data, or the
             button below, removes it.</p>
         </section>
 
         <section>
           <h2>What we collect (anonymous)</h2>
-          <p>Tied only to that random per-device id — never to your identity:</p>
+          <p>Players 13 and older are signed in anonymously the first time they play a run, post a
+            score or buy a map theme: a random player ID, no name or email. What we keep is tied to
+            that ID, never to your identity:</p>
           <ul>
             <li><b>Leaderboard scores</b> you choose to submit (callsign, cash, kills, wave)
               plus a public replay bundle used to verify and display that score.</li>
@@ -147,16 +153,20 @@ export default function PrivacyView() {
               history, and a compact gameplay context are sent through our Cloudflare Worker to
               OpenRouter so the assistant can answer.</li>
           </ul>
-          <p>We use Google Firebase (Firestore) to store this. There are no third-party advertising
-            cookies and no cross-site tracking.</p>
+          <p>We use Google Firebase (Firestore) to store this. Once you answer the age question,
+            the game also loads its settings, challenges and leaderboards from Firebase, which
+            receives your IP address and normal browser request details, as any website does. There
+            are no third-party advertising cookies and no cross-site tracking.</p>
           <p>The AI help path is separate from gameplay telemetry and leaderboard submission. It is
             only used when you open the widget and send a message.</p>
         </section>
 
         <section>
           <h2>Children</h2>
-          <p>If you tell us you're under 13, the game switches to a safe mode: no public leaderboard
-            callsign and no usage data collection at all.</p>
+          <p>If you tell us you're under 13, the game switches to a safe mode: no sign-in, no public
+            leaderboard callsign, no feedback, no gameplay telemetry, and no scores or gameplay saved
+            on our servers. The game still loads its settings and leaderboards from Firebase, which
+            sees your IP address.</p>
         </section>
 
         </>}
