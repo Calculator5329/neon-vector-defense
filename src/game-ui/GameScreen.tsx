@@ -1264,7 +1264,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
         <b>Rotate for command view</b>
         <span>Landscape gives the lane, arsenal, and wave controls room to breathe.</span>
       </div>
-      {SUPPORT_WIDGETS_ENABLED && AI_HELP_ENABLED && (
+      {SUPPORT_WIDGETS_ENABLED && AI_HELP_ENABLED && canSubmitScore() && (
         <AIHelpWidget
           placement="game"
           blocked={blockingOverlay}

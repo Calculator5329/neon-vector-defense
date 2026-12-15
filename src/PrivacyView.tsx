@@ -271,8 +271,8 @@ export default function PrivacyView() {
         <section>
           <h2>Children</h2>
           <p>If you tell us you're under 13, the game switches to a safe mode: no sign-in, no public
-            leaderboard callsign, no feedback, no gameplay telemetry, and no scores or gameplay saved
-            on our servers. The game still loads its settings and leaderboards from Firebase, which
+            leaderboard callsign, no feedback, no AI help, no gameplay telemetry, and no scores or
+            gameplay saved on our servers. The game still loads its settings and leaderboards from Firebase, which
             sees your IP address.</p>
         </section>
 
