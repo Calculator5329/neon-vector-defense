@@ -2,6 +2,47 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: a run has one mode, freeplay rows store what the game showed, and a deletion holds everything new
+
+Some things the game does were not yet rules on the server: a run has one
+mode, a freeplay bank is taken between waves, and a freeplay score is the cash
+times the multiplier the freeplay panel shows (rows used the summary's
+multiplier, which only a cleared risk or a defeated rival updates).
+Re-verification kept a row's earlier modifier line and answered `verified`
+when it had just held one of the run's rows. A deletion went on when its
+marker could not be written, removed score rows that a replay left for review
+still needed, and feedback, telemetry, analytics, checkpoints and replay
+pointers could still be stored for the player while it ran.
+
+- A run's setup and summary name at most one of daily, weekly, Champion
+  Gauntlet and Gauntlet Protocol: re-simulation refuses any other run, and
+  each challenge board refuses a summary that names another mode
+  (`functions/src/scoreRules.ts` `runModes`).
+- A freeplay bank ranks only when the re-simulation ends between waves after
+  a completed freeplay wave, as `Game.canBankFreeplay` allows; any other bank
+  is held and the player is told to reload. `reSimulate` now returns
+  `freeplayBankable` and `freeplayScoreMultiplier` for a freeplay run.
+- A freeplay row's cash (bank or overrun) is the re-simulated cash times the
+  multiplier of the re-simulated end, in the row, the global top and the
+  accepted values. The recorder, replay schema and engine version are
+  unchanged.
+- Re-verification rewrites a verified row's modifier line, and a freeplay
+  row's cash, from the re-simulation, and removes a line where the run has
+  none. `verifyRun`
+  answers with every row's verdict and the worst of them as its own; the admin
+  run inspector reads each row back after VERIFY.
+- `deleteMyData` erases nothing when it cannot write the marker; when the row
+  lookup fails or a replay is left for review, it keeps the score rows that
+  still name a replay (`runErasure`, `functions/src/deleteHelpers.ts`).
+  Feedback and entitlement grants check the marker in the transaction that
+  writes them, and the rules refuse telemetry, analytics, checkpoints and
+  replay pointers for a uid that has one.
+- The operator reason doc names the boards of a run's rows (`boardPaths`),
+  never a row ID, and carries the worst row's verdict and reason.
+- The launch runbook's undo is the previous hosting build only, with a
+  5-minute wait after the Functions deploy and a re-verification sweep that
+  skips past Champion weeks.
+
 ## 2026-12-15: the replay viewer fits a phone
 
 At 390 px wide the player's name sat under the share buttons, and Play and the

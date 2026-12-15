@@ -37,6 +37,12 @@ export interface ReSimResult {
   /** The run's modifier line (daily or weekly rules, or freeplay contract and relics)
    *  as the re-simulated game describes it; boards show it beside the score. */
   meta?: string;
+  /** For a freeplay run: the score multiplier of the re-simulated end state, the one
+   *  the game's freeplay panel shows (contract, relics, mutators, cleared risks and rivals). */
+  freeplayScoreMultiplier?: number;
+  /** For a freeplay run: whether it ended between waves after at least one completed
+   *  freeplay wave, the only moment the game offers a bank (Game.canBankFreeplay). */
+  freeplayBankable?: boolean;
 }
 
 export interface ReSimBundle {
@@ -314,7 +320,10 @@ function reSimulateCore(bundle: ReSimBundle, hasBalanceSnapshot: boolean, deadli
     return { verdict: 'divergent', reason: `summary.${summaryDivergence.field}`, divergence: summaryDivergence, summary: simulated.summary };
   }
   const meta = game.isDailyChallenge ? game.dailyMeta().summary : game.freeplay ? game.freeplayMeta().summary : '';
-  return { verdict: 'verified', summary: simulated.summary, ...(meta ? { meta } : {}) };
+  const freeplay = game.freeplay
+    ? { freeplayScoreMultiplier: game.freeplayMeta().scoreMult, freeplayBankable: game.canBankFreeplay() }
+    : {};
+  return { verdict: 'verified', summary: simulated.summary, ...(meta ? { meta } : {}), ...freeplay };
 }
 
 function validateChunks(run: PublicRunDoc, chunks: RunEventChunkDoc[]): string | null {

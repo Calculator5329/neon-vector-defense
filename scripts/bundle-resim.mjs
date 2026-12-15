@@ -103,6 +103,10 @@ export interface ReSimResult {
   summary?: Record<string, unknown>;
   /** The re-simulated modifier line, set only on a verified run. */
   meta?: string;
+  /** A verified freeplay run's score multiplier at the end, as the game shows it. */
+  freeplayScoreMultiplier?: number;
+  /** Whether a verified freeplay run ended between waves after a completed freeplay wave. */
+  freeplayBankable?: boolean;
 }
 
 export interface WeeklyGauntletDoc {

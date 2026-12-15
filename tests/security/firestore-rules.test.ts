@@ -569,6 +569,29 @@ describe('replay ownership records and deletion markers', () => {
     await assertSucceeds(setDoc(doc(playerDb('w_other99'), 'runs', `${runId}other`), { ...validRun, runId: `${runId}other` }));
   });
 
+  test('a player whose data is being deleted writes no telemetry, analytics, checkpoints or replay pointers', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'deletedPlayers', playerUid), { schemaVersion: 1, deletedAt: 1, expiresAt: new Date(4102444800000) });
+    });
+    const telemetry = { uid: playerUid, ts: 1, kind: 'final', map: 'orbital', diff: 'easy', wave: 1, kills: 1, cash: 1, won: false, freeplay: false, durationS: 10 };
+    const checkpoint = (uid: string) => ({
+      schemaVersion: 3, runId, uid, chunk: 0, reason: 'interval', createdAt: 1, build: 'test', summary: validSummary,
+      performance: {}, attention: {}, counters: {}, recentEvents: [], latestSnapshot: null,
+    });
+    const pointer = (uid: string) => ({ schemaVersion: 1, uid, runId, createdAt: 1, build: 'test' });
+    const db = playerDb();
+    await assertFails(setDoc(doc(db, 'telemetry', 'deleted-t1'), telemetry));
+    await assertFails(setDoc(doc(db, 'runAnalytics', runId), validAnalytics()));
+    await assertFails(setDoc(doc(db, 'runCheckpoints', runId, 'chunks', 'c0'), checkpoint(playerUid)));
+    await assertFails(setDoc(doc(db, 'replayOwners', playerUid, 'runs', runId), pointer(playerUid)));
+    // another player is not affected
+    const other = playerDb('w_other99');
+    await assertSucceeds(setDoc(doc(other, 'telemetry', 'other-t1'), { ...telemetry, uid: 'w_other99' }));
+    await assertSucceeds(setDoc(doc(other, 'runAnalytics', `${runId}other`), validAnalytics({ uid: 'w_other99', runId: `${runId}other` })));
+    await assertSucceeds(setDoc(doc(other, 'runCheckpoints', runId, 'chunks', 'c1'), { ...checkpoint('w_other99'), chunk: 1 }));
+    await assertSucceeds(setDoc(doc(other, 'replayOwners', 'w_other99', 'runs', runId), pointer('w_other99')));
+  });
+
   test('an expired deletion marker no longer blocks uploads', async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'deletedPlayers', playerUid), { schemaVersion: 1, deletedAt: 1, expiresAt: new Date(Date.now() - 60_000) });

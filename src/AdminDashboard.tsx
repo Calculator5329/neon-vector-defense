@@ -2021,9 +2021,11 @@ function RunInspector({ runId, analyticsHint, onClose }: { runId: string; analyt
     setVerifyBusy(true);
     setErr('');
     try {
+      // The answer is the worst verdict any row was settled with; each row is read
+      // back so it shows its own (a run can verify and still be held on a board).
       const result = await verifyRun(runId);
       setVerify(result);
-      setBoards((rows) => rows?.map((row) => ({ ...row, verify: result })) ?? rows);
+      setBoards(await fetchBoardRowsForRun(runId, analytics?.summary.daily ?? replay?.summary.daily ?? ''));
     } catch (error) {
       setErr(error instanceof Error ? error.message : 'verifyRun failed.');
     } finally {

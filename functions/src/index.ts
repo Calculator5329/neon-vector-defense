@@ -8,9 +8,10 @@
  *   replay (and, when its runOwners record exists, one naming the caller), sanity-
  *   bounds the claimed score against the run's recorded summary, and re-simulates
  *   the replay before answering. Only a `verified` run that may rank on that board
- *   (scoreRules.ts, judged from the re-simulated summary) ranks there or in
- *   aggregates/globalTop; any other verdict is stored with its rank fields held
- *   back (see writeScoreVerdict) and the claim is rejected.
+ *   (scoreRules.ts, judged from the re-simulated summary and end state) ranks there
+ *   or in aggregates/globalTop, with the values the re-simulation reached; any other
+ *   verdict is stored with its rank fields held back (see writeScoreVerdict) and the
+ *   claim is rejected.
  *
  * deleteMyData: cascade-delete all docs keyed by one anonymous uid and its
  *   anonymous Auth account; the operator names any uid, a player erases their own.
@@ -41,7 +42,7 @@ import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/
 import { setGlobalOptions, type MemoryOption } from 'firebase-functions/v2/options';
 import { isAdminEmail } from './adminEmails.js';
 import { mergeGlobalTopRows, strongestRowPerBoard, type GlobalTopRow } from './aggregateHelpers.js';
-import { partitionRunDeletions, validDeletedRunIds } from './deleteHelpers.js';
+import { partitionRunDeletions, runErasure, validDeletedRunIds } from './deleteHelpers.js';
 import {
   dailyChallengeForId,
   expectedStartingResources,
@@ -56,7 +57,7 @@ import {
   type GauntletProtocolLegRecord,
   type ReSimResult,
 } from './generated/reSimulate.js';
-import { boardIneligibility, boardOfRowPath, type ScoreBoardKind } from './scoreRules.js';
+import { boardIneligibility, boardOfRowPath, runModes, simulatedRunIneligibility, type ScoreBoardKind } from './scoreRules.js';
 import { callsignForSeed, isGeneratedCallsign } from './generated/callsign.js';
 import { validateReplayManifest, type ReplayChunkInput } from './replayIntegrity.js';
 import { applySalvagePurchase, readEntitlementState } from './entitlementHelpers.js';
@@ -159,8 +160,9 @@ interface ClaimedScore {
  * show them and to give a cheater no oracle: `outdated-client` (recorded under a
  * balance, engine or map this server no longer has, or without the live balance
  * snapshot, or a banked freeplay run from a client that recorded the multiplier
- * differently; reloading the game fixes the next run), `verify-timeout` (the replay
- * took longer than the re-simulation cap) or `replay-incomplete` (anything else).
+ * differently or banked during a wave; reloading the game fixes the next run),
+ * `verify-timeout` (the replay took longer than the re-simulation cap) or
+ * `replay-incomplete` (anything else).
  */
 type HeldDetail = 'outdated-client' | 'verify-timeout' | 'replay-incomplete';
 
@@ -196,12 +198,26 @@ interface CanonicalScore {
   wave: number;
 }
 
+/** The verdict one score row was settled with, and why when it is held. */
+interface RowJudgement {
+  verdict: ReSimResult['verdict'];
+  reason?: string;
+}
+
+/** What happened to one of a run's score rows, by its board path (`boards/<id>` and so on). */
+interface RowOutcome extends RowJudgement {
+  board: string;
+}
+
+/** verifyRun's answer: the worst verdict any row of the run was settled with (the
+ *  replay's own when it has no rows), the replay's divergence, and every row. */
 interface VerifyRunResult {
   runId: string;
   verdict: ReSimResult['verdict'];
   reason?: string;
   divergence?: ReSimResult['divergence'];
   rowsUpdated: number;
+  rows: RowOutcome[];
 }
 
 interface WeeklyGauntletResult {
@@ -387,6 +403,7 @@ async function checkReplay(claim: ClaimedScore, board: string, kind: ScoreBoardK
   if (kind === 'protocol') {
     if (summary.freeplay) return { reason: 'gauntlet-is-freeplay' };
     if (summary.gauntlet !== board) return { reason: 'gauntlet-mismatch' };
+    if (summary.daily || summary.weekly) return { reason: 'mode-mismatch' };
   } else {
     const ineligible = boardIneligibility(kind, board, summary);
     if (ineligible) return { reason: ineligible };
@@ -447,23 +464,28 @@ async function processSubmit(claim: ClaimedScore, board: string, kind: ScoreBoar
   const rowRef = db.collection(collPath).doc(docId);
 
   // The summary checkReplay read is client-written, so the re-simulation verdict,
-  // and eligibility judged from the re-simulated summary, decide what the public
-  // sees. It is awaited: Functions stops background work once the response is sent.
+  // and eligibility judged from the re-simulated summary and end state, decide what
+  // the public sees, with the values the re-simulation reached. It is awaited:
+  // Functions stops background work once the response is sent.
   const result = await reSimVerdict(claim.runId);
-  const verdict = rowVerdict(rowRef.path, result);
-  if (verdict === 'verified' && result.meta) stored.meta = result.meta.slice(0, 240);
-  const verdictFields = { verify: verdict, verifyTs: FieldValue.serverTimestamp() };
+  const judged = rowJudgement(rowRef.path, result);
+  const verdictFields = { verify: judged.verdict, verifyTs: FieldValue.serverTimestamp() };
+  const ranked = { ...stored, ...simulatedRowValues(rowRef.path, result, 'set') };
   const written = await db.runTransaction(async (tx) => {
     if (await playerDeleted(claim.uid, tx)) return false;
-    tx.set(rowRef, verdict === 'verified' ? { ...stored, ...verdictFields } : { ...heldRow(stored), ...verdictFields }, { merge: false });
+    tx.set(rowRef, judged.verdict === 'verified' ? { ...ranked, ...verdictFields } : { ...heldRow(stored), ...verdictFields }, { merge: false });
     return true;
   });
   if (!written) return { accepted: false, reason: 'player-deleted', claimed };
   // Settles every row of this run (an earlier checkpoint included) and the
   // global-top aggregate, then records the reason for the operator.
   await applyVerdict(claim.runId, result, await scoreRowsForRun(claim.runId), 'submit');
-  if (verdict !== 'verified') {
-    if (result.verdict === 'verified') return { accepted: false, reason: 'board-ineligible', claimed, held: true };
+  if (judged.verdict !== 'verified') {
+    if (result.verdict === 'verified') {
+      // a bank only an older client offers (during a wave); reloading fixes the next one
+      const detail: HeldDetail | undefined = judged.reason === 'bank-not-between-waves' ? 'outdated-client' : undefined;
+      return { accepted: false, reason: 'board-ineligible', claimed, held: true, ...(detail ? { detail } : {}) };
+    }
     const detail = heldDetail(result);
     return { accepted: false, reason: `replay-${result.verdict}`, claimed, held: true, ...(detail ? { detail } : {}) };
   }
@@ -471,7 +493,7 @@ async function processSubmit(claim: ClaimedScore, board: string, kind: ScoreBoar
   return {
     accepted: true,
     claimed,
-    accepted_values: canonical,
+    accepted_values: { ...canonical, cash: n(ranked.cash) },
   };
 }
 
@@ -566,11 +588,13 @@ async function scoreRowsForRun(runId: string): Promise<ScoreRowRef[]> {
  * row carries rank fields (cash, kills, wave). Any other verdict moves them into a
  * `held` map; every public board query orders by one of those fields, so a held
  * row drops out of every ranking (it stays readable by path) while its verdict and
- * values stay in place for the operator. A later `verified` verdict restores them.
- * A row whose player has deleted their data is left alone (it is being removed).
- * Returns the rows written and the standard-board rows now ranked.
+ * values stay in place for the operator. A later `verified` verdict restores them,
+ * and with the re-simulation `result` a verified row also takes the values it
+ * reached (simulatedRowValues). A row whose player has deleted their data is left
+ * alone (it is being removed). Returns the rows written and the standard-board rows
+ * now ranked.
  */
-async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verdict']): Promise<{ written: ScoreRowRef[]; ranked: GlobalTopRow[] }> {
+async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verdict'], result?: ReSimResult): Promise<{ written: ScoreRowRef[]; ranked: GlobalTopRow[] }> {
   const written: ScoreRowRef[] = [];
   const ranked: GlobalTopRow[] = [];
   for (let i = 0; i < rows.length; i += 200) {
@@ -596,6 +620,11 @@ async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verd
           update.held = Object.fromEntries(RANK_FIELDS.map((key) => [key, data[key] ?? 0]));
           for (const key of RANK_FIELDS) update[key] = FieldValue.delete();
         }
+        if (verdict === 'verified' && result) {
+          const simulated = simulatedRowValues(snap.ref.path, result, 'update');
+          Object.assign(update, simulated);
+          if (typeof simulated.cash === 'number') values = { ...values, cash: simulated.cash };
+        }
         tx.update(snap.ref, update);
         out.written.push(snap.ref);
         const board = /^boards\/([^/]+)\/scores\/[^/]+$/.exec(snap.ref.path)?.[1];
@@ -610,26 +639,66 @@ async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verd
 }
 
 /** The verdict one row gets: a run that verified but may not rank on the row's
- *  board, judged from the re-simulated summary, is held there as divergent. */
-function rowVerdict(rowPath: string, result: ReSimResult): ReSimResult['verdict'] {
-  if (result.verdict !== 'verified') return result.verdict;
+ *  board, judged from the re-simulated summary and end state, is held there as
+ *  divergent with the rule it broke (scoreRules.ts). */
+function rowJudgement(rowPath: string, result: ReSimResult): RowJudgement {
+  if (result.verdict !== 'verified') return { verdict: result.verdict, reason: String(result.reason ?? result.divergence?.field ?? 'unknown') };
   const target = boardOfRowPath(rowPath);
-  return target && result.summary && !boardIneligibility(target.kind, target.board, result.summary) ? 'verified' : 'divergent';
+  if (!target || !result.summary) return { verdict: 'divergent', reason: 'board-ineligible' };
+  const ineligible = simulatedRunIneligibility(target.kind, target.board, result.summary, { freeplayBankable: result.freeplayBankable === true });
+  return ineligible ? { verdict: 'divergent', reason: ineligible } : { verdict: 'verified' };
 }
 
-/** Apply a verdict everywhere the server publishes a run: its score rows, each by
- *  rowVerdict, the global-top aggregate (verified rows in, anything else out) and
- *  the reason doc. Gauntlet Protocol rows are judged as a chain (verifyRunCore). */
-async function applyVerdict(runId: string, result: ReSimResult, rows: ScoreRowRef[], source: string): Promise<number> {
+/** The cash a freeplay board stores: the re-simulated cash at the multiplier the game
+ *  showed at the end of the run, as the freeplay panel shows it. */
+function simulatedFreeplayCash(result: ReSimResult): number {
+  const summary = result.summary;
+  return canonicalLeaderboardCash(Math.max(n(summary?.cashEarned), n(summary?.credits)), true, result.freeplayScoreMultiplier);
+}
+
+/** The fields a verified row takes from its re-simulation: the modifier line (or none,
+ *  removed when `mode` is an update) and, on a freeplay board, the cash. */
+function simulatedRowValues(rowPath: string, result: ReSimResult, mode: 'set' | 'update'): Record<string, unknown> {
+  if (result.verdict !== 'verified') return {};
+  const out: Record<string, unknown> = {};
+  if (result.meta) out.meta = result.meta.slice(0, 240);
+  else if (mode === 'update') out.meta = FieldValue.delete();
+  const target = boardOfRowPath(rowPath);
+  if (target?.kind === 'standard' && boardIsFreeplay(target.board)) out.cash = simulatedFreeplayCash(result);
+  return out;
+}
+
+/** The board path of a score row: `boards/<id>`, `gauntletProtocolBoards/<week>` and so on. */
+function boardPathOf(row: ScoreRowRef): string {
+  return row.parent.parent?.path ?? row.parent.path;
+}
+
+const VERDICT_SEVERITY: Record<ReSimResult['verdict'], number> = { verified: 0, unverifiable: 1, divergent: 2 };
+
+/** The answer a run gets from its rows: the first of the worst-settled rows, or the
+ *  replay's own verdict when it has no rows. */
+function worstOutcome(result: ReSimResult, rows: RowOutcome[]): RowJudgement {
+  const worst = rows.reduce<RowOutcome | null>((acc, row) => (!acc || VERDICT_SEVERITY[row.verdict] > VERDICT_SEVERITY[acc.verdict] ? row : acc), null);
+  if (!worst) return { verdict: result.verdict, ...(result.reason ? { reason: result.reason } : {}) };
+  return { verdict: worst.verdict, ...(worst.reason ? { reason: worst.reason } : {}) };
+}
+
+/** Settle a run's score rows on its board kinds, each by rowJudgement, and the
+ *  global-top aggregate (verified rows in, anything else out). Gauntlet Protocol rows
+ *  are judged as a chain (reverifyProtocolRows). Returns the rows written and what
+ *  happened to each. */
+async function settleRows(runId: string, result: ReSimResult, rows: ScoreRowRef[]): Promise<{ written: ScoreRowRef[]; outcomes: RowOutcome[] }> {
   const byVerdict = new Map<ReSimResult['verdict'], ScoreRowRef[]>();
+  const outcomes: RowOutcome[] = [];
   for (const row of rows.filter((ref) => boardOfRowPath(ref.path))) {
-    const verdict = rowVerdict(row.path, result);
-    byVerdict.set(verdict, [...(byVerdict.get(verdict) ?? []), row]);
+    const judged = rowJudgement(row.path, result);
+    byVerdict.set(judged.verdict, [...(byVerdict.get(judged.verdict) ?? []), row]);
+    outcomes.push({ board: boardPathOf(row), ...judged });
   }
   const written: ScoreRowRef[] = [];
   const heldBoards = new Set<string>();
   for (const [verdict, group] of byVerdict) {
-    const settled = await writeScoreVerdict(group, verdict);
+    const settled = await writeScoreVerdict(group, verdict, result);
     written.push(...settled.written);
     if (verdict !== 'verified') {
       for (const row of group) heldBoards.add(boardOfRowPath(row.path)?.board ?? '');
@@ -645,11 +714,14 @@ async function applyVerdict(runId: string, result: ReSimResult, rows: ScoreRowRe
   } else if (heldBoards.size > 0) {
     await pruneGlobalTop((row) => row.runId === runId && heldBoards.has(row.board));
   }
-  const reported: ReSimResult = result.verdict === 'verified' && heldBoards.size > 0
-    ? { verdict: 'divergent', reason: 'board-ineligible' }
-    : result;
-  await writeVerificationReason(runId, reported, written, source);
-  return written.length;
+  return { written, outcomes };
+}
+
+/** Apply a verdict everywhere the server publishes a run's score (settleRows) and
+ *  record the worst row's reason for the operator. */
+async function applyVerdict(runId: string, result: ReSimResult, rows: ScoreRowRef[], source: string): Promise<void> {
+  const settled = await settleRows(runId, result, rows);
+  await writeVerificationReason(runId, result, worstOutcome(result, settled.outcomes), settled.written, source);
 }
 
 function compactUnknown(value: unknown): unknown {
@@ -686,18 +758,25 @@ function compactReason(result: ReSimResult): Record<string, unknown> {
   return out;
 }
 
-async function writeVerificationReason(runId: string, result: ReSimResult, rows: ScoreRowRef[], source: string): Promise<void> {
+/** Record why a run is not public for the operator (runVerificationReasons/{runId}),
+ *  or remove the record once it is: the `outcome` its rows were settled with, the
+ *  replay's divergence, and the boards of the rows written. Board paths, never row
+ *  IDs, which carry the player's uid. */
+async function writeVerificationReason(runId: string, result: ReSimResult, outcome: RowJudgement, rows: ScoreRowRef[], source: string): Promise<void> {
   const ref = db.doc(`${VERIFY_REASON_COLLECTION}/${runId}`);
-  if (result.verdict === 'verified') {
+  if (outcome.verdict === 'verified') {
     await ref.delete().catch(() => undefined);
     return;
   }
+  const reported: ReSimResult = result.verdict === outcome.verdict
+    ? { ...result, ...(outcome.reason ? { reason: outcome.reason } : {}) }
+    : { verdict: outcome.verdict, ...(outcome.reason ? { reason: outcome.reason } : {}) };
   await ref.set({
     schemaVersion: 1,
     runId,
-    ...compactReason(result),
+    ...compactReason(reported),
     rowCount: rows.length,
-    rowPaths: rows.slice(0, 20).map((row) => row.path),
+    boardPaths: [...new Set(rows.map(boardPathOf))].slice(0, 20),
     source,
     verifyTs: FieldValue.serverTimestamp(),
   }, { merge: false });
@@ -755,6 +834,11 @@ function snapshotNotAuthentic(): ReSimResult {
 
 function authenticateSetupSnapshots(run: Record<string, unknown>, config: ReSimConfigDocs): ReSimResult | null {
   const setup = (run.setup ?? {}) as Record<string, unknown>;
+  // A run has one mode: live play starts a daily, weekly, Champion Gauntlet or
+  // Protocol run, never two, and each would apply its own snapshot.
+  if (runModes(setup, (run.summary ?? {}) as Record<string, unknown>).length > 1) {
+    return { verdict: 'unverifiable', reason: 'run names more than one mode' };
+  }
   // Presence must be symmetric: identity balance (no live doc) means the run
   // must carry NO snapshot, and a published live doc means it must carry one
   // that canonically matches. Either asymmetry is a forgery or a stale record.
@@ -872,7 +956,7 @@ async function verifyProtocolChain(week: string, runIds: string[], uid: string, 
   const simulated: Record<string, unknown>[] = [];
   for (let i = 0; i < runIds.length; i++) {
     const result = await reSimVerdict(runIds[i], PROTOCOL_LEG_RESIM_WALL_CLOCK_MS);
-    await writeVerificationReason(runIds[i], result, [], source);
+    await writeVerificationReason(runIds[i], result, worstOutcome(result, []), [], source);
     if (result.verdict !== 'verified' || !result.summary) {
       const detail = heldDetail(result);
       return { ok: false, reason: `leg-${i + 1}-${result.verdict}`, verdict: result.verdict, ...(detail ? { detail } : {}) };
@@ -885,9 +969,10 @@ async function verifyProtocolChain(week: string, runIds: string[], uid: string, 
   return { ok: true, runs, route: firstMeta.route, gauntletRunId: String(firstMeta.gauntletRunId ?? '') };
 }
 
-/** Re-judge each Gauntlet Protocol row of a run as a whole chain. Returns the rows written. */
-async function reverifyProtocolRows(rows: ScoreRowRef[], source: string): Promise<number> {
-  let written = 0;
+/** Re-judge each Gauntlet Protocol row of a run as a whole chain. Returns the rows
+ *  written and what happened to each. */
+async function reverifyProtocolRows(rows: ScoreRowRef[], source: string): Promise<{ written: ScoreRowRef[]; outcomes: RowOutcome[] }> {
+  const out = { written: [] as ScoreRowRef[], outcomes: [] as RowOutcome[] };
   for (const row of rows) {
     const snap = await row.get();
     if (!snap.exists) continue;
@@ -896,23 +981,32 @@ async function reverifyProtocolRows(rows: ScoreRowRef[], source: string): Promis
     const check = ids.length > 0
       ? await verifyProtocolChain(week, ids, String(snap.get('uid') ?? ''), source)
       : { ok: false as const, reason: 'bad-leg-count', verdict: 'divergent' as const };
-    written += (await writeScoreVerdict([row], check.ok ? 'verified' : check.verdict)).written.length;
+    const judged: RowJudgement = check.ok ? { verdict: 'verified' } : { verdict: check.verdict, reason: check.reason };
+    out.written.push(...(await writeScoreVerdict([row], judged.verdict)).written);
+    out.outcomes.push({ board: boardPathOf(row), ...judged });
   }
-  return written;
+  return out;
 }
 
-/** Re-verify one run (admin verifyRun) and settle every row that names it. */
+/** Re-verify one run (admin verifyRun), settle every row that names it, and answer
+ *  with the worst verdict a row was settled with and what happened to each row. */
 async function verifyRunCore(runId: string, source = 'callable'): Promise<VerifyRunResult> {
   const result = await reSimVerdict(runId);
   const rows = await scoreRowsForRun(runId);
   const protocolRows = rows.filter((row) => /^gauntletProtocolBoards\//.test(row.path));
-  const rowsUpdated = await applyVerdict(runId, result, rows, source) + await reverifyProtocolRows(protocolRows, source);
+  const settled = await settleRows(runId, result, rows);
+  // after settleRows: the chain check rewrites this run's reason doc as a leg's
+  const protocol = await reverifyProtocolRows(protocolRows, source);
+  const outcomes = [...settled.outcomes, ...protocol.outcomes];
+  const worst = worstOutcome(result, outcomes);
+  await writeVerificationReason(runId, result, worst, [...settled.written, ...protocol.written], source);
   return {
     runId,
-    verdict: result.verdict,
-    ...(result.reason ? { reason: result.reason } : {}),
+    verdict: worst.verdict,
+    ...(worst.reason ? { reason: worst.reason } : {}),
     ...(result.divergence ? { divergence: compactDivergence(result) as ReSimResult['divergence'] } : {}),
-    rowsUpdated,
+    rowsUpdated: settled.written.length + protocol.written.length,
+    rows: outcomes,
   };
 }
 
@@ -966,10 +1060,12 @@ async function grantSalvageEntitlement(uid: string, cosmeticId: string, requestI
   const entitlementRef = db.doc(`entitlements/${uid}`);
   const receiptRef = entitlementRef.collection('grants').doc(requestId);
   return db.runTransaction(async (tx) => {
-    const [entitlementSnap, receiptSnap] = await Promise.all([
+    const [entitlementSnap, receiptSnap, deleting] = await Promise.all([
       tx.get(entitlementRef),
       tx.get(receiptRef),
+      playerDeleted(uid, tx),
     ]);
+    if (deleting) throw new HttpsError('failed-precondition', 'player-deleted');
     const current = readEntitlementState(entitlementSnap.exists ? entitlementSnap.data() : undefined);
 
     if (receiptSnap.exists) {
@@ -1070,15 +1166,21 @@ export const submitFeedback = onCall(
 
     const token = newFeedbackToken();
     const ref = db.collection('feedback').doc();
-    await ref.set({
-      uid: feedback.uid,
-      text: feedback.text,
-      ts: Date.now(),
-      ctx: feedback.ctx,
-      status: 'open',
-      replyTokenHash: feedbackTokenHash(token),
-      serverTs: FieldValue.serverTimestamp(),
+    // The doc carries the uid, so it lands only while no deletion of that player is running.
+    const written = await db.runTransaction(async (tx) => {
+      if (await playerDeleted(feedback.uid, tx)) return false;
+      tx.create(ref, {
+        uid: feedback.uid,
+        text: feedback.text,
+        ts: Date.now(),
+        ctx: feedback.ctx,
+        status: 'open',
+        replyTokenHash: feedbackTokenHash(token),
+        serverTs: FieldValue.serverTimestamp(),
+      });
+      return true;
     });
+    if (!written) return { accepted: false, reason: 'player-deleted' };
     return { accepted: true, id: ref.id, token };
   },
 );
@@ -1388,7 +1490,7 @@ interface RunArtifactsDeleted {
  * with no record and no row is left in place with its pointer, so a retry finds
  * it again, and is counted in skippedRuns. The record of a deleted replay goes
  * last, so a failure part way leaves it findable. Board rows must still exist when
- * this runs (deleteMyData deletes them after).
+ * this runs (deleteMyData deletes them after, keeping any that still name a replay).
  */
 async function deleteRunArtifacts(uid: string, proven: string[], legs: string[]): Promise<RunArtifactsDeleted> {
   const out: RunArtifactsDeleted = { runs: 0, runOwners: 0, replayOwners: 0, runCheckpoints: 0, skippedRuns: 0, errors: [] };
@@ -1413,7 +1515,7 @@ async function deleteRunArtifacts(uid: string, proven: string[], legs: string[])
       }
       if (owned.has(runId)) {
         await deleteByQuery(() => db.collection(`runs/${runId}/chunks`));
-        // the operator reason doc lists this run's row paths, which carry the uid
+        // the operator reason doc describes this replay, so it goes with it
         await db.doc(`${VERIFY_REASON_COLLECTION}/${runId}`).delete();
         if (run.exists) { await run.ref.delete(); out.runs += 1; }
       }
@@ -1422,9 +1524,6 @@ async function deleteRunArtifacts(uid: string, proven: string[], legs: string[])
     } catch (error) {
       out.errors.push(`runArtifacts: ${runId}: ${String((error as Error)?.message ?? error)}`);
     }
-  }
-  if (out.skippedRuns > 0) {
-    out.errors.push(`runArtifacts: ${out.skippedRuns} ${out.skippedRuns === 1 ? 'replay' : 'replays'} left for operator review`);
   }
   // Checkpoint chunks are uid-stamped wherever they are; this query needs the chunks.uid
   // collection-group index (firestore.indexes.json), and a failure surfaces for a retry.
@@ -1437,6 +1536,34 @@ async function deleteRunArtifacts(uid: string, proven: string[], legs: string[])
   }
   out.runCheckpoints = checkpointChunks.length;
   return out;
+}
+
+/** The run IDs a score row names: its own run and, for a Protocol row, every leg. */
+function rowRunIds(data: DocumentData): string[] {
+  const legs = data.gauntletRunIds;
+  return validDeletedRunIds([data.runId, ...(Array.isArray(legs) ? legs : [])]);
+}
+
+/**
+ * Delete the uid's score rows. With keepProof, a row that names a replay still in
+ * runs/ stays: it may be the only proof that a replay with no owner record is this
+ * player's, for the retry or the operator's review. Returns the rows deleted and kept.
+ */
+async function deleteScoreRows(uid: string, keepProof: boolean): Promise<{ deleted: number; kept: number }> {
+  const rows = () => db.collectionGroup('scores').where('uid', '==', uid);
+  if (!keepProof) return { deleted: await deleteByQuery(rows), kept: 0 };
+  const snap = await rows().get();
+  const runIds = validDeletedRunIds(snap.docs.flatMap((d) => rowRunIds(d.data())));
+  const runSnaps = runIds.length > 0 ? await db.getAll(...runIds.map((id) => db.doc(`runs/${id}`))) : [];
+  const remaining = new Set(runSnaps.filter((s) => s.exists).map((s) => s.id));
+  const proof = snap.docs.filter((d) => rowRunIds(d.data()).some((id) => remaining.has(id)));
+  const gone = snap.docs.filter((d) => !proof.includes(d));
+  for (let i = 0; i < gone.length; i += BATCH) {
+    const batch = db.batch();
+    gone.slice(i, i + BATCH).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+  return { deleted: gone.length, kept: proof.length };
 }
 
 /** Delete the uid's Firebase Auth account, but only an anonymous one: an operator
@@ -1463,11 +1590,13 @@ async function deleteAnonymousAuthAccount(uid: string): Promise<number> {
  *     verified auth uid, so a player can never name someone else's (uids are
  *     public on board rows), and the call is rate-limited per uid.
  * It first writes the deletedPlayers/{uid} marker, which stops any score still in
- * flight from publishing and, through the rules, any new replay upload, for
- * DELETION_MARKER_TTL_MS. Phases are independent and idempotent so a partial
- * failure can be retried; every failure, and every replay left for review, is in
- * `errors` and makes `ok` false. The anonymous Auth account goes last and only
- * when nothing was left, so a player can always retry under the same uid.
+ * flight from publishing and, through the rules, any new upload that names the
+ * player, for DELETION_MARKER_TTL_MS; without the marker nothing is erased. The
+ * order and what each failure keeps is runErasure's (deleteHelpers.ts). Steps are
+ * idempotent so a partial failure can be retried; every failure, and every replay
+ * left for review, is in `errors` and makes `ok` false. The anonymous Auth account
+ * goes last and only when nothing was left, so a player can always retry under the
+ * same uid.
  */
 export const deleteMyData = onCall(
   callableOptions(5, { timeoutSeconds: 300 }),
@@ -1492,64 +1621,67 @@ export const deleteMyData = onCall(
       runs: 0, rateLimits: 0, authAccounts: 0,
       skippedRuns: 0,
     };
-    const errors: string[] = [];
-    const phase = async (name: string, fn: () => Promise<void>): Promise<void> => {
-      try { await fn(); } catch (e) { errors.push(`${name}: ${String((e as Error)?.message ?? e)}`); }
-    };
-
-    await phase('deletionMarker', async () => {
-      await db.doc(`${DELETED_PLAYERS}/${uid}`).set({
-        schemaVersion: 1,
-        deletedAt: FieldValue.serverTimestamp(),
-        expiresAt: Timestamp.fromMillis(Date.now() + DELETION_MARKER_TTL_MS),
-      }, { merge: false });
+    const errors = await runErasure({
+      marker: async () => {
+        await db.doc(`${DELETED_PLAYERS}/${uid}`).set({
+          schemaVersion: 1,
+          deletedAt: FieldValue.serverTimestamp(),
+          expiresAt: Timestamp.fromMillis(Date.now() + DELETION_MARKER_TTL_MS),
+        }, { merge: false });
+      },
+      rowRuns: () => collectScoreRowRunIds(uid),
+      first: [
+        { name: 'telemetry', run: async () => { deleted.telemetry = await deleteByQuery(() => db.collection('telemetry').where('uid', '==', uid)); } },
+        { name: 'feedback', run: async () => { deleted.feedback = await deleteByQuery(() => db.collection('feedback').where('uid', '==', uid)); } },
+        {
+          name: 'entitlements',
+          run: async () => {
+            deleted.entitlementGrants = await deleteByQuery(() => db.collection(`entitlements/${uid}/grants`));
+            const ref = db.doc(`entitlements/${uid}`);
+            if ((await ref.get()).exists) { await ref.delete(); deleted.entitlements = 1; }
+          },
+        },
+      ],
+      replays: async (rows) => {
+        const r = await deleteRunArtifacts(uid, rows.proven, rows.legs);
+        deleted.runs = r.runs;
+        deleted.runOwners = r.runOwners;
+        deleted.replayOwners = r.replayOwners;
+        deleted.runCheckpoints = r.runCheckpoints;
+        deleted.skippedRuns = r.skippedRuns;
+        return { errors: r.errors, skipped: r.skippedRuns };
+      },
+      scoreRows: async (keepProof) => {
+        const r = await deleteScoreRows(uid, keepProof);
+        deleted.boardScores = r.deleted;
+        return r.kept;
+      },
+      last: [
+        { name: 'globalTop', run: async () => { deleted.globalTopRows = await pruneGlobalTop((row) => row.uid === uid); } },
+        {
+          name: 'replayStreams',
+          run: async () => {
+            const streams = await db.collection(`replayStreams/${uid}/runs`).get();
+            for (const stream of streams.docs) {
+              await deleteByQuery(() => stream.ref.collection('chunks'));
+              await stream.ref.delete();
+              deleted.replayStreams++;
+            }
+          },
+        },
+        { name: 'runAnalytics', run: async () => { deleted.runAnalytics = await deleteByQuery(() => db.collection('runAnalytics').where('uid', '==', uid)); } },
+        {
+          name: 'rateLimits',
+          run: async () => {
+            for (const key of [uid, `feedback_${uid}`]) {
+              const rl = db.doc(`rateLimits/${key}`);
+              if ((await rl.get()).exists) { await rl.delete(); deleted.rateLimits++; }
+            }
+          },
+        },
+      ],
+      account: async () => { deleted.authAccounts = await deleteAnonymousAuthAccount(uid); },
     });
-    let rowRuns: { proven: string[]; legs: string[] } = { proven: [], legs: [] };
-    await phase('scoreRowRunIds', async () => { rowRuns = await collectScoreRowRunIds(uid); });
-    await phase('telemetry', async () => { deleted.telemetry = await deleteByQuery(() => db.collection('telemetry').where('uid', '==', uid)); });
-    await phase('feedback', async () => { deleted.feedback = await deleteByQuery(() => db.collection('feedback').where('uid', '==', uid)); });
-    await phase('entitlements', async () => {
-      deleted.entitlementGrants = await deleteByQuery(() => db.collection(`entitlements/${uid}/grants`));
-      const ref = db.doc(`entitlements/${uid}`);
-      if ((await ref.get()).exists) { await ref.delete(); deleted.entitlements = 1; }
-    });
-    // Replays before board rows: a row proves an older replay is this player's, so
-    // the rows stay until a pass over the replays has finished.
-    let runsSettled = false;
-    await phase('runArtifacts', async () => {
-      const r = await deleteRunArtifacts(uid, rowRuns.proven, rowRuns.legs);
-      deleted.runs = r.runs;
-      deleted.runOwners = r.runOwners;
-      deleted.replayOwners = r.replayOwners;
-      deleted.runCheckpoints = r.runCheckpoints;
-      deleted.skippedRuns = r.skippedRuns;
-      errors.push(...r.errors);
-      runsSettled = r.errors.length === 0 || r.errors.every((e) => /left for operator review$/.test(e));
-    });
-    if (runsSettled) {
-      await phase('boardScores', async () => { deleted.boardScores = await deleteByQuery(() => db.collectionGroup('scores').where('uid', '==', uid)); });
-    } else {
-      errors.push('boardScores: kept until every replay is deleted; retry');
-    }
-    await phase('globalTop', async () => { deleted.globalTopRows = await pruneGlobalTop((row) => row.uid === uid); });
-    await phase('replayStreams', async () => {
-      const streams = await db.collection(`replayStreams/${uid}/runs`).get();
-      for (const stream of streams.docs) {
-        await deleteByQuery(() => stream.ref.collection('chunks'));
-        await stream.ref.delete();
-        deleted.replayStreams++;
-      }
-    });
-    await phase('runAnalytics', async () => { deleted.runAnalytics = await deleteByQuery(() => db.collection('runAnalytics').where('uid', '==', uid)); });
-    await phase('rateLimits', async () => {
-      for (const key of [uid, `feedback_${uid}`]) {
-        const rl = db.doc(`rateLimits/${key}`);
-        if ((await rl.get()).exists) { await rl.delete(); deleted.rateLimits++; }
-      }
-    });
-    if (errors.length === 0) {
-      await phase('authAccount', async () => { deleted.authAccounts = await deleteAnonymousAuthAccount(uid); });
-    }
 
     return errors.length ? { ok: false, uid, deleted, errors } : { ok: true, uid, deleted };
   },

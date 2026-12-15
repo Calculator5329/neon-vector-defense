@@ -208,8 +208,10 @@ function runDeepFreeplayChoices(): RunUploadBundle {
 }
 
 /** A freeplay run on a score contract that banks a checkpoint in a build phase, the
- *  way the BANK button does, and is uploaded right after the bank. */
-function runFreeplayBank(): RunUploadBundle {
+ *  way the BANK button does, and is uploaded right after the bank; with
+ *  `uploadMidWave`, two seconds into the next wave instead. `shown` is the score
+ *  multiplier the freeplay panel showed when the bank was pressed. */
+function runFreeplayBank(options: { uploadMidWave?: boolean } = {}): { bundle: RunUploadBundle; shown: number } {
   const game = new Game(ALL_MAPS[0], DIFFICULTIES[0], {
     seed: 8642,
     lifetimeKills: 0,
@@ -236,7 +238,13 @@ function runFreeplayBank(): RunUploadBundle {
     game.update(0.05);
   }
   assert.equal(banked, true, 'fixture should bank a freeplay checkpoint');
-  return game.buildRunUploadBundle('BANK', 'test-build');
+  const shown = game.freeplayMeta().scoreMult;
+  if (options.uploadMidWave) {
+    game.startWave();
+    for (let i = 0; i < 40; i++) game.update(0.05);
+    assert.equal(game.phase, 'wave', 'the upload must happen during the next wave');
+  }
+  return { bundle: game.buildRunUploadBundle('BANK', 'test-build'), shown };
 }
 
 function runEliteUmbraLeakThrough(): RunUploadBundle {
@@ -330,12 +338,34 @@ describe('reSimulate', () => {
   });
 
   test('verifies a freeplay run uploaded right after a banked checkpoint', () => {
-    const bundle = runFreeplayBank();
+    const { bundle } = runFreeplayBank();
     assert.equal(bundle.run.summary.freeplay, true);
     assert.equal(bundle.run.summary.contractId, 'ironcore');
     const result = reSimulate(bundle);
     assert.equal(result.verdict, 'verified', `${result.reason ?? ''} ${JSON.stringify(result.divergence ?? {})}`);
     assert.equal(result.summary?.scoreMultiplierEnd, bundle.run.summary.scoreMultiplierEnd);
+  });
+
+  test('says whether a freeplay snapshot was taken between waves, from the re-simulated end', () => {
+    const between = reSimulate(runFreeplayBank().bundle);
+    assert.equal(between.verdict, 'verified', between.reason ?? '');
+    assert.equal(between.freeplayBankable, true);
+    const midWave = runFreeplayBank({ uploadMidWave: true }).bundle;
+    assert.equal(midWave.run.summary.phase, 'wave');
+    const during = reSimulate(midWave);
+    assert.equal(during.verdict, 'verified', 'the replay itself is honest');
+    assert.equal(during.freeplayBankable, false);
+    assert.equal(reSimulate(runSeededBotCampaign()).freeplayBankable, undefined, 'a campaign run has no freeplay end');
+  });
+
+  test('returns the freeplay score multiplier the game showed at the end', () => {
+    const { bundle, shown } = runFreeplayBank();
+    const result = reSimulate(bundle);
+    assert.equal(result.verdict, 'verified', result.reason ?? '');
+    assert.equal(result.freeplayScoreMultiplier, shown);
+    // the recorded end multiplier moves only on risk clears and rival kills, so it trails the panel
+    assert.ok(shown > (bundle.run.summary.scoreMultiplierEnd ?? 1), `panel ${shown} vs recorded ${bundle.run.summary.scoreMultiplierEnd}`);
+    assert.equal(reSimulate(runSeededBotCampaign()).freeplayScoreMultiplier, undefined);
   });
 
   test('verifies a run containing elite wave metadata and the Umbra boss', () => {

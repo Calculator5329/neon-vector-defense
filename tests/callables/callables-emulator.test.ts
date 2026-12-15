@@ -32,8 +32,10 @@ import { Game } from '../../src/game/engine';
 import {
   currentGauntletProtocolId,
   gauntletProtocolDifficulty,
+  gauntletProtocolRouteForWeek,
 } from '../../src/game/gauntletProtocol';
 import { ALL_MAPS, DIFFICULTIES } from '../../src/game/maps';
+import { reSimulate } from '../../src/game/reSimulate';
 import { buildRunManifest, type RunUploadBundle } from '../../src/game/runTelemetry';
 import { decodeReplayActionBundle, encodeReplayActions } from '../../src/game/replayCodec';
 import { TOWER_MAP, TOWERS } from '../../src/game/towers';
@@ -45,6 +47,7 @@ import {
   LIVE_BALANCE_DOC,
   campaignLossBundle,
   campaignWinBundle,
+  campaignWinThenMidWaveBank,
   campaignWinThenTwoBanks,
   cloneBundle,
   playProtocolLeg,
@@ -108,6 +111,7 @@ interface VerifyRunResult {
   verdict: 'verified' | 'divergent' | 'unverifiable';
   reason?: string;
   rowsUpdated: number;
+  rows?: Array<{ board: string; verdict: 'verified' | 'divergent' | 'unverifiable'; reason?: string }>;
 }
 
 let testEnv: RulesTestEnvironment;
@@ -822,6 +826,19 @@ describe('feedback callables', () => {
     assert.deepEqual(results[8], { accepted: false, reason: 'rate-limited' });
     assert.equal(await adminCollectionCount('feedback'), 8);
   });
+
+  test('feedback sent after the player deleted their data is refused and stores nothing', async () => {
+    const user = signedInUser('feedbackdeleted');
+    const deletion = await callCallable<DeleteResult>('deleteMyData', {}, user);
+    assert.equal(deletion.ok, true, (deletion.errors ?? []).join('; '));
+    const receipt = await callCallable<FeedbackSubmitResult>('submitFeedback', {
+      uid: user.uid,
+      text: 'sent from a tab that was still open',
+      ctx: 'settings',
+    }, user);
+    assert.deepEqual(receipt, { accepted: false, reason: 'player-deleted' });
+    assert.equal(await adminCollectionCount('feedback'), 0);
+  });
 });
 
 describe('verifyRun callable', () => {
@@ -1015,6 +1032,70 @@ describe('verifyRun callable', () => {
     assert.equal(row?.verify, 'verified');
   });
 
+  test('verifyRun answers with what happened to each row, not only with the replay', async () => {
+    // the loss re-plays exactly, but a campaign board ranks wins only
+    const bundle = campaignLossBundle();
+    const rowId = `verify-${unique('rows')}`;
+    await seedRunBundle(bundle, rowId);
+    const result = await callCallable<VerifyRunResult>('verifyRun', { runId: bundle.run.runId }, adminUser());
+    assert.equal(result.verdict, 'divergent');
+    assert.equal(result.reason, 'board-ineligible');
+    assert.deepEqual(result.rows, [{ board: 'boards/orbital_easy', verdict: 'divergent', reason: 'board-ineligible' }]);
+  });
+
+  test('verifyRun reports a held Gauntlet Protocol row when the chain fails', async () => {
+    const week = currentGauntletProtocolId();
+    setBalanceDoc(LIVE_BALANCE_DOC);
+    let leg: RunUploadBundle;
+    try {
+      leg = playProtocolLeg(week, `gp_${unique('verifychain')}`.slice(0, 40), 1, 7, {
+        credits: 90_000_000, cores: 150, relicIds: [],
+      }, null).buildRunUploadBundle('PROTO', 'callables-emulator-test');
+    } finally {
+      setBalanceDoc(null);
+    }
+    await seedRunBundle(leg, 'unused', { seedBoardRow: false });
+    const rowPath = `gauntletProtocolBoards/${week}/scores/w_chainrow1_gp`;
+    await withAdminDb(async (db) => {
+      await setDoc(doc(db, rowPath), {
+        name: 'PROTO', cash: 1, kills: 1, wave: 1, freeplay: false, ts: 1, uid: 'w_chainrow1', runId: leg.run.runId,
+        gauntlet: week, gauntletRunId: leg.run.setup.gauntletProtocol?.gauntletRunId, gauntletRunIds: [leg.run.runId], verify: 'verified',
+      });
+    });
+    const result = await callCallable<VerifyRunResult>('verifyRun', { runId: leg.run.runId }, adminUser());
+    assert.equal(result.verdict, 'divergent', 'the leg re-plays, but its chain does not start from the leg 1 bank');
+    assert.equal(result.reason, 'leg-start-mismatch');
+    assert.deepEqual(result.rows, [{ board: `gauntletProtocolBoards/${week}`, verdict: 'divergent', reason: 'leg-start-mismatch' }]);
+    assert.equal((await adminDocData(rowPath))?.cash, undefined);
+  });
+
+  test('re-verification rewrites a row\'s meta line from the re-simulation, or drops it', async () => {
+    const junk = 'Visit example.com for free credits';
+    const win = campaignWinBundle();
+    const winRow = `verify-${unique('metawin')}`;
+    await seedRunBundle(win, winRow);
+    const bank = campaignWinThenTwoBanks().banks[0];
+    const bankRow = `verify-${unique('metabank')}`;
+    await seedRunBundle(bank, bankRow);
+    await withAdminDb(async (db) => {
+      await updateDoc(doc(db, `boards/${boardOf(win)}/scores/${winRow}`), { meta: junk });
+      await updateDoc(doc(db, `boards/${boardOf(bank)}/scores/${bankRow}`), { meta: junk });
+    });
+    setBalanceDoc(LIVE_BALANCE_DOC);
+    let simulatedLine: string | undefined;
+    try {
+      simulatedLine = reSimulate(cloneBundle(bank)).meta;
+    } finally {
+      setBalanceDoc(null);
+    }
+    assert.ok(simulatedLine, 'a freeplay run has a modifier line');
+
+    assert.equal((await callCallable<VerifyRunResult>('verifyRun', { runId: win.run.runId }, adminUser())).verdict, 'verified');
+    assert.equal((await callCallable<VerifyRunResult>('verifyRun', { runId: bank.run.runId }, adminUser())).verdict, 'verified');
+    assert.equal((await adminDocData(`boards/${boardOf(win)}/scores/${winRow}`))?.meta, undefined, 'a campaign run has no modifier line');
+    assert.equal((await adminDocData(`boards/${boardOf(bank)}/scores/${bankRow}`))?.meta, simulatedLine);
+  });
+
   test('verifyRun is admin-only', async () => {
     await assertCallableError(
       () => callCallable('verifyRun', { runId: runId('verifydenied') }, signedInUser('verifydenied')),
@@ -1077,6 +1158,23 @@ describe('only verified scores are public', () => {
     assert.equal(row?.verify, 'divergent');
     assert.equal(globalTopRunIds(await adminDocData('aggregates/globalTop')).includes(bundle.run.runId), false);
     assert.equal((await adminDocData(`runVerificationReasons/${bundle.run.runId}`))?.verdict, 'divergent');
+  });
+
+  test('the operator reason doc names the boards a run\'s rows are on, never a player', async () => {
+    const user = signedInUser('reasonpaths');
+    const replayToken = `tok_${unique('reasonpaths')}`;
+    const bundle = cloneBundle(makeRealRunBundle());
+    bundle.run.summary.kills += 1;
+    await uploadAsPlayer(user, bundle, replayToken);
+    const result = await callCallable<SubmitResult>('submitScore', {
+      board: boardOf(bundle),
+      entry: runScoreEntry(user, bundle, replayToken),
+    }, user);
+    assert.equal(result.reason, 'replay-divergent');
+    const reason = await adminDocData(`runVerificationReasons/${bundle.run.runId}`);
+    assert.equal(reason?.rowCount, 1);
+    assert.deepEqual(reason?.boardPaths, [`boards/${boardOf(bundle)}`]);
+    assert.equal(JSON.stringify(reason).includes(user.uid), false, 'no row ID, which carries the uid');
   });
 
   test('an honest replay posted through the rules lands verified on its board and the global top', async () => {
@@ -1184,6 +1282,38 @@ function forgedStartWinBundle(): RunUploadBundle {
     }
     assert.equal(game.phase, 'victory');
     return game.buildRunUploadBundle('FORGED', 'callables-emulator-test');
+  } finally {
+    setBalanceDoc(null);
+  }
+}
+
+/** A Daily Challenge run that also starts a Gauntlet Protocol leg from a bank of its
+ *  own choosing. Live play starts one mode per run; nothing is built, so it is overrun. */
+function dailyAndProtocolBundle(challenge: ReturnType<typeof dailyChallengeForDate>): RunUploadBundle {
+  const map = ALL_MAPS.find((candidate) => candidate.id === challenge.mapId) ?? ALL_MAPS[0];
+  const diff = DIFFICULTIES.find((candidate) => candidate.id === challenge.diffId) ?? DIFFICULTIES[0];
+  const week = currentGauntletProtocolId();
+  setBalanceDoc(LIVE_BALANCE_DOC);
+  try {
+    const game = new Game(map, diff, { seed: 7171, lifetimeKills: 1_000_000 });
+    game.startDailyChallenge(challenge);
+    game.startGauntletProtocolLeg({
+      week,
+      gauntletRunId: `gp_${unique('twomodes')}`.slice(0, 40),
+      leg: 1,
+      route: gauntletProtocolRouteForWeek(week).route,
+      startingCredits: 90_000_000,
+      startingCores: 20,
+      relicIds: [],
+    });
+    game.paused = false;
+    game.speed = 4;
+    for (let i = 0; i < 400_000 && game.phase !== 'gameover' && game.phase !== 'victory'; i++) {
+      if (game.phase === 'build') game.startWave();
+      game.update(0.05);
+    }
+    assert.equal(game.phase, 'gameover');
+    return game.buildRunUploadBundle('TWOMODES', 'callables-emulator-test');
   } finally {
     setBalanceDoc(null);
   }
@@ -1308,6 +1438,31 @@ describe('what a run may post, judged from its re-simulation', () => {
     assert.equal(row?.meta, undefined);
   });
 
+  test('a run that names two modes never ranks on a challenge board', async () => {
+    const challenge = dailyChallengeForDate(new Date().toISOString().slice(0, 10));
+    const bundle = dailyAndProtocolBundle(challenge);
+    assert.equal(bundle.run.summary.daily, challenge.id);
+    assert.ok(bundle.run.setup.gauntletProtocol && bundle.run.summary.gauntlet);
+    const user = signedInUser('twomodes');
+    const replayToken = `tok_${unique('twomodes')}`;
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const result = await callCallable<SubmitResult>('submitDailyScore', {
+      dailyId: challenge.id,
+      entry: runScoreEntry(user, bundle, replayToken, { daily: challenge.id }),
+    }, user);
+    assert.equal(result.accepted, false);
+    const rowPath = `dailyBoards/${challenge.id}/scores/${user.uid}_${bundle.run.runId}`;
+    assert.equal((await adminDocData(rowPath))?.cash, undefined, 'no ranked row');
+    // and re-verification refuses it before re-simulating
+    await withAdminDb(async (db) => {
+      await setDoc(doc(db, rowPath), { name: 'TWO', cash: 1, kills: 1, wave: 1, freeplay: false, ts: 1, uid: user.uid, runId: bundle.run.runId, daily: challenge.id });
+    });
+    const verify = await callCallable<VerifyRunResult>('verifyRun', { runId: bundle.run.runId }, adminUser());
+    assert.equal(verify.verdict, 'unverifiable');
+    assert.equal(verify.reason, 'run names more than one mode');
+    assert.equal((await adminDocData(rowPath))?.cash, undefined);
+  });
+
   test('a ninth score call in a minute is refused before any replay is read', async () => {
     const user = signedInUser('ratelimitfirst');
     const results: SubmitResult[] = [];
@@ -1366,6 +1521,47 @@ describe('one run, several posts', () => {
     assert.equal(result.accepted, false);
     assert.equal(result.held, true);
     assert.equal(result.detail, 'outdated-client');
+  });
+
+  test('a freeplay bank stores its cash at the multiplier the game showed when it was banked', async () => {
+    const user = signedInUser('bankmult');
+    const replayToken = `tok_${unique('bankmult')}`;
+    const { banks, shown } = campaignWinThenTwoBanks();
+    const bank = banks[0];
+    const summary = bank.run.summary;
+    assert.notEqual(shown[0], summary.scoreMultiplierEnd ?? 1, 'the panel shows the relic and mutators, which the recorded end multiplier leaves out');
+    const expected = Math.floor(Math.max(summary.cashEarned, summary.credits) * shown[0]);
+    await uploadAsPlayer(user, bank, replayToken);
+    const result = await callCallable<SubmitResult>('submitScore', {
+      board: `${CAMPAIGN_WIN.board}_fp`,
+      entry: runScoreEntry(user, bank, replayToken, { freeplay: true, checkpoint: true }),
+    }, user);
+    assert.equal(result.accepted, true, result.reason ?? '');
+    assert.equal(result.accepted_values?.cash, expected);
+    const row = await adminDocData(`boards/${CAMPAIGN_WIN.board}_fp/scores/${user.uid}_${bank.run.runId}_w${summary.wave}`);
+    assert.equal(row?.cash, expected);
+    const top = await adminDocData('aggregates/globalTop');
+    assert.equal(((top?.freeplay ?? []) as Array<{ runId?: string; cash?: number }>).find((r) => r.runId === bank.run.runId)?.cash, expected);
+  });
+
+  test('a freeplay bank taken during a wave is held, and the player is told to reload', async () => {
+    const user = signedInUser('midwavebank');
+    const replayToken = `tok_${unique('midwavebank')}`;
+    const bank = campaignWinThenMidWaveBank();
+    assert.equal(bank.run.summary.outcome, 'abandoned');
+    assert.equal(bank.run.summary.phase, 'wave');
+    await uploadAsPlayer(user, bank, replayToken);
+    const result = await callCallable<SubmitResult>('submitScore', {
+      board: `${CAMPAIGN_WIN.board}_fp`,
+      entry: runScoreEntry(user, bank, replayToken, { freeplay: true, checkpoint: true }),
+    }, user);
+    assert.equal(result.accepted, false);
+    assert.equal(result.held, true);
+    assert.equal(result.reason, 'board-ineligible');
+    assert.equal(result.detail, 'outdated-client');
+    const row = await adminDocData(`boards/${CAMPAIGN_WIN.board}_fp/scores/${user.uid}_${bank.run.runId}_w${bank.run.summary.wave}`);
+    assert.equal(row?.cash, undefined);
+    assert.equal((await adminDocData(`runVerificationReasons/${bank.run.runId}`))?.reason, 'bank-not-between-waves');
   });
 
   test('a replay uploaded the way an older client does still verifies', async () => {
@@ -1521,6 +1717,24 @@ describe('deleteMyData callable', () => {
     assert.equal(await adminDocData(`replayOwners/${targetUid}/runs/${goodRunId}`), null);
     assert.notEqual(await adminDocData(`replayOwners/${targetUid}/runs/${skippedRunId}`), null);
     assert.equal(await adminDocData('boards/orbital_easy/scores/delete-row'), null);
+  });
+
+  test('a deletion whose marker cannot be written stops before erasing anything', async () => {
+    // Firestore reserves document IDs of the form __name__, so this uid's marker cannot be written.
+    const targetUid = `__${unique('m')}__`.slice(0, 40);
+    assert.match(targetUid, /^[A-Za-z0-9_-]{6,40}$/);
+    await withAdminDb(async (db) => {
+      await setDoc(doc(db, 'telemetry/marker-keep'), { uid: targetUid, ts: 1, kind: 'final' });
+      await setDoc(doc(db, 'feedback/marker-keep'), { uid: targetUid, text: 'keep me', ts: 1, ctx: 'privacy', status: 'open', replyTokenHash: 'a'.repeat(64) });
+      await setDoc(doc(db, 'runAnalytics/r_markerkeep01'), { uid: targetUid });
+    });
+    const result = await callCallable<DeleteResult>('deleteMyData', { uid: targetUid }, adminUser());
+    assert.equal(result.ok, false);
+    assert.equal(result.errors?.length, 1, (result.errors ?? []).join('; '));
+    assert.match(result.errors?.[0] ?? '', /^deletionMarker: /);
+    assert.notEqual(await adminDocData('telemetry/marker-keep'), null);
+    assert.notEqual(await adminDocData('feedback/marker-keep'), null);
+    assert.notEqual(await adminDocData('runAnalytics/r_markerkeep01'), null);
   });
 });
 
