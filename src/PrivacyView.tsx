@@ -108,6 +108,27 @@ function clearLocalData(): void {
   }
 }
 
+/** Hosted builds only: removes this install's offline cache and service worker, and asks
+ *  the browser to drop Firebase's IndexedDB databases. Firebase may hold them open on this
+ *  page, so those deletes finish when the page is left, before the next load opens them. */
+async function clearHostedBrowserData(): Promise<void> {
+  try {
+    const prefix = `nvd-shell:${appUrl('')}:`;
+    for (const key of await caches.keys()) if (key.startsWith(prefix)) await caches.delete(key);
+  } catch { /* Cache Storage unavailable */ }
+  try {
+    await (await navigator.serviceWorker?.getRegistration())?.unregister();
+  } catch { /* no service worker support */ }
+  try {
+    for (const name of ['firebaseLocalStorageDb', 'firebase-heartbeat-database']) indexedDB.deleteDatabase(name);
+  } catch { /* IndexedDB unavailable */ }
+}
+
+/** Where a player sends a request to erase posted scores, replays and other server records
+ *  tied to their player ID. Not decided yet: while it is null, the page points at the
+ *  in-game feedback button, the only channel to the developer today. */
+const DATA_REQUEST_CONTACT: string | null = null;
+
 export default function PrivacyView() {
   const [state, setState] = useState(consentState());
   const gpc = gpcActive();
@@ -136,6 +157,7 @@ export default function PrivacyView() {
     setDeleting(true);
     await forgetServerSession();
     clearLocalData();
+    if (!IS_PORTAL_BUILD) await clearHostedBrowserData();
     resetConsent();
     setDeleting(false);
     setCleared(true);
@@ -257,7 +279,7 @@ export default function PrivacyView() {
                   {cleared
                     ? 'Done — local data for this browser has been erased.'
                     : IS_PORTAL_BUILD ? 'Erase progress, settings, callsign and the anonymous player ID from this browser. Scores and replays already posted stay on the leaderboards.'
-                    : 'Erase all local game data, including progress, rank, cosmetics, privacy choices, and private feedback reply receipts. For anonymous server-record deletion, send a request with the in-game feedback button.'}
+                    : 'Erase everything this game keeps in this browser: progress, rank, cosmetics, callsign, privacy choices, feedback reply receipts, the anonymous sign-in and the offline copy. Scores, replays and other records already on our servers stay there until you ask for them to be removed (see Contact); copy your player ID first.'}
                 </div>
               </div>
               <button className="privacy-toggle danger" data-testid="privacy.controls.delete" disabled={cleared || deleting} onClick={doDelete}>
@@ -273,8 +295,15 @@ export default function PrivacyView() {
           {IS_PORTAL_BUILD ? <p>The developer, not the portal, holds posted scores and replays. To have
             them removed, contact the portal's support team and ask for the Lantern 7 developer,
             quoting your player ID: <code>{playerId || 'none (never signed in)'}</code>. Copy it before
-            you erase this browser's data.</p> : <p>Use the in-game feedback button (✉) to reach the developer about anything, including a
-            data request.</p>}
+            you erase this browser's data.</p> : <>
+            <p>Your player ID: <code data-testid="privacy.page.player-id">{playerId || 'none (never signed in)'}</code></p>
+            <p>To have your posted scores, replays, telemetry, feedback and map theme grants removed
+              from our servers, {DATA_REQUEST_CONTACT ? <>email <b>{DATA_REQUEST_CONTACT}</b></> : 'send a request with the in-game feedback button (✉)'} quoting
+              that player ID, and the developer removes the records tied to it. Send it before you erase
+              this browser's data: afterwards the ID is gone from this device and a new one is made
+              the next time you play.</p>
+            <p>For anything else, the feedback button reaches the developer too.</p>
+          </>}
         </section>
       </div>
     </div>
