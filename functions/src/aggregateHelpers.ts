@@ -18,6 +18,8 @@ export interface GlobalTopRow {
   runId: string;
   board: string;
   checkpoint?: boolean;
+  /** Only verified runs enter the aggregate; the client shows this as the badge. */
+  verify?: 'verified';
 }
 
 export const GLOBAL_TOP_CAP = 20;
