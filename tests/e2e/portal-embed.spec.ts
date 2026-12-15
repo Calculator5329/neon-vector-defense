@@ -13,13 +13,31 @@ const PORTALS = ['crazygames', 'poki'] as const;
 type Portal = (typeof PORTALS)[number];
 const OUT = resolve('test-results/portal-embed-builds');
 const PORTAL_QUERY = 'game_id=g-1&game_version_id=v-2&site_id=3&tag=t-4&country=NL&experiment=e-5';
+// Mock SDKs log each call to window.__sdkCalls. window.__adMode picks what an ad does:
+// 'none' (default: no ad to show), 'play' (starts, ends after __adMs and bumps
+// __adsDone), 'never' (never starts or settles) or 'reject' (the request rejects).
+const AD_MOCK = `window.__sdkCalls = []; const call = (name) => window.__sdkCalls.push(name);
+  const adMode = () => window.__adMode || 'none';
+  const playAd = (onStart) => new Promise((done) => { onStart && onStart();
+    setTimeout(() => { window.__adsDone = (window.__adsDone || 0) + 1; done(); }, window.__adMs || 50); });`;
 const SDK_MOCK: Record<Portal, [string, string]> = {
-  crazygames: ['https://sdk.crazygames.com/crazygames-sdk-v3.js', `window.CrazyGames = { SDK: {
-    init: async () => {}, game: { loadingStart() {}, loadingStop() {}, gameplayStart() {}, gameplayStop() {}, happytime() {} },
-    ad: { requestAd: (type, cb) => setTimeout(() => cb && cb.adFinished && cb.adFinished(), 10) } } };`],
-  poki: ['https://game-cdn.poki.com/scripts/v2/poki-sdk.js', `window.PokiSDK = {
-    init: async () => {}, gameLoadingFinished() {}, gameplayStart() {}, gameplayStop() {},
-    commercialBreak: async () => {}, rewardedBreak: async () => false };`],
+  crazygames: ['https://sdk.crazygames.com/crazygames-sdk-v3.js', `${AD_MOCK}
+    window.CrazyGames = { SDK: { init: async () => call('init'),
+      game: { loadingStart: () => call('loadingStart'), loadingStop: () => call('loadingStop'),
+        gameplayStart: () => call('gameplayStart'), gameplayStop: () => call('gameplayStop'), happytime() {} },
+      ad: { requestAd: (type, cb) => { call('requestAd');
+        if (adMode() === 'never') return new Promise(() => {});
+        if (adMode() === 'reject') return Promise.reject(new Error('mock ad request failed'));
+        if (adMode() === 'none') { setTimeout(() => cb && cb.adFinished && cb.adFinished(), 10); return Promise.resolve(); }
+        return playAd(cb && cb.adStarted).then(() => cb && cb.adFinished && cb.adFinished()); } } } };`],
+  poki: ['https://game-cdn.poki.com/scripts/v2/poki-sdk.js', `${AD_MOCK}
+    window.PokiSDK = { init: async () => call('init'), gameLoadingFinished: () => call('gameLoadingFinished'),
+      gameplayStart: () => call('gameplayStart'), gameplayStop: () => call('gameplayStop'), rewardedBreak: async () => false,
+      commercialBreak: (onStart) => { call('commercialBreak');
+        if (adMode() === 'never') return new Promise(() => {});
+        if (adMode() === 'reject') return Promise.reject(new Error('mock ad request failed'));
+        if (adMode() === 'none') return Promise.resolve();
+        return playAd(onStart); } };`],
 };
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -180,4 +198,72 @@ test('poki music and audio context pause while the tab is hidden, without undoin
   await setVisibility('hidden');
   await setVisibility('visible');
   await expect.poll(audio, { message: 'a muted score stays muted after return' }).toEqual({ playing: 0, contexts: 'running' });
+});
+
+type AdMode = 'none' | 'play' | 'never' | 'reject';
+type MockWindow = { __adMode?: AdMode; __adMs?: number; __adsDone?: number; __sdkCalls?: string[] };
+
+function setAd(frame: Frame, mode: AdMode, ms = 50) {
+  return frame.evaluate(([adMode, adMs]) => { Object.assign(window, { __adMode: adMode, __adMs: adMs }); }, [mode, ms] as const);
+}
+
+function sdkCalls(frame: Frame): Promise<string[]> {
+  return frame.evaluate(() => (window as unknown as MockWindow).__sdkCalls ?? []);
+}
+
+/** From the menu: deploys a run, skips the briefing if one shows, and launches wave 1. */
+async function launchRun(frame: Frame) {
+  await frame.getByTestId('menu.deploy.launch').click();
+  const ack = frame.getByTestId('game.briefing.acknowledge');
+  const launchWave = frame.getByTestId('game.hud.launch-wave');
+  await expect(ack.or(launchWave).first()).toBeVisible();
+  if (await ack.isVisible()) await ack.click();
+  await launchWave.click();
+}
+
+async function abortRun(frame: Frame) {
+  const abort = frame.getByTestId('game.hud.abort');
+  await abort.click();
+  if ((await abort.getAttribute('aria-label')) === 'Confirm abort run') await abort.click();
+}
+
+test('poki journey: a stuck ad hands control back within the start deadline', async ({ page }) => {
+  test.setTimeout(90_000);
+  const frame = await embed(page, 'poki');
+  await passAgeGate(frame);
+  await launchRun(frame);
+  const pause = frame.getByTestId('game.hud.pause');
+  // Poki shows its break on the way back into play.
+  const resumeWithAd = async () => {
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-label', 'Resume game');
+    await pause.click();
+  };
+
+  await setAd(frame, 'never');
+  const stuckAt = Date.now();
+  await resumeWithAd();
+  await expect(pause, 'an ad that never starts gives the game back').toHaveAttribute('aria-label', 'Pause game', { timeout: 6_000 });
+  expect(Date.now() - stuckAt).toBeLessThan(6_000);
+});
+
+test('crazygames journey: back keeps the portal query, a stuck or failing ad returns to the menu fast', async ({ page }) => {
+  test.setTimeout(90_000);
+  const frame = await embed(page, 'crazygames');
+  await frame.getByTestId('app.age-gate.privacy-link').click();
+  await frame.getByTestId('privacy.page.back').click();
+  await expect(frame.getByTestId('app.age-gate.birth-month')).toBeVisible();
+  expectPortalQuery(frame.url(), null);
+  await passAgeGate(frame);
+
+  // CrazyGames shows its break on the way back to the menu.
+  for (const [mode, budget] of [['never', 6_000], ['reject', 2_000]] as const) {
+    await launchRun(frame);
+    await setAd(frame, mode);
+    const abortAt = Date.now();
+    await abortRun(frame);
+    await expect(frame.getByTestId('menu.deploy.launch'), `a ${mode} ad gives the menu back`).toBeVisible({ timeout: budget });
+    expect(Date.now() - abortAt).toBeLessThan(budget);
+  }
+  expect((await sdkCalls(frame)).filter((call) => call === 'requestAd')).toHaveLength(2);
 });

@@ -87,7 +87,6 @@ const TOWER_EDGE = 16;
 // Bot-rival ghost curves (matched-difficulty AI cores pace), built once from the bundled asset.
 const GHOST_CURVES: GhostCurve[] = buildGhostCurves(GHOST_CURVES_RAW);
 const REWARDED_AD_BREAKS_ENABLED = false;
-const AD_BREAK_TIMEOUT_MS = 45_000;
 
 type AdBreakPlacement = 'gameover' | 'return_to_menu' | 'resume' | 'rewarded_stub';
 
@@ -118,25 +117,15 @@ function skippedAdBreak(type: AdBreakType, error: string): AdBreakResult {
   return { status: 'skipped', type, adStarted: false, error };
 }
 
-function withAdBreakTimeout(promise: Promise<AdBreakResult>, type: AdBreakType): Promise<AdBreakResult> {
-  return new Promise((resolve) => {
-    const timer = window.setTimeout(() => resolve({ status: 'failed', type, adStarted: false, error: 'timeout' }), AD_BREAK_TIMEOUT_MS);
-    promise.then(
-      (result) => {
-        window.clearTimeout(timer);
-        resolve(result);
-      },
-      (error) => {
-        window.clearTimeout(timer);
-        resolve({
-          status: 'failed',
-          type,
-          adStarted: false,
-          error: error instanceof Error ? error.message : 'request_failed',
-        });
-      },
-    );
-  });
+// The portal adapter bounds how long a break may take (portal.ts); this only turns a
+// thrown request into a failed break so the guard below always restores the game.
+function settledAdBreak(promise: Promise<AdBreakResult>, type: AdBreakType): Promise<AdBreakResult> {
+  return promise.catch((error: unknown) => ({
+    status: 'failed',
+    type,
+    adStarted: false,
+    error: error instanceof Error ? error.message : 'request_failed',
+  }));
 }
 
 function AbilityArt({ id, fallback }: { id: string; fallback: string }) {
@@ -543,7 +532,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     setTick((tick) => tick + 1);
 
     try {
-      const result = await withAdBreakTimeout(portal.requestAdBreak(type), type);
+      const result = await settledAdBreak(portal.requestAdBreak(type), type);
       recordResult(result);
       return result;
     } finally {

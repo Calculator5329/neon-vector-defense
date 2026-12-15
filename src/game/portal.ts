@@ -44,6 +44,10 @@ export const SUPPORT_WIDGETS_ENABLED = !IS_PORTAL_BUILD;
 // portal upload entirely.
 export const ANALYTICS_ENABLED = !IS_PORTAL_BUILD;
 
+// An ad that has not started by then is a no-show; one that started may play this long.
+export const AD_START_TIMEOUT_MS = 5_000;
+export const AD_PLAY_TIMEOUT_MS = 45_000;
+
 type MaybePromise<T = void> = T | Promise<T>;
 
 interface CrazyGamesSdk {
@@ -158,14 +162,45 @@ abstract class ScriptPortal implements PortalAdapter {
     this.flushLifecycle();
   }
 
+  /**
+   * Never waits on the SDK: a break asked for before the SDK is ready is skipped.
+   * An ad must report its start within AD_START_TIMEOUT_MS and finish within
+   * AD_PLAY_TIMEOUT_MS of starting, or the break fails and the game takes control back.
+   */
   async requestAdBreak(type: AdBreakType): Promise<AdBreakResult> {
-    await this.init();
-    if (!this.ready || this.disabled) return { status: 'skipped', type, adStarted: false, error: 'sdk_unavailable' };
+    if (!this.ready || this.disabled) {
+      void this.init();
+      return { status: 'skipped', type, adStarted: false, error: 'sdk_unavailable' };
+    }
     this.trace('adBreakRequest', { type });
-    const result = await this.requestAdBreakSdk(type);
+    const result = await this.runAdBreak(type);
     this.trace('adBreakResult', { type, status: result.status, adStarted: result.adStarted, error: result.error ?? '' });
     window.__NVD_PORTAL_AD_END__?.(result, this.portalId);
     return result;
+  }
+
+  private runAdBreak(type: AdBreakType): Promise<AdBreakResult> {
+    return new Promise((resolve) => {
+      let started = false;
+      let settled = false;
+      const settle = (result: AdBreakResult) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(deadline);
+        resolve(result);
+      };
+      const fail = (error: string) => settle({ status: 'failed', type, adStarted: started, error });
+      let deadline = window.setTimeout(() => fail('ad_start_timeout'), AD_START_TIMEOUT_MS);
+      const onStart = () => {
+        if (settled || started) return;
+        started = true;
+        this.trace('adStarted', { type });
+        window.__NVD_PORTAL_AD_START__?.(type, this.portalId);
+        window.clearTimeout(deadline);
+        deadline = window.setTimeout(() => fail('ad_play_timeout'), AD_PLAY_TIMEOUT_MS);
+      };
+      this.requestAdBreakSdk(type, onStart).then(settle, (error: unknown) => fail(errorMessage(error)));
+    });
   }
 
   happyTime(): void {
@@ -178,18 +213,14 @@ abstract class ScriptPortal implements PortalAdapter {
     window.__NVD_PORTAL_TRACE__?.(event, { portal: this.portalId, ...payload });
   }
 
-  protected adStarted(type: AdBreakType): void {
-    this.trace('adStarted', { type });
-    window.__NVD_PORTAL_AD_START__?.(type, this.portalId);
-  }
-
   protected abstract initSdk(): MaybePromise;
   protected abstract callLoadingStart(): MaybePromise;
   protected abstract callLoadingFinished(): MaybePromise;
   protected abstract callGameplayStart(): MaybePromise;
   protected abstract callGameplayStop(): MaybePromise;
   protected abstract callHappyTime(): MaybePromise;
-  protected abstract requestAdBreakSdk(type: AdBreakType): Promise<AdBreakResult>;
+  /** Asks the SDK for a break; calls onStart when the ad actually begins. */
+  protected abstract requestAdBreakSdk(type: AdBreakType, onStart: () => void): Promise<AdBreakResult>;
 
   private flushLifecycle(): void {
     if (!this.ready || this.disabled) return;
@@ -249,20 +280,23 @@ class CrazyGamesPortal extends ScriptPortal {
     return window.CrazyGames?.SDK?.game?.happytime?.();
   }
 
-  protected requestAdBreakSdk(type: AdBreakType): Promise<AdBreakResult> {
+  protected requestAdBreakSdk(type: AdBreakType, onStart: () => void): Promise<AdBreakResult> {
     return new Promise((resolve) => {
       let adStarted = false;
+      const fail = (error: unknown) => resolve({ status: 'failed', type, adStarted, error: errorMessage(error) });
       try {
-        window.CrazyGames?.SDK?.ad?.requestAd?.(type, {
+        // SDK v3's requestAd is async: a rejection there means no callback will follow.
+        const pending = window.CrazyGames?.SDK?.ad?.requestAd?.(type, {
           adStarted: () => {
             adStarted = true;
-            this.adStarted(type);
+            onStart();
           },
           adFinished: () => resolve({ status: 'completed', type, adStarted }),
           adError: (error) => resolve({ status: 'skipped', type, adStarted, error: errorMessage(error) }),
         });
+        if (isPromiseLike(pending)) pending.then(undefined, fail);
       } catch (error) {
-        resolve({ status: 'failed', type, adStarted, error: errorMessage(error) });
+        fail(error);
       }
     });
   }
@@ -293,11 +327,11 @@ class PokiPortal extends ScriptPortal {
 
   protected callHappyTime(): MaybePromise {}
 
-  async requestAdBreakSdk(type: AdBreakType): Promise<AdBreakResult> {
+  protected async requestAdBreakSdk(type: AdBreakType, onAdStart: () => void): Promise<AdBreakResult> {
     let adStarted = false;
     const onStart = () => {
       adStarted = true;
-      this.adStarted(type);
+      onAdStart();
     };
     try {
       if (type === 'rewarded') {
