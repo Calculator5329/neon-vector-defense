@@ -67,7 +67,7 @@ import { UpgradeIcon, upgradeIconKey } from '../UpgradeIcon';
 import { meta, type RunMetaReward } from '../game/meta';
 import { buildGhostCurves, ghostCurvesForMap, type GhostCurve } from '../game/ghostCurve';
 import { GHOST_CURVES_RAW } from '../game/ghostCurveData';
-import { buildDossierInputFromGame, type DossierInput } from '../game/dossier';
+import { buildDossierInputFromRun, type DossierInput } from '../game/dossier';
 import type { GameMap, DifficultyDef, TowerDef, Tower, TargetFilter, TargetMode, Vec, EnemyDef } from '../game/types';
 import { AIHelpWidget } from '../widgets/AIHelpWidget';
 import { FeedbackWidget } from '../widgets/FeedbackWidget';
@@ -226,6 +226,11 @@ function towerLockText(game: Game, def: TowerDef): string {
 
 // ---------------- Game screen ----------------
 
+/** A fresh id for one Gauntlet Protocol run (its three legs share it). */
+function newGauntletRunId(): string {
+  return `gp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntletProtocol, onExit }: {
   map: GameMap;
   diff: DifficultyDef;
@@ -242,7 +247,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   const [gauntletCredits, setGauntletCredits] = useState<number | null>(null);
   const [gauntletCores, setGauntletCores] = useState<number>(GAUNTLET_PROTOCOL_START_CORES);
   const [gauntletRelicIds, setGauntletRelicIds] = useState<FreeplayRelicId[]>([]);
-  const [gauntletRunId] = useState(() => `gp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`);
+  const [gauntletRunId, setGauntletRunId] = useState(newGauntletRunId);
   const [gauntletLegRunIds, setGauntletLegRunIds] = useState<string[]>([]);
   const [gauntletDraft, setGauntletDraft] = useState<ReturnType<typeof gauntletProtocolDraftOffer> | null>(null);
   const pendingGauntletReplayRef = useRef<{ leg: 1 | 2; bundle: RunUploadBundle } | null>(null);
@@ -334,10 +339,13 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   // 'err' offers RETRY BANK; 'closed' means the server answered and re-sending cannot help.
   const [checkpointState, setCheckpointState] = useState<CheckpointState>('idle');
   const [checkpointNotice, setCheckpointNotice] = useState('');
-  const bankBusyRef = useRef(false);
+  // The game whose bank is being sent, so a bank still running for a replaced game
+  // does not hold up the new one.
+  const bankBusyRef = useRef<Game | null>(null);
   // A bank that could not reach the server keeps its replay and claim, so RETRY BANK
-  // resends exactly that snapshot (a replay is immutable) rather than a later one.
-  const unsentBankRef = useRef<{ wave: number; bundle: RunUploadBundle; claim: { cash: number; kills: number; wave: number } } | null>(null);
+  // resends exactly that snapshot (a replay is immutable) rather than a later one. It
+  // belongs to one run and one wave.
+  const unsentBankRef = useRef<BankPost | null>(null);
   const [metaReward, setMetaReward] = useState<RunMetaReward | null>(null);
   const [touchPreview, setTouchPreview] = useState<{ towerId: string; x: number; y: number } | null>(null);
   const [hostileReveal, setHostileReveal] = useState<EnemyDef | null>(null);
@@ -1179,6 +1187,12 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     setCheckpointState('idle');
     setCheckpointNotice('');
   }, [game.wave]);
+  // A new game (RETRY SECTOR, the next Protocol leg) starts with no bank of its own.
+  useEffect(() => {
+    unsentBankRef.current = null;
+    setCheckpointState('idle');
+    setCheckpointNotice('');
+  }, [game]);
 
   const chooseContract = (id: FreeplayContractId) => {
     loggedRunRef.current = false;
@@ -1219,6 +1233,26 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     sfx.click();
   };
 
+  // A Protocol run ends with its first lost leg, and that run can still be posted as it
+  // stands. RESTART PROTOCOL starts a new run at leg 1. Leg replays the old run is still
+  // uploading keep their own queue, so they finish or are dropped without touching it.
+  const restartProtocol = () => {
+    sfx.click();
+    setSelectedUid(null);
+    setPlacementMode(null);
+    pendingGauntletReplayRef.current = null;
+    unsentLegReplaysRef.current = [];
+    legAskedRef.current = false;
+    setGauntletRunId(newGauntletRunId());
+    setGauntletLeg(1);
+    setGauntletCredits(null);
+    setGauntletCores(GAUNTLET_PROTOCOL_START_CORES);
+    setGauntletRelicIds([]);
+    setGauntletLegRunIds([]);
+    setGauntletDraft(null);
+    setRun((r) => r + 1);
+  };
+
   const chooseGauntletDraft = (id: FreeplayRelicId) => {
     const picked = gauntletDraft?.find((relic) => relic.id === id);
     if (!picked || gauntletLeg >= 3) return;
@@ -1245,54 +1279,57 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   };
 
   const bankFreeplayCheckpoint = async () => {
-    if (!game.canBankFreeplay() || bankBusyRef.current || DEMO_MODE) return;
-    bankBusyRef.current = true;
+    if (!game.canBankFreeplay() || bankBusyRef.current === game || DEMO_MODE) return;
+    bankBusyRef.current = game;
     const access = await askAgeToPost();
     if (access !== 'post' || !game.canBankFreeplay()) {
       if (access === 'local') setCheckpointNotice(SCORE_STAYS_LOCAL);
-      bankBusyRef.current = false;
+      if (bankBusyRef.current === game) bankBusyRef.current = null;
       setTick((t) => t + 1);
       return;
     }
-    const n = progress.callsign;
     const prevCheckpoint = game.freeplayState.lastCheckpointWave;
     const bankedWave = game.wave;
     setCheckpointState('busy');
     setCheckpointNotice('');
     game.markFreeplayCheckpoint();
     try {
-      await submitCheckpointNow('bank');
       game.recorder.recordScoreSubmitAttempt(game.telemetryState());
-      const meta = game.freeplayMeta();
-      // The replay and the claim are frozen together on the first press for this wave:
-      // the player can start the next wave during the upload, and a retry must resend
-      // the same snapshot.
-      const unsent = unsentBankRef.current?.wave === bankedWave ? unsentBankRef.current : null;
-      const post = unsent ?? {
+      // The replay, the claim and the board are frozen together now, before any wait: the
+      // player can start the next wave meanwhile, and a retry must resend the same snapshot.
+      const unsent = unsentBankRef.current;
+      const post: BankPost = unsent && unsent.runId === game.runId && unsent.wave === bankedWave ? unsent : {
+        runId: game.runId,
         wave: bankedWave,
-        bundle: game.buildRunUploadBundle(n, TELEMETRY_BUILD, game.recorder.nextReplayId()),
+        name: progress.callsign,
+        bundle: game.buildRunUploadBundle(progress.callsign, TELEMETRY_BUILD, game.recorder.nextReplayId()),
         claim: { cash: Math.round(game.runStats.cashEarned), kills: game.totalKills, wave: game.wave },
+        daily: game.freeplayMeta().daily,
       };
       unsentBankRef.current = null;
+      // A bank that ends after RETRY SECTOR belongs to the old game and leaves the new one alone.
+      const replaced = () => gameRef.current !== game;
+      await submitCheckpointNow('bank');
       const replay = await submitRunReplay(post.bundle, game.runId);
       game.recorder.recordReplaySubmitResult(replay.ok);
       const scoreEntry = {
-        name: n,
+        name: post.name,
         ...post.claim,
         freeplay: true,
         ts: Date.now(),
         runId: replay.runId,
         replayToken: replay.replayToken,
-        daily: meta.daily || undefined,
+        daily: post.daily || undefined,
         checkpoint: true,
       };
       const outcome: ScoreSubmitOutcome = !replay.ok
         ? { kind: 'unreachable' }
-        : meta.daily
-          ? await submitDailyScore(meta.daily, scoreEntry)
+        : post.daily
+          ? await submitDailyScore(post.daily, scoreEntry)
           : await submitScore(boardId(map.id, diff.id, true), scoreEntry);
       game.recorder.recordScoreSubmitResult(outcome.kind === 'accepted');
-      sendRunAnalytics(game, n);
+      sendRunAnalytics(game, post.name);
+      if (replaced()) return;
       const stopped = outcomeNotice(outcome);
       // A verdict can arrive waves later. The button then belongs to the current wave,
       // so only the note speaks about the banked one.
@@ -1313,7 +1350,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       }
       setTick((t) => t + 1);
     } finally {
-      bankBusyRef.current = false;
+      if (bankBusyRef.current === game) bankBusyRef.current = null;
     }
   };
 
@@ -1507,7 +1544,9 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
             <Overlay title="GRID OFFLINE" color="#ff4757" art={appUrl('/art/defeat.webp')} report={<EndReport game={game} map={activeMap} diff={activeDiff} reward={metaReward} gauntletProtocolRunIds={activeGauntletRoute ? [...gauntletLegRunIds.slice(0, gauntletLeg - 1), game.runId] : undefined} beforePost={postLegReplays} />}
               lines={[`The armada broke through on wave ${game.wave}.`, `${game.totalKills} hostiles destroyed.`]}
               buttons={[
-                { label: '↻ RETRY SECTOR', fn: () => { sfx.click(); setSelectedUid(null); setPlacementMode(null); setRun((r) => r + 1); } },
+                activeGauntletRoute
+                  ? { label: 'RESTART PROTOCOL', fn: restartProtocol }
+                  : { label: '↻ RETRY SECTOR', fn: () => { sfx.click(); setSelectedUid(null); setPlacementMode(null); setRun((r) => r + 1); } },
                 { label: 'MAIN MENU', fn: exitToMenu },
               ]}
             />
@@ -1963,14 +2002,42 @@ function sendRunAnalytics(game: Game, callsign: string): void {
 
 const SCORE_STAYS_LOCAL = 'Your score stays on this device.';
 
+/** One freeplay bank as frozen on its press: the run and wave it belongs to, and what it sends. */
+interface BankPost {
+  runId: string;
+  wave: number;
+  name: string;
+  bundle: RunUploadBundle;
+  claim: { cash: number; kills: number; wave: number };
+  /** the Daily board id for a freeplay run on a Daily seed, else '' */
+  daily: string;
+}
+
+/** One debrief post as frozen on its first press: what RETRY resends and the claim is built from. */
+interface DebriefPost {
+  name: string;
+  bundle: RunUploadBundle;
+  claim: { cash: number; kills: number; wave: number };
+  freeplay: boolean;
+  /** a freeplay run on a Daily seed, for the dossier's badge */
+  freeplayDaily: boolean;
+  board: string;
+  dailyId: string;
+  weeklyId: string;
+  gauntletWeek: string;
+  gauntletProtocolWeek: string;
+  gauntletProtocolRunIds?: string[];
+}
+
 /** The debrief's score post. In portal builds an unanswered player sees the same form;
  *  SUBMIT asks the age question first and, for 13 or older, carries on with that press.
  *  beforePost runs first (Gauntlet Protocol: the held leg replays). */
 function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { game: Game; map: GameMap; diff: DifficultyDef; gauntletProtocolRunIds?: string[]; beforePost?: () => Promise<boolean> }) {
   const [name, setName] = useState(() => progress.callsign);
-  // The replay and claim are frozen on the first press; RETRY resends exactly them,
-  // because a replay is immutable once uploaded.
-  const postRef = useRef<{ bundle: RunUploadBundle; claim: { cash: number; kills: number; wave: number } } | null>(null);
+  // The whole post is frozen on the first press; RETRY resends exactly it, because a
+  // replay is immutable once uploaded, and CONTINUE FREEPLAY during the upload must not
+  // turn this campaign post into a freeplay one.
+  const postRef = useRef<DebriefPost | null>(null);
   const [, setAnswered] = useState(0);
   // 'err' offers RETRY; 'closed' means the server answered and re-sending cannot help.
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'err' | 'closed'>('idle');
@@ -2075,59 +2142,67 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
   };
 
   const sendRun = async () => {
-    const n = name;
     setState('busy');
     setNotice('');
     game.recorder.recordScoreSubmitAttempt(game.telemetryState());
     const post = postRef.current ??= {
-      bundle: game.buildRunUploadBundle(n, TELEMETRY_BUILD, game.recorder.nextReplayId()),
+      name,
+      bundle: game.buildRunUploadBundle(name, TELEMETRY_BUILD, game.recorder.nextReplayId()),
       claim: { cash: Math.round(game.runStats.cashEarned), kills: game.totalKills, wave: game.wave },
+      freeplay: game.freeplay,
+      freeplayDaily: Boolean(freeplayMeta?.daily),
+      board, dailyId, weeklyId, gauntletWeek, gauntletProtocolWeek, gauntletProtocolRunIds,
     };
     const replay = await submitRunReplay(post.bundle, game.runId);
     game.recorder.recordReplaySubmitResult(replay.ok);
     const outcome: ScoreSubmitOutcome = !replay.ok ? { kind: 'unreachable' } : await (() => {
       const scoreEntry = {
-        name: n,
+        name: post.name,
         ...post.claim,
-        freeplay: game.freeplay,
+        freeplay: post.freeplay,
         ts: Date.now(),
         runId: replay.runId,
         replayToken: replay.replayToken,
-        daily: dailyId || undefined,
-        weekly: weeklyId || undefined,
-        gauntlet: gauntletWeek || gauntletProtocolWeek || undefined,
+        daily: post.dailyId || undefined,
+        weekly: post.weeklyId || undefined,
+        gauntlet: post.gauntletWeek || post.gauntletProtocolWeek || undefined,
         checkpoint: false,
       };
-      return gauntletProtocolWeek
-        ? submitGauntletProtocolScore(gauntletProtocolWeek, scoreEntry, gauntletProtocolRunIds ?? [post.bundle.run.runId])
-        : gauntletWeek
-          ? submitGauntletScore(gauntletWeek, scoreEntry)
-          : weeklyId
-            ? submitWeeklyScore(weeklyId, scoreEntry)
-            : dailyId
-              ? submitDailyScore(dailyId, scoreEntry)
-              : submitScore(board, scoreEntry);
+      return post.gauntletProtocolWeek
+        ? submitGauntletProtocolScore(post.gauntletProtocolWeek, scoreEntry, post.gauntletProtocolRunIds ?? [post.bundle.run.runId])
+        : post.gauntletWeek
+          ? submitGauntletScore(post.gauntletWeek, scoreEntry)
+          : post.weeklyId
+            ? submitWeeklyScore(post.weeklyId, scoreEntry)
+            : post.dailyId
+              ? submitDailyScore(post.dailyId, scoreEntry)
+              : submitScore(post.board, scoreEntry);
     })();
     game.recorder.recordScoreSubmitResult(outcome.kind === 'accepted');
-    sendRunAnalytics(game, n);
-    if (!mountedRef.current) return;
+    sendRunAnalytics(game, post.name);
     const stopped = outcomeNotice(outcome);
+    if (!mountedRef.current) {
+      // The debrief is gone (CONTINUE FREEPLAY): the run's banner is the one place left to say so.
+      if (stopped?.retry) game.announce(`Run score not posted. ${stopped.text}`);
+      return;
+    }
     if (stopped) {
       setNotice(stopped.text);
       setState(stopped.retry ? 'err' : 'closed');
       sfx.error();
       return;
     }
-    const rows = gauntletProtocolWeek
-      ? await fetchGauntletProtocolTop(gauntletProtocolWeek)
-      : gauntletWeek
-        ? await fetchGauntletTop(gauntletWeek)
-        : weeklyId
-          ? await fetchWeeklyTop(weeklyId)
-          : dailyId ? await fetchDailyTop(dailyId) : await fetchTop(board);
+    const rows = post.gauntletProtocolWeek
+      ? await fetchGauntletProtocolTop(post.gauntletProtocolWeek)
+      : post.gauntletWeek
+        ? await fetchGauntletTop(post.gauntletWeek)
+        : post.weeklyId
+          ? await fetchWeeklyTop(post.weeklyId)
+          : post.dailyId ? await fetchDailyTop(post.dailyId) : await fetchTop(post.board);
     if (!mountedRef.current) return;
     setTop(rows);
-    try { setDossier(buildDossierInputFromGame(game, n)); } catch (e) { console.warn('dossier build failed', e); }
+    // Built from the posted replay, so the image, the share link and the board row name one replay.
+    try { setDossier({ ...buildDossierInputFromRun(post.bundle.run), daily: post.freeplayDaily }); } catch (e) { console.warn('dossier build failed', e); }
     setSharedRunId(replay.runId);
     setState('done');
     sfx.upgrade();

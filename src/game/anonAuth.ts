@@ -7,6 +7,7 @@
 // Requires the Anonymous provider to be enabled in the Firebase console
 // (Authentication -> Sign-in method -> Anonymous), or every player write fails.
 import { app } from './firebaseClient';
+import { canSubmitScore } from './consent';
 import type { User } from 'firebase/auth';
 
 const CACHED_UID_KEY = 'nvd-server-uid-v1';
@@ -43,13 +44,7 @@ export function cachedServerUid(): string | null {
   return knownUid;
 }
 
-/**
- * Resolve the authenticated anonymous uid, signing in if needed.
- * Waits for auth-state restore before deciding to sign in — calling
- * signInAnonymously before restore completes would mint a NEW anonymous
- * user every session instead of reusing the persisted one.
- * Returns null (and allows a later retry) when auth is unavailable.
- */
+/** The user the auth SDK restores from this device, or null. */
 async function restoreUser(): Promise<User | null> {
   const { getAuth, onAuthStateChanged } = await import('firebase/auth');
   return new Promise<User | null>((resolve) => {
@@ -77,6 +72,15 @@ export async function restoredServerUid(): Promise<string | null> {
   }
 }
 
+/**
+ * Resolve the authenticated anonymous uid, signing in if needed.
+ * Waits for auth-state restore before deciding to sign in — calling
+ * signInAnonymously before restore completes would mint a NEW anonymous
+ * user every session instead of reusing the persisted one.
+ * Returns null (and allows a later retry) when auth is unavailable, or when the age
+ * answer, which another tab can change during the sign-in, no longer allows posting:
+ * that result is then neither returned nor kept.
+ */
 export function ensureServerUid(): Promise<string | null> {
   if (!signInPromise) {
     signInPromise = (async () => {
@@ -102,6 +106,10 @@ export function ensureServerUid(): Promise<string | null> {
           }
         }
         const uid = user?.uid ?? (await signInAnonymously(auth)).user.uid;
+        if (!canSubmitScore()) {
+          signInPromise = null;
+          return null;
+        }
         knownUid = uid;
         writeCachedUid(uid);
         return uid;

@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { loadEntitlements, subscribeEntitlements } from '../game/entitlements';
 import { MAP_THEME_PACKS, ownsMapThemePack, type MapThemePack } from '../game/mapThemes';
-import { meta } from '../game/meta';
+import { meta, onMetaChange } from '../game/meta';
 
 export interface MapThemePickerStatus { kind: 'ok' | 'err'; text: string }
+
+/** Shown when this browser's storage refused a purchase, which is then undone. */
+export const COULD_NOT_SAVE = 'This browser could not save that purchase.';
 export interface MapThemePickerProps { onStatus?: (status: MapThemePickerStatus) => void }
 
 /** Cosmetic picker for the Operations tab. A theme is bought with the Salvage earned in
@@ -16,13 +19,16 @@ export function MapThemePicker({ onStatus }: MapThemePickerProps) {
   useEffect(() => {
     const unsubscribe = subscribeEntitlements(() => rerender((value) => value + 1));
     void loadEntitlements();
-    return unsubscribe;
+    // another tab bought or equipped a theme
+    const stopMeta = onMetaChange(() => { setEquipped(meta.equippedMapTheme); rerender((value) => value + 1); });
+    return () => { unsubscribe(); stopMeta(); };
   }, []);
   const choose = (pack: MapThemePack) => {
     const owned = ownsMapThemePack(pack);
     if (owned && pack.id === equipped) return; // already in use, as after a double click
-    if (!owned && !meta.buyCosmetic(`map-theme-${pack.id}`, pack.cost)) {
-      onStatus?.({ kind: 'err', text: `Not enough Salvage for ${pack.name}.` });
+    const bought = owned ? 'owned' : meta.buyCosmetic(`map-theme-${pack.id}`, pack.cost);
+    if (bought !== 'owned') {
+      onStatus?.({ kind: 'err', text: bought === 'unsaved' ? COULD_NOT_SAVE : `Not enough Salvage for ${pack.name}.` });
       rerender((value) => value + 1);
       return;
     }

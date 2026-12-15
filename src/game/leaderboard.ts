@@ -45,10 +45,11 @@ function ttlTimestamp(fs: FirestoreNS, ms: number) {
   return fs.Timestamp.fromMillis(Date.now() + ms);
 }
 function withTimeout<T>(p: Promise<T>, ms = NET_TIMEOUT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
     p,
-    new Promise<T>((_, reject) => setTimeout(() => reject(new Error('network-timeout')), ms)),
-  ]);
+    new Promise<T>((_, reject) => { timer = setTimeout(() => reject(new Error('network-timeout')), ms); }),
+  ]).finally(() => clearTimeout(timer));
 }
 
 export interface ScoreEntry {
@@ -189,7 +190,11 @@ function loadReplayTokens(): Record<string, string> {
   }
 }
 
+// Tokens minted in this page, so a retry sends the same one when storage is full or blocked.
+const replayTokens = new Map<string, string>();
+
 function saveReplayToken(runId: string, token: string): void {
+  replayTokens.set(runId, token);
   try {
     const rows = Object.entries(loadReplayTokens())
       .filter(([id, value]) => isValidRunId(id) && isValidReplayToken(String(value)) && id !== runId)
@@ -202,7 +207,7 @@ function saveReplayToken(runId: string, token: string): void {
 }
 
 function replayTokenFor(runId: string): string {
-  const existing = loadReplayTokens()[runId];
+  const existing = replayTokens.get(runId) ?? loadReplayTokens()[runId];
   if (isValidReplayToken(existing)) return existing;
   const token = randomToken();
   saveReplayToken(runId, token);
@@ -347,8 +352,9 @@ const callSubmitFeedback =
   callable<{ uid: string; text: string; ctx: string }, SubmitFeedbackResult>('submitFeedback');
 const callFetchFeedbackReplies =
   callable<{ receipts: { id: string; token: string }[] }, FeedbackRepliesResult>('fetchFeedbackReplies');
+// verifyRun re-simulates like a score post, so it gets the same budget.
 const callVerifyRun =
-  callable<{ runId: string }, RunVerifyResult>('verifyRun');
+  callable<{ runId: string }, RunVerifyResult>('verifyRun', SCORE_CALL_TIMEOUT_MS);
 // deleteMyData runs with a 300 s function timeout; wait past it.
 const DELETE_CALL_TIMEOUT_MS = 310_000;
 const callDeleteMyData =
@@ -378,7 +384,7 @@ export async function deleteMyServerData(): Promise<boolean> {
 
 export async function verifyRun(runId: string): Promise<RunVerifyResult> {
   if (!isValidRunId(runId)) return { runId, verdict: 'unverifiable', reason: 'invalid run id' };
-  const res = await withTimeout(callVerifyRun({ runId }), 60_000);
+  const res = await withTimeout(callVerifyRun({ runId }), SCORE_CALL_TIMEOUT_MS);
   const normalized = normalizeVerify(res.data, runId);
   return normalized ?? { runId, verdict: 'unverifiable', reason: 'verifyRun returned an invalid result' };
 }
@@ -406,6 +412,7 @@ export async function submitScore(board: string, entry: ScoreEntry): Promise<Sco
   if (!validBoard(board) || entry.daily) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
   if (!serverUid) return UNREACHABLE;
+  if (!canSubmitScore()) return NOT_ELIGIBLE; // the answer may have changed in another tab meanwhile
   const payload = scorePayload(entry, serverUid);
   return sendScore('Score', () => callSubmitScore({ board, entry: payload }), () => invalidateBoardCache(board));
 }
@@ -416,6 +423,7 @@ export async function submitDailyScore(dailyId: string, entry: ScoreEntry): Prom
   if (!validDailyBoard(board)) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
   if (!serverUid) return UNREACHABLE;
+  if (!canSubmitScore()) return NOT_ELIGIBLE; // the answer may have changed in another tab meanwhile
   const payload = scorePayload({ ...entry, freeplay: false, daily: board }, serverUid);
   return sendScore('Daily score', () => callSubmitDailyScore({ dailyId: board, entry: payload }), () => invalidateDailyBoardCache(board));
 }
@@ -426,6 +434,7 @@ export async function submitWeeklyScore(weeklyId: string, entry: ScoreEntry): Pr
   if (!validWeeklyBoard(board)) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
   if (!serverUid) return UNREACHABLE;
+  if (!canSubmitScore()) return NOT_ELIGIBLE; // the answer may have changed in another tab meanwhile
   const payload = scorePayload({ ...entry, freeplay: false, weekly: board }, serverUid);
   return sendScore('Weekly score', () => callSubmitWeeklyScore({ weeklyId: board, entry: payload }), () => invalidateRitualBoardCache('weekly', board));
 }
@@ -436,6 +445,7 @@ export async function submitGauntletScore(week: string, entry: ScoreEntry): Prom
   if (!validWeeklyBoard(board)) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
   if (!serverUid) return UNREACHABLE;
+  if (!canSubmitScore()) return NOT_ELIGIBLE; // the answer may have changed in another tab meanwhile
   const payload = scorePayload({ ...entry, freeplay: false, gauntlet: board }, serverUid);
   return sendScore('Gauntlet score', () => callSubmitGauntletScore({ week: board, entry: payload }), () => invalidateRitualBoardCache('gauntlet', board));
 }
@@ -448,6 +458,7 @@ export async function submitGauntletProtocolScore(week: string, entry: ScoreEntr
   if (!validWeeklyBoard(board) || cleanRunIds.length < 1 || cleanRunIds.length !== runIds.length) return NOT_ELIGIBLE;
   const serverUid = await ensureServerUid();
   if (!serverUid) return UNREACHABLE;
+  if (!canSubmitScore()) return NOT_ELIGIBLE; // the answer may have changed in another tab meanwhile
   const payload = scorePayload({ ...entry, freeplay: false, gauntlet: board, gauntletRunIds: cleanRunIds }, serverUid);
   return sendScore('Gauntlet Protocol score', () => callSubmitGauntletProtocolScore({ week: board, entry: payload, runIds: cleanRunIds }), () => invalidateRitualBoardCache('gauntlet', board));
 }
@@ -456,7 +467,7 @@ export async function submitGauntletProtocolScore(week: string, entry: ScoreEntr
 export async function submitFeedback(text: string, ctx: string): Promise<FeedbackReceipt | null> {
   if (!canSubmitScore()) return null;
   const serverUid = await ensureServerUid();
-  if (!serverUid) return null;
+  if (!serverUid || !canSubmitScore()) return null;
   try {
     const res = await withTimeout(callSubmitFeedback({
       uid: serverUid,
@@ -548,6 +559,7 @@ export function logTelemetry(e: TelemetryEvent): void {
       const serverUid = await ensureServerUid();
       if (!serverUid) return;
       const { fs, db } = await firestore();
+      if (!canWriteAnalytics()) return;
       await fs.addDoc(fs.collection(db, 'telemetry'), {
         uid: serverUid,
         ts: Date.now(),
@@ -582,7 +594,17 @@ function sameReplayDoc(existing: PublicRunDoc | null, run: PublicRunDoc): boolea
     && existing.createdAt === run.createdAt
     && existing.endedAt === run.endedAt
     && Number(existing.eventCount ?? -1) === Number(run.eventCount ?? -2)
-    && JSON.stringify(existing.manifest ?? null) === JSON.stringify(run.manifest ?? null);
+    && sameManifest(existing.manifest, run.manifest);
+}
+
+/** Field by field: Firestore returns a map with its keys sorted, not in the order sent. */
+function sameManifest(a: PublicRunDoc['manifest'] | undefined, b: PublicRunDoc['manifest'] | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return a.complete === b.complete
+    && a.actionHash === b.actionHash
+    && Array.isArray(a.chunkEventCounts)
+    && a.chunkEventCounts.length === b.chunkEventCounts.length
+    && a.chunkEventCounts.every((count, i) => count === b.chunkEventCounts[i]);
 }
 
 /** Live replay mirror: one chunk per wave boundary to replayStreams. Score verification
@@ -594,6 +616,7 @@ export async function streamRunReplayChunk(chunk: RunEventChunkDoc, build: strin
   const serverUid = await ensureServerUid();
   if (!serverUid) return false;
   const { fs, db } = await firestore();
+  if (!canWriteAnalytics()) return false;
   const now = Date.now();
   const expiresAt = ttlTimestamp(fs, REPLAY_STREAM_TTL_MS);
   const parentDoc = sanitizeFirestoreData({
@@ -665,6 +688,8 @@ export async function submitRunReplay(bundle: RunUploadBundle, runId = bundle.ru
     summary: run.summary,
   });
   const chunks = bundle.chunks.map((chunk) => sanitizeFirestoreData(chunk));
+  // Signing in and loading Firestore take time; the age answer may have changed meanwhile.
+  if (!canSubmitScore()) return { ok: false };
   try {
     // ONE atomic batch (single round-trip) instead of N parallel setDoc()s. Firing every chunk
     // write concurrently used to overrun Firestore's write stream ("resource-exhausted: Write
@@ -826,6 +851,7 @@ export async function submitRunAnalytics(doc: PrivateRunAnalyticsDoc): Promise<b
   if (!serverUid) return false;
   try {
     const { fs, db } = await firestore();
+    if (!canWriteAnalytics()) return false;
     await withTimeout(fs.setDoc(fs.doc(db, 'runAnalytics', doc.runId), { ...doc, uid: serverUid.slice(0, 40) }));
     return true;
   } catch (error) {
@@ -841,6 +867,7 @@ export async function submitRunCheckpoint(doc: RunCheckpointDoc): Promise<boolea
   if (!serverUid) return false;
   try {
     const { fs, db } = await firestore();
+    if (!canWriteAnalytics()) return false;
     const chunkId = `c${String(Math.max(0, Math.floor(doc.chunk))).padStart(6, '0')}`;
     await withTimeout(fs.setDoc(fs.doc(db, 'runCheckpoints', doc.runId, 'chunks', chunkId), {
       ...doc,

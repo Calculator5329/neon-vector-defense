@@ -3,6 +3,7 @@ import { boardIneligibility } from '../../functions/src/scoreRules';
 import { expectedStartingResources, reSimulateUploadBundle } from '../../src/game/reSimulate';
 import type { RunUploadBundle } from '../../src/game/runTelemetry';
 import { TOWERS } from '../../src/game/towers';
+import { GAUNTLET_PROTOCOL_START_CORES, gauntletProtocolDifficulty } from '../../src/game/gauntletProtocol';
 
 // Score posting against a server that re-plays the run before answering, one chained
 // desktop journey on the dev server (it drives the run through the dev-only
@@ -13,7 +14,11 @@ import { TOWERS } from '../../src/game/towers';
 // one in and opens no write stream, that posting still signs them in and sends the
 // score, that a slow answer shows VERIFYING and then the held message with no RETRY
 // (debrief and freeplay bank), that a network failure offers RETRY, and that leaving
-// while verifying raises no error and sends nothing twice. A second journey, on every
+// while verifying raises no error and sends nothing twice. It then presses on while
+// posts are under way: CONTINUE FREEPLAY during a debrief upload, the next wave during a
+// bank, RETRY SECTOR with a bank unsent or still running; checks the dossier's WATCH
+// link names the replay just posted, and that a lost Protocol leg offers RESTART
+// PROTOCOL, which starts a new run at leg 1. A second journey, on every
 // build flavor, plays one honest run with the balance bot and re-simulates in Node
 // each replay it posted, as the server would.
 
@@ -52,13 +57,22 @@ async function installNetwork(page: Page, answers: Answer[]) {
     const response = await route.fetch();
     // The stub records each posted replay, in order, with its bundle, and whether posting
     // was allowed. Setting window.__failNextReplay fails the next upload once.
-    const body = replaceBody(await response.text(), 'submitRunReplay', `{
+    // window.__holdReplay / __holdCheckpoint (promises) hold an upload or a bank's
+    // checkpoint write until the test resolves them; __replayWaiting and
+    // __checkpointWaiting count the calls held, __replaysDone the uploads answered.
+    const patched = replaceBody(await response.text(), 'submitRunReplay', `{
   const posted = window.__postedReplays ??= [];
   if (!canSubmitScore()) return { ok: false };
+  if (window.__holdReplay) { window.__replayWaiting = (window.__replayWaiting ?? 0) + 1; await window.__holdReplay; }
+  window.__replaysDone = (window.__replaysDone ?? 0) + 1;
   if (window.__failNextReplay) { window.__failNextReplay = false; return { ok: false }; }
   posted.push(bundle.run.runId);
   (window.__postedBundles ??= []).push(JSON.parse(JSON.stringify(bundle)));
   return { ok: true, runId: bundle.run.runId, replayToken: 'scoreverifyreplaytoken01' };
+}`);
+    const body = replaceBody(patched, 'submitRunCheckpoint', `{
+  if (window.__holdCheckpoint) { window.__checkpointWaiting = (window.__checkpointWaiting ?? 0) + 1; await window.__holdCheckpoint; }
+  return false;
 }`);
     await route.fulfill({ response, body });
   });
@@ -114,7 +128,7 @@ test('a slow or held score verify never offers a pointless RETRY', async ({ page
   test.skip(process.env.PLAYWRIGHT_PREVIEW === '1', 'drives the run through the dev-only window.game');
   test.skip(process.env.VITE_PORTAL === 'crazygames' || process.env.VITE_PORTAL === 'poki', 'hosted build only');
   test.skip(test.info().project.name.includes('mobile'), 'one desktop journey covers the submit states');
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -126,6 +140,7 @@ test('a slow or held score verify never offers a pointless RETRY', async ({ page
     { delayMs: SLOW_MS, result: { accepted: false, reason: 'replay-divergent', claimed, held: true } },
     'network-failure',
     { delayMs: SLOW_MS, result: { accepted: true, claimed, accepted_values: claimed } },
+    ACCEPTED, 'network-failure', ACCEPTED, ACCEPTED,
   ]);
 
   // An opted-out adult plays a wave: no sign-in, no Firestore write stream.
@@ -185,8 +200,181 @@ test('a slow or held score verify never offers a pointless RETRY', async ({ page
   await expect(page.getByTestId('menu.deploy.launch')).toBeVisible();
   await page.waitForTimeout(SLOW_MS + 1_000);
   expect.soft(seen.scoreCalls, 'leaving while verifying sends nothing twice').toHaveLength(4);
+  await pressOnWhilePosting(page, seen);
   expect(pageErrors, 'no page errors').toEqual([]);
 });
+
+type Seen = Awaited<ReturnType<typeof installNetwork>>;
+type ScoreBody = { data: { board?: string; entry: { freeplay: boolean; wave: number; runId: string } } };
+type ProtocolLeg = { leg: number; gauntletRunId: string; startingCredits: number; startingCores: number; relicIds: string[]; previousRunId?: string };
+const lastBody = (seen: Seen) => seen.scoreBodies.at(-1) as ScoreBody;
+const lastBundle = (page: Page) => page.evaluate(() => (window as unknown as { __postedBundles?: RunUploadBundle[] }).__postedBundles?.at(-1) ?? null);
+/** What the test reads off the page's live game. */
+const live = (page: Page) => page.evaluate(() => {
+  const game = (window as unknown as { game: any }).game;
+  return {
+    runId: game.runId as string,
+    wave: game.wave as number,
+    lastCheckpointWave: game.freeplayState.lastCheckpointWave as number,
+    protocol: (game.gauntletProtocol ?? null) as ProtocolLeg | null,
+  };
+});
+type Counter = '__replayWaiting' | '__checkpointWaiting' | '__replaysDone';
+const counter = (page: Page, name: Counter) =>
+  page.evaluate((key) => (window as unknown as Record<string, number | undefined>)[key] ?? 0, name);
+type Hold = '__holdReplay' | '__holdCheckpoint';
+const hold = (page: Page, name: Hold) => page.evaluate((key) => {
+  const w = window as unknown as Record<string, unknown>;
+  w[key] = new Promise<void>((resolve) => { w[`${key}Release`] = resolve; });
+}, name);
+const release = (page: Page, name: Hold) => page.evaluate((key) => {
+  const w = window as unknown as Record<string, unknown>;
+  const resolve = w[`${key}Release`] as () => void;
+  w[key] = null;
+  resolve();
+}, name);
+const RETRY_SECTOR = 'game.result.action--retry-sector';
+
+async function loseRun(page: Page) {
+  await page.evaluate(() => {
+    const game = (window as unknown as { game: any }).game;
+    game.paused = false;
+    game.phase = 'gameover';
+    game.lives = 0;
+    game.finishRun(false, 'gameover');
+  });
+  await expect(page.getByRole('heading', { name: 'GRID OFFLINE' })).toBeVisible();
+}
+
+/** From the debrief, into freeplay with a bank open at the current wave. */
+async function bankReady(page: Page) {
+  await page.getByTestId('game.result.action-continue-freeplay').click();
+  const relic = page.locator('[data-testid^="game.freeplay-relic.select-"]').first();
+  if (await relic.isVisible({ timeout: 2_000 }).catch(() => false)) await relic.click();
+  await page.evaluate(() => { (window as unknown as { game: any }).game.freeplayState.lastCheckpointWave = 0; });
+  const bank = page.getByTestId('game.freeplay.bank');
+  await expect(bank).toBeEnabled();
+  return bank;
+}
+
+/** The player keeps playing while posts are on their way; each post still sends the
+ *  run, wave and board it was pressed for, and a late answer stays with its own game.
+ *  Uses four more score answers: accepted, a network failure, accepted, accepted. */
+async function pressOnWhilePosting(page: Page, seen: Seen) {
+  // The dossier card's WATCH line, as drawn.
+  await page.evaluate(() => {
+    const w = window as unknown as { __watchText?: string[] };
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text: string, x: number, y: number, maxWidth?: number) {
+      if (String(text).includes('WATCH')) (w.__watchText ??= []).push(String(text));
+      return maxWidth === undefined ? fillText.call(this, text, x, y) : fillText.call(this, text, x, y, maxWidth);
+    };
+  });
+  const submit = page.getByTestId('game.debrief.submit-score');
+
+  // CONTINUE FREEPLAY while the campaign win uploads: the win still posts as a campaign run.
+  await startRun(page);
+  await finishAsVictory(page);
+  const first = (await live(page)).runId;
+  await hold(page, '__holdReplay');
+  await submit.click();
+  await expect.poll(() => counter(page, '__replayWaiting')).toBe(1);
+  const bank = await bankReady(page);
+  await release(page, '__holdReplay');
+  await expect.poll(() => seen.scoreCalls.length).toBe(5);
+  expect.soft(lastBody(seen).data.board, 'posted to the campaign board').not.toMatch(/_fp$/);
+  expect.soft(lastBody(seen).data.entry.freeplay, 'the campaign win is not claimed as freeplay').toBe(false);
+
+  // The next wave starts while a bank writes its checkpoint: the bank is the wave pressed.
+  const bankedWave = (await live(page)).wave;
+  await hold(page, '__holdCheckpoint');
+  await bank.click();
+  await expect.poll(() => counter(page, '__checkpointWaiting')).toBe(1);
+  await page.evaluate(() => {
+    const game = (window as unknown as { game: any }).game;
+    game.startWave();
+    for (let i = 0; i < 20; i++) game.update(0.05);
+  });
+  await release(page, '__holdCheckpoint');
+  await expect.poll(() => seen.scoreCalls.length).toBe(6);
+  expect.soft(lastBody(seen).data.entry.wave, 'the claim is the banked wave').toBe(bankedWave);
+  expect.soft((await lastBundle(page))?.run.summary.wave, 'the replay ends at the banked wave').toBe(bankedWave);
+  // That bank could not reach the server, so it waits unsent for RETRY BANK.
+
+  // The run's third post, from the debrief: the dossier's WATCH link names that replay.
+  await loseRun(page);
+  await submit.click();
+  await expect(page.getByText('Score uploaded. Current board snapshot:')).toBeVisible({ timeout: 15_000 });
+  expect.soft((await lastBundle(page))?.run.runId).toBe(`${first}-3`);
+  await page.getByTestId('ui.dossier-share.copy-card').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __watchText?: string[] }).__watchText?.at(-1) ?? ''))
+    .toMatch(/WATCH/);
+  expect.soft(await page.evaluate(() => (window as unknown as { __watchText?: string[] }).__watchText?.at(-1)), 'the card links the replay posted')
+    .toContain(`?run=${first}-3`);
+
+  // RETRY SECTOR: the next game's bank at that wave posts its own run, not the unsent one.
+  await page.getByTestId(RETRY_SECTOR).click();
+  const second = (await live(page)).runId;
+  await finishAsVictory(page);
+  const secondBank = await bankReady(page);
+  await page.evaluate((wave) => { (window as unknown as { game: any }).game.wave = wave; }, bankedWave);
+  await secondBank.click();
+  await expect.poll(() => seen.scoreCalls.length).toBe(8);
+  expect.soft((await lastBundle(page))?.run.runId, 'the bank posts this game').toBe(second);
+
+  // A bank still uploading when the player retries: its late failure leaves the new game alone.
+  await loseRun(page);
+  await page.getByTestId(RETRY_SECTOR).click();
+  await finishAsVictory(page);
+  const thirdBank = await bankReady(page);
+  await hold(page, '__holdReplay');
+  await thirdBank.click();
+  await expect.poll(() => counter(page, '__replayWaiting')).toBe(2);
+  await loseRun(page);
+  await page.getByTestId(RETRY_SECTOR).click();
+  await finishAsVictory(page);
+  const fourthBank = await bankReady(page);
+  const fourthCheckpoint = (await live(page)).lastCheckpointWave;
+  const done = await counter(page, '__replaysDone');
+  await page.evaluate(() => { (window as unknown as { __failNextReplay?: boolean }).__failNextReplay = true; });
+  await release(page, '__holdReplay');
+  await expect.poll(() => counter(page, '__replaysDone')).toBe(done + 1);
+  await page.waitForTimeout(500);
+  await expect.soft(fourthBank, 'the old bank does not take over this one').toHaveText(/^BANK /);
+  await expect.soft(page.getByText('Could not reach the leaderboard server.')).toHaveCount(0);
+  expect.soft((await live(page)).lastCheckpointWave).toBe(fourthCheckpoint);
+  expect.soft(seen.scoreCalls, 'the failed upload sent no score').toHaveLength(8);
+
+  // A lost Protocol leg ends that run: it can be posted, or the Protocol restarts at leg 1.
+  await loseRun(page);
+  await page.getByTestId('game.result.action-main-menu').click();
+  await page.getByTestId('menu.dock.tab-challenges').click();
+  await page.getByTestId('menu.weekly-ops.gauntlet-protocol').click();
+  await page.getByTestId('menu.deploy.launch').click();
+  const protocol = async () => (await live(page)).protocol;
+  await expect.poll(async () => (await protocol())?.leg).toBe(1);
+  const ack = page.getByRole('button', { name: /ACKNOWLEDGE/ });
+  if (await ack.isVisible({ timeout: 3_000 }).catch(() => false)) await ack.click();
+  const firstRun = (await protocol())?.gauntletRunId;
+  await winGauntletLeg(page);
+  await page.getByRole('button', { name: 'DRAFT RELIC' }).click();
+  await page.locator('[data-testid^="game.gauntlet-relic.select-"]').first().click();
+  await expect.poll(async () => (await protocol())?.leg).toBe(2);
+  if (await ack.isVisible({ timeout: 3_000 }).catch(() => false)) await ack.click();
+  await loseRun(page);
+  await expect.soft(submit, 'the lost run can be posted as it stands').toBeVisible();
+  await expect.soft(page.getByTestId(RETRY_SECTOR)).toHaveCount(0);
+  await page.getByTestId('game.result.action-restart-protocol').click();
+  await expect.poll(async () => (await protocol())?.leg).toBe(1);
+  const restarted = await protocol();
+  expect.soft(restarted).toMatchObject({
+    startingCredits: gauntletProtocolDifficulty(1).cash,
+    startingCores: GAUNTLET_PROTOCOL_START_CORES,
+    relicIds: [],
+  });
+  expect.soft(restarted?.gauntletRunId, 'a new Protocol run').not.toBe(firstRun);
+  expect.soft(restarted?.previousRunId).toBeUndefined();
+}
 
 const ACCEPTED: Answer = { delayMs: 200, result: { accepted: true, claimed, accepted_values: claimed } };
 const PROGRESS = { archive: [], best: {}, totalWaves: 0, runs: 2, victories: 1, kills: 0, blueprints: {}, history: [], playerName: '', clearedMaps: [], tut: true, cloakTip: true, veteranIntroSeen: true };

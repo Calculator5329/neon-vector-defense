@@ -88,34 +88,64 @@ function load(): MetaState {
 let cache = load();
 // A failed write leaves the in-memory state ahead of the save, so reload() keeps it.
 let saveFailed = false;
-function save() {
-  if (DEMO_MODE) return;
+/** Write the state; false when this browser could not store it. Demo mode never saves. */
+function save(): boolean {
+  if (DEMO_MODE) return true;
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(META_KEY, JSON.stringify(cache));
     saveFailed = false;
   } catch { saveFailed = true; /* full or blocked — non-fatal */ }
+  return !saveFailed;
 }
 /** Adopt the save as another tab may have left it. Unreadable storage, a failed earlier
- *  write and demo mode (which never saves) keep the in-memory state. */
+ *  write and demo mode (which never saves) keep the in-memory state. A save that is gone
+ *  was erased: this tab starts from nothing too and does not seed the rank again from
+ *  its own copy of the old progress. */
 function reload() {
   if (DEMO_MODE || saveFailed) return;
   try {
     if (typeof localStorage === 'undefined') return;
     const raw = localStorage.getItem(META_KEY);
-    cache = raw ? dropRetiredCosmetics({ ...fresh(), ...JSON.parse(raw) }) : fresh();
+    cache = raw ? dropRetiredCosmetics({ ...fresh(), ...JSON.parse(raw) }) : { ...fresh(), seeded: cache.seeded };
   } catch { /* unreadable — keep the in-memory state */ }
+}
+/** Every change goes through here, so a write never puts back what another tab changed:
+ *  re-read the save, apply the change, write it. */
+function update<T>(change: (state: MetaState) => T): T {
+  reload();
+  const result = change(cache);
+  save();
+  return result;
+}
+
+// The Operations tab shows what another tab saved, or that it erased the save.
+const listeners = new Set<() => void>();
+/** Hear about changes another tab made to the save. Returns an unsubscribe function. */
+export function onMetaChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (event) => {
+    const key = (event as StorageEvent).key;
+    if (key !== META_KEY && key !== null) return;
+    reload();
+    for (const fn of [...listeners]) fn();
+  });
 }
 
 // One-time seed so existing players don't start at rank 1. Reads lifetime counters once;
 // afterwards XP only accrues from per-run creditRun (no double counting).
-function ensureSeeded() {
-  if (cache.seeded) return;
+function seed(state: MetaState) {
+  if (state.seeded) return;
   const r = progress.record;
   // SUBLINEAR in kills (sqrt) so a veteran's millions of lifetime hulls can't explode XP into
   // an absurd rank. Lands a hardcore ~10M-kill/1500-wave player near Ascendant, with headroom.
-  cache.xp = Math.round(progress.totalWaves * 5 + Math.sqrt(Math.max(0, r.kills)) * 5 + r.victories * 150);
-  cache.seeded = true;
-  save();
+  state.xp = Math.round(progress.totalWaves * 5 + Math.sqrt(Math.max(0, r.kills)) * 5 + r.victories * 150);
+  state.seeded = true;
+}
+function ensureSeeded() {
+  if (!cache.seeded) update(seed);
 }
 
 // ---- rank curve ----
@@ -160,6 +190,7 @@ export interface RunRewardInput {
   yakkob?: boolean;
 }
 export interface RunMetaReward { xp: number; salvage: number; breakdown: { label: string; xp: number; salvage: number }[]; }
+export type CosmeticPurchase = 'owned' | 'short' | 'unsaved';
 
 const DIFF_MULT: Record<string, number> = { easy: 0.8, normal: 1, hard: 1.4, extinction: 1.8 };
 const EXTINCTION_CAPSTONE_PALETTE = 'palette-sunset';
@@ -284,10 +315,11 @@ export const meta = {
   get yakkobUnlocked(): boolean { return DEMO_MODE || cache.yakkobUnlocked; },
   /** Unlock THE YAKKOB (idempotent). Returns true only on the transition from locked → unlocked. */
   unlockYakkob(): boolean {
-    if (cache.yakkobUnlocked) return false;
-    cache.yakkobUnlocked = true;
-    save();
-    return true;
+    return update((state) => {
+      if (state.yakkobUnlocked) return false;
+      state.yakkobUnlocked = true;
+      return true;
+    });
   },
   get streak(): StreakInfo { return computeStreak(progress.sessionDays); },
 
@@ -303,40 +335,41 @@ export const meta = {
     ensureSeeded();
     const zero: RunMetaReward = { xp: 0, salvage: 0, breakdown: [] };
     if (DEMO_MODE) return zero;
-    if (runId && cache.creditedRuns.includes(runId)) return zero;
-    if (input.outcome === 'abandoned') return zero;
+    return update((state) => {
+      if (runId && state.creditedRuns.includes(runId)) return zero;
+      if (input.outcome === 'abandoned') return zero;
 
-    const reward = deriveRunReward(input);
-    const dailyId = input.dailyId && /^daily-\d{4}-\d{2}-\d{2}$/.test(input.dailyId) ? input.dailyId : '';
-    if (input.isDailyChallenge && dailyId && !cache.creditedDailies.includes(dailyId)) {
-      const dailyXp = 120;
-      const dailySalvage = 45;
-      reward.xp += dailyXp;
-      reward.salvage += dailySalvage;
-      reward.breakdown.push({ label: 'Daily Challenge complete', xp: dailyXp, salvage: dailySalvage });
-      cache.creditedDailies.push(dailyId);
-      if (cache.creditedDailies.length > 45) cache.creditedDailies = cache.creditedDailies.slice(-45);
-    }
-    if (input.yakkob) cache.bestYakkobWave = Math.max(cache.bestYakkobWave, Math.max(0, Math.floor(input.wave)));
-    else if (input.isDailyChallenge) cache.bestDailyWave = Math.max(cache.bestDailyWave, Math.max(0, Math.floor(input.wave)));
-    if (input.won && !input.freeplay && input.diffId === 'extinction' && !cache.cosmetics.includes(EXTINCTION_CAPSTONE_PALETTE)) {
-      cache.cosmetics.push(EXTINCTION_CAPSTONE_PALETTE);
-      reward.salvage += EXTINCTION_CAPSTONE_SALVAGE;
-      reward.breakdown.push({ label: 'Sunset Signal palette', xp: 0, salvage: EXTINCTION_CAPSTONE_SALVAGE });
-    }
-    cache.xp += reward.xp;
-    cache.salvage += reward.salvage;
-    cache.salvageLifetime += reward.salvage;
-    advanceQuests(input, extras, now);
+      const reward = deriveRunReward(input);
+      const dailyId = input.dailyId && /^daily-\d{4}-\d{2}-\d{2}$/.test(input.dailyId) ? input.dailyId : '';
+      if (input.isDailyChallenge && dailyId && !state.creditedDailies.includes(dailyId)) {
+        const dailyXp = 120;
+        const dailySalvage = 45;
+        reward.xp += dailyXp;
+        reward.salvage += dailySalvage;
+        reward.breakdown.push({ label: 'Daily Challenge complete', xp: dailyXp, salvage: dailySalvage });
+        state.creditedDailies.push(dailyId);
+        if (state.creditedDailies.length > 45) state.creditedDailies = state.creditedDailies.slice(-45);
+      }
+      if (input.yakkob) state.bestYakkobWave = Math.max(state.bestYakkobWave, Math.max(0, Math.floor(input.wave)));
+      else if (input.isDailyChallenge) state.bestDailyWave = Math.max(state.bestDailyWave, Math.max(0, Math.floor(input.wave)));
+      if (input.won && !input.freeplay && input.diffId === 'extinction' && !state.cosmetics.includes(EXTINCTION_CAPSTONE_PALETTE)) {
+        state.cosmetics.push(EXTINCTION_CAPSTONE_PALETTE);
+        reward.salvage += EXTINCTION_CAPSTONE_SALVAGE;
+        reward.breakdown.push({ label: 'Sunset Signal palette', xp: 0, salvage: EXTINCTION_CAPSTONE_SALVAGE });
+      }
+      state.xp += reward.xp;
+      state.salvage += reward.salvage;
+      state.salvageLifetime += reward.salvage;
+      advanceQuests(state, input, extras, now);
 
-    if (runId) {
-      cache.creditedRuns.push(runId);
-      if (cache.creditedRuns.length > CREDITED_CAP) cache.creditedRuns = cache.creditedRuns.slice(-CREDITED_CAP);
-    }
-    const s = computeStreak(progress.sessionDays, now);
-    if (s.current > cache.bestStreak) cache.bestStreak = s.current;
-    save();
-    return reward;
+      if (runId) {
+        state.creditedRuns.push(runId);
+        if (state.creditedRuns.length > CREDITED_CAP) state.creditedRuns = state.creditedRuns.slice(-CREDITED_CAP);
+      }
+      const s = computeStreak(progress.sessionDays, now);
+      if (s.current > state.bestStreak) state.bestStreak = s.current;
+      return reward;
+    });
   },
 
   /** How many operations are complete and waiting to be claimed (drives the nav-tab badge). */
@@ -359,43 +392,51 @@ export const meta = {
   claimQuest(id: string, now = new Date()): RunMetaReward | null {
     const q = operationsBoard(now).find((x) => x.id === id);
     if (!q) return null;
-    if (cache.questClaimed.includes(id)) return null;
-    if (progressFor(q) < q.target) return null;
-    cache.questClaimed.push(id);
-    cache.xp += q.rewardXp;
-    cache.salvage += q.rewardSalvage;
-    cache.salvageLifetime += q.rewardSalvage;
-    save();
-    return { xp: q.rewardXp, salvage: q.rewardSalvage, breakdown: [{ label: q.title, xp: q.rewardXp, salvage: q.rewardSalvage }] };
+    return update((state) => {
+      if (state.questClaimed.includes(id)) return null;
+      if ((state.questProgress[q.id] ?? 0) < q.target) return null;
+      state.questClaimed.push(id);
+      state.xp += q.rewardXp;
+      state.salvage += q.rewardSalvage;
+      state.salvageLifetime += q.rewardSalvage;
+      return { xp: q.rewardXp, salvage: q.rewardSalvage, breakdown: [{ label: q.title, xp: q.rewardXp, salvage: q.rewardSalvage }] };
+    });
   },
 
-  markComebackSeen(dayKey: string) { cache.comebackSeenFor = dayKey; save(); },
+  markComebackSeen(dayKey: string) { update((state) => { state.comebackSeenFor = dayKey; }); },
   get comebackSeenFor(): string { return cache.comebackSeenFor; },
 
   /** Owned when bought in this browser or granted to the signed-in player on the server. */
   owns(id: string): boolean { return cache.cosmetics.includes(id) || ownsEntitlement(id); },
   /** Buy a cosmetic with the Salvage earned in this browser: no sign-in, no network. Re-reads
    *  the save first so another tab's spend counts, and charges at most once per id (a second
-   *  call, such as a double click, finds it owned). Returns whether the id is owned after. */
-  buyCosmetic(id: string, cost: number): boolean {
-    reload();
-    if (this.owns(id)) return true;
+   *  call, such as a double click, finds it owned). 'owned' when the id is owned after,
+   *  'short' when the Salvage does not cover it, 'unsaved' when this browser could not
+   *  store the purchase, which is then undone. */
+  buyCosmetic(id: string, cost: number): CosmeticPurchase {
     const price = Math.max(0, Math.floor(cost));
-    if (!Number.isFinite(price) || cache.salvage < price) return false;
-    cache.salvage -= price;
-    cache.cosmetics.push(id);
-    save();
-    return true;
+    const result = update((state) => {
+      if (state.cosmetics.includes(id) || ownsEntitlement(id)) return 'owned';
+      if (!Number.isFinite(price) || state.salvage < price) return 'short';
+      state.salvage -= price;
+      state.cosmetics.push(id);
+      return 'bought';
+    });
+    if (result !== 'bought') return result;
+    if (!saveFailed) return 'owned';
+    cache.salvage += price;
+    cache.cosmetics = cache.cosmetics.filter((owned) => owned !== id);
+    return 'unsaved';
   },
-  equip(slot: string, id: string) { cache.cosmeticEquipped[slot] = id; save(); },
+  equip(slot: string, id: string) { update((state) => { state.cosmeticEquipped[slot] = id; }); },
   get equippedPalette(): string { return cache.cosmeticEquipped['accent'] ?? 'standard'; },
   get equippedMapTheme(): string { return cache.cosmeticEquipped['map-theme'] ?? 'standard'; },
 
-  reset() { cache = fresh(); save(); },
+  reset() { update((state) => { Object.assign(state, fresh()); }); },
 };
 
 // advance quest counters from a finished run (called inside creditRun, after idempotency check)
-function advanceQuests(input: RunRewardInput, extras: QuestRunExtras, now: Date) {
+function advanceQuests(state: MetaState, input: RunRewardInput, extras: QuestRunExtras, now: Date) {
   const board = operationsBoard(now);
   const contrib: Record<QuestMetric, number> = {
     wavesCleared: input.wave,
@@ -411,7 +452,7 @@ function advanceQuests(input: RunRewardInput, extras: QuestRunExtras, now: Date)
     if (q.scope?.freeplay != null && q.scope.freeplay !== input.freeplay) continue;
     const m = METRICS[q.metric];
     const v = contrib[q.metric];
-    const prev = cache.questProgress[q.id] ?? 0;
-    cache.questProgress[q.id] = m.max ? Math.max(prev, v) : prev + v;
+    const prev = state.questProgress[q.id] ?? 0;
+    state.questProgress[q.id] = m.max ? Math.max(prev, v) : prev + v;
   }
 }

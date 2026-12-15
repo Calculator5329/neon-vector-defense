@@ -1,18 +1,16 @@
 import { appUrl } from '../appUrl';
 // Mission Dossier — a 1200×630 shareable "result card" rendered from a finished run.
-// Both a live finished Game and a fetched PublicRunDoc converge on one DossierInput so
-// the card looks identical from the run-end overlay and from a ?run= deep link.
+// Built from a PublicRunDoc: the replay a debrief just posted, or one fetched for a ?run=
+// deep link, so the card and its WATCH link name that replay in both places.
 // Pure canvas, no RNG (stable output), no live-Game/scene-renderer dependency.
 
 import { TOWER_MAP } from './towers';
 import { ALL_MAPS } from './maps';
 import { shownCallsign, shownDifficultyName, shownMapName } from './callsignDisplay';
 import { drawTowerBody } from './render';
-import { TELEMETRY_BUILD } from './leaderboard';
 import { meta } from './meta';
 import { paletteById } from './palette';
 import { displayedMapTheme } from './mapThemes';
-import type { Game } from './engine';
 import type { PublicRunDoc, RunOutcome } from './runTelemetry';
 import type { TowerDef } from './types';
 
@@ -80,12 +78,6 @@ export function buildDossierInputFromRun(run: PublicRunDoc): DossierInput {
     cashEarned: s.cashEarned, coresLeft: s.coresLeft, durationS: s.durationS,
     topTowers, placements, runId: run.runId,
   };
-}
-
-export function buildDossierInputFromGame(game: Game, callsign: string): DossierInput {
-  const input = buildDossierInputFromRun(game.buildRunUploadBundle(callsign, TELEMETRY_BUILD).run);
-  input.daily = game.freeplay ? Boolean(game.freeplayMeta().daily) : false;
-  return input;
 }
 
 function fmtDur(s: number): string {

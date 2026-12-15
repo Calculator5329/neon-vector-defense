@@ -1,9 +1,9 @@
 import { appUrl } from './appUrl';
-import { useRef, useState } from 'react';
-import { meta, rankBandKey, type QuestWithProgress, type RunMetaReward } from './game/meta';
+import { useEffect, useRef, useState } from 'react';
+import { meta, onMetaChange, rankBandKey, type QuestWithProgress, type RunMetaReward } from './game/meta';
 import { PALETTES, applyAccent } from './game/palette';
 import { sfx } from './game/sound';
-import MapThemePicker from './ui/MapThemePicker';
+import MapThemePicker, { COULD_NOT_SAVE } from './ui/MapThemePicker';
 
 // Third menu tab: Warden Rank + Salvage wallet + Watch Streak + the daily/weekly
 // Operations Board. All reads come from the `meta` singleton (localStorage); claiming a
@@ -21,6 +21,8 @@ export default function OperationsBoard({ onClaimed }: { onClaimed?: () => void 
     statusTimer.current = window.setTimeout(() => setStatus(null), 4200);
   };
   const rerender = () => force((n) => n + 1);
+  // what another tab claimed, bought, equipped or erased shows here too
+  useEffect(() => onMetaChange(() => { applyAccent(); force((n) => n + 1); }), []);
   const showReward = (xp: number, salvage: number) => setFlash((f) => ({ xp, salvage, n: (f?.n ?? 0) + 1 }));
   // shared success epilogue for claim() and claimAll()
   const grant = (r: RunMetaReward, text: string) => {
@@ -107,17 +109,18 @@ export default function OperationsBoard({ onClaimed }: { onClaimed?: () => void 
                 title={paletteLabel}
                 aria-label={paletteLabel}
                 onClick={() => {
+                  const bought = owned ? null : meta.buyCosmetic(`palette-${p.id}`, p.cost);
                   if (owned) {
                     meta.equip('accent', p.id);
                     applyAccent();
                     sfx.click();
-                  } else if (meta.buyCosmetic(`palette-${p.id}`, p.cost)) {
+                  } else if (bought === 'owned') {
                     meta.equip('accent', p.id);
                     applyAccent();
                     pushStatus({ kind: 'ok', text: `${p.name} palette purchased and equipped.` });
                     sfx.upgrade();
                   } else {
-                    pushStatus({ kind: 'err', text: `Not enough Salvage for ${p.name}.` });
+                    pushStatus({ kind: 'err', text: bought === 'unsaved' ? COULD_NOT_SAVE : `Not enough Salvage for ${p.name}.` });
                     sfx.error();
                   }
                   rerender();
