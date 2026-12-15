@@ -39,8 +39,7 @@ media, network requests and billing steps.
   before the age gate is answered. Portal SDK events remain enabled. What
   each request carries: [data statement](../store/data.md).
 - Default Firebase Hosting CSP does not include portal origins.
-- Portal builds inject a CSP meta tag with only the active portal SDK origins
-  added to the app's existing runtime dependencies.
+- Portal builds ship no meta CSP; the portal's frame and policy govern external loads.
 - Poki blocks outbound calls by default. Request approval for Firebase
   leaderboards, replay data, anonymous auth and game configuration.
 

@@ -92,7 +92,7 @@ export default function PrivacyView() {
   return (
     <div className="privacy-root">
       <div className="privacy-box">
-        <button className="privacy-back" data-testid="privacy.page.back" onClick={() => { location.href = appUrl(); }}>← BACK TO GAME</button>
+        <button className="privacy-back" data-testid="privacy.page.back" onClick={() => { location.href = appUrl('?view='); }}>← BACK TO GAME</button>
         <h1 className="privacy-title">PRIVACY POLICY</h1>
         <p className="privacy-meta">Lantern 7 · last updated 2026 · {IS_PORTAL_BUILD ? 'Portal players' : 'US players'}</p>
 

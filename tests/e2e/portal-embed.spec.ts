@@ -131,14 +131,18 @@ for (const portal of PORTALS) {
   });
 }
 
-test('poki privacy back button returns with the portal query', async ({ page }) => {
-  // Needs PrivacyView's back button to call appUrl('?view=') instead of appUrl().
-  test.fail(true, 'PrivacyView back button still navigates to the bare app directory');
+test('poki privacy back button and replay exit return with the portal query', async ({ page }) => {
   const frame = await embed(page, 'poki');
   await frame.getByTestId('app.age-gate.privacy-link').click();
   await frame.getByTestId('privacy.page.back').click();
   await expect(frame.getByTestId('app.age-gate.birth-month')).toBeVisible();
   expectPortalQuery(frame.url(), null);
+  // Firestore is unreachable, so the replay viewer lands on its unavailable state.
+  await frame.goto(`${frame.url()}&run=r_portalembed01`);
+  await frame.getByTestId('replay.viewer.return').click({ timeout: 20_000 });
+  await expect(frame.getByTestId('app.age-gate.birth-month')).toBeVisible();
+  expectPortalQuery(frame.url(), null);
+  expect(new URL(frame.url()).searchParams.has('run')).toBe(false);
 });
 
 test('poki music and audio context pause while the tab is hidden, without undoing a mute', async ({ page }) => {

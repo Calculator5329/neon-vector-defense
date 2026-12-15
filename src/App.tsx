@@ -79,7 +79,7 @@ export default function App() {
   if (isPrivacyRoute()) return <Suspense fallback={<RouteFallback label="LOADING PRIVACY" />}><PrivacyView /></Suspense>;
   // Public, read-only replay — writes nothing, so it bypasses the AgeGate like /privacy.
   const watchId = runIdFromUrl();
-  if (watchId) return <Suspense fallback={<RouteFallback label="LOADING REPLAY" />}><ReplayViewer runId={watchId} onExit={() => { location.href = appUrl(); }} /></Suspense>;
+  if (watchId) return <Suspense fallback={<RouteFallback label="LOADING REPLAY" />}><ReplayViewer runId={watchId} onExit={() => { location.href = appUrl('?run='); }} /></Suspense>;
   return <Gate />;
 }
 

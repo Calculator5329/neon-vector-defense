@@ -3,6 +3,15 @@
 Source-of-truth decisions for the current app. This file summarizes why the code
 is shaped the way it is; `architecture.md` and `tech_spec.md` cover the mechanics.
 
+## 2026-12-14 - Portal builds ship no meta CSP
+
+- Replaces the CSP part of "Portal SDKs live behind a build-time adapter"
+  (2026-07-02), which injected a meta CSP listing the active portal SDK origin.
+- The portal SDK loads ad code from hosts we cannot list, so any meta CSP we
+  ship blocks the portal's own ad stack. Portal builds now ship none; the
+  portal's frame and policy govern external loads. The Firebase Hosting build
+  keeps its header CSP.
+
 ## 2026-09-25 - Runs carry a cosmetic kill/leak timeline again
 
 - Partly reverses "Replay v3 stores player actions only" (2026-07-02): runs
