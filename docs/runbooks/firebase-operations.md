@@ -160,6 +160,21 @@ firebase deploy --only hosting,firestore:rules,functions
 
 Configured Firebase project: `neon-vector-defense-7`
 
+### Portal server fixes (2026-12-15): what to deploy, in order
+
+1. **Rules** (`firebase deploy --only firestore:rules`). Daily Challenge and
+   sector 13-16 replays upload again. A run's balance snapshot must now equal
+   the live `config/balance`, so a player who was mid-run when the balance doc
+   changed loses that replay upload. Such a run could never verify anyway.
+   Safe alone: the current Functions read nothing the new rules stop
+   accepting.
+2. **Functions** (`firebase deploy --only functions`). The score callables
+   accept the four new maps. Deployed without the rules, those runs still
+   fail at upload.
+
+Undo either step by redeploying the previous commit's file with the same
+command.
+
 GitHub Actions also includes manual production deploy workflows for
 `hosting-rules` and `functions`. Configure a protected `production` environment
 and a `FIREBASE_SERVICE_ACCOUNT` secret containing the service account JSON

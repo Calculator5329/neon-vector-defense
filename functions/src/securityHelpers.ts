@@ -1,6 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 const UID_RE = /^[A-Za-z0-9_-]{6,40}$/;
+
+/** Map ids the score callables accept. Must list every map in src/game/maps.ts
+ *  ALL_MAPS and match isValidMapId in firestore.rules (tests/functions guards both). */
+export const VALID_MAP_IDS: ReadonlySet<string> = new Set([
+  'orbital', 'carousel', 'reactor', 'splice', 'mobius', 'mirror',
+  'hyperlane', 'blackout', 'throat', 'foundry', 'umbral', 'cinder',
+  'crossfeed', 'needleglass', 'bastion', 'eventide',
+]);
 const FEEDBACK_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
 const FEEDBACK_TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/;
 

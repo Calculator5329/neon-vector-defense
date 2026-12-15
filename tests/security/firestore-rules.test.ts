@@ -883,3 +883,102 @@ describe('real recorder payload end-to-end (regression: prod submit rejected)', 
     await assertSucceeds(submitBatch.commit());
   });
 });
+
+describe('runs create stays inside the 1000-expression budget', () => {
+  // Every key the admin balance editor can publish, so the snapshot is as large as a
+  // legitimate config/balance can make it.
+  function fullBalanceDoc() {
+    const diff = { hpMult: 1, lateScale: 1, costMult: 1, cashMult: 1, livesMult: 1, earlyWaveCashMult: 1, earlyWaveCashStart: 1, earlyWaveCashEnd: 5 };
+    const enemy = { hpMult: 1, rewardMult: 1, speedMult: 1 };
+    const tower = { costMult: 1, damageMult: 1.1, rangeMult: 1, fireRateMult: 1, projectileSpeedMult: 1, splashMult: 1, slowMult: 1, burnMult: 1 };
+    const enemyIds = ['scout', 'raider', 'stinger', 'phantom', 'wraith', 'shade', 'prism', 'aegis', 'chrono', 'vortex', 'juggernaut', 'seraph', 'titan', 'leviathan', 'mirror', 'wisp', 'gorge', 'lampblack', 'umbra'];
+    const towerIds = ['pulse', 'tesla', 'cryo', 'rail', 'missile', 'drone', 'emp', 'cantor', 'prismarr', 'locust', 'requiem', 'watchfire', 'abyss', 'ember', 'anchor', 'sunspear', 'siphon', 'lure', 'flak', 'cinder', 'gauss'];
+    return {
+      version: 'rules-budget-full',
+      income: { killMult: 1, waveBonusMult: 1 },
+      global: { abilityCooldownMult: 1 },
+      diffs: { easy: diff, normal: diff, hard: diff, extinction: diff },
+      enemies: Object.fromEntries(enemyIds.map((id) => [id, enemy])),
+      towers: Object.fromEntries(towerIds.map((id) => [id, tower])),
+    };
+  }
+
+  /** A real recorded Daily Challenge defeat (Eventide Crown, sector 16), padded to every
+   *  size bound the runs rule allows: 100 chunks, a full root pack, 40 tower ids and the
+   *  live balance snapshot. Chunk payloads are never decoded by rules, so this is the
+   *  most expensive document an honest client can send. */
+  async function heaviestDailyRun(balance: Record<string, unknown>) {
+    const { Game } = await import('../../src/game/engine');
+    const { Bot } = await import('../../src/game/bot');
+    const { ALL_MAPS, DIFFICULTIES } = await import('../../src/game/maps');
+    const { dailyChallengeForDate } = await import('../../src/game/dailyChallenge');
+    const challenge = dailyChallengeForDate('2026-12-12');
+    const map = ALL_MAPS.find((m) => m.id === challenge.mapId);
+    const diff = DIFFICULTIES.find((d) => d.id === challenge.diffId);
+    if (!map || !diff) throw new Error('daily fixture map or difficulty missing');
+    const game = new Game(map, diff, { seed: 4242, lifetimeKills: 1_000_000 });
+    game.paused = false;
+    game.speed = 4;
+    game.autoNext = true;
+    game.startDailyChallenge(challenge);
+    let seed = 7;
+    const bot = new Bot(game, 'standard', () => ((seed = (seed * 16807) % 2147483647) / 2147483647));
+    game.startWave();
+    for (let i = 0; i < 200_000 && game.phase !== 'gameover' && game.phase !== 'victory'; i++) {
+      bot.act(game.time);
+      if (game.phase === 'build') game.startWave();
+      game.update(0.05);
+    }
+    const { run } = game.buildRunUploadBundle('DAILYMAX', 'rules-budget-test');
+    if (run.summary.outcome !== 'gameover' || !run.setup.daily || run.summary.daily !== challenge.id) {
+      throw new Error('fixture must be a recorded Daily Challenge defeat');
+    }
+    const towerIds = Array.from({ length: 40 }, (_, i) => `t${i}`);
+    return {
+      ...run,
+      replayTokenHash: 'a'.repeat(64),
+      chunkCount: 100,
+      eventCount: 650 + 100 * 650,
+      manifest: { ...run.manifest, chunkEventCounts: Array.from({ length: 100 }, () => 650) },
+      actions: { codec: 'r3', count: 650, towerIds, data: 'x'.repeat(200_000) },
+      setup: { ...run.setup, availableTowerIds: towerIds, balance, balanceVersion: String(balance.version) },
+    };
+  }
+
+  test('accepts the heaviest legitimate Daily Challenge replay', async () => {
+    const balance = fullBalanceDoc();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'config', 'balance'), balance);
+    });
+    const run = await heaviestDailyRun(balance);
+    await assertSucceeds(setDoc(doc(playerDb(), 'runs', run.runId), run));
+  });
+
+  test('binds balance and daily snapshots to their authoritative sources', async () => {
+    const balance = fullBalanceDoc();
+    const run = await heaviestDailyRun(balance);
+    // no live config/balance doc: a balance snapshot has nothing to match
+    await assertFails(setDoc(doc(playerDb(), 'runs', run.runId), run));
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'config', 'balance'), balance);
+    });
+    const forgedBalance = { ...balance, towers: { ...balance.towers, pulse: { damageMult: 4 } } };
+    await assertFails(setDoc(doc(playerDb(), 'runs', run.runId), { ...run, setup: { ...run.setup, balance: forgedBalance } }));
+    const otherDay = { ...run.setup.daily, id: 'daily-2026-12-13' };
+    await assertFails(setDoc(doc(playerDb(), 'runs', run.runId), { ...run, setup: { ...run.setup, daily: otherDay } }));
+    const { daily: _daily, ...campaignSummary } = run.summary;
+    await assertFails(setDoc(doc(playerDb(), 'runs', run.runId), { ...run, summary: campaignSummary }));
+  });
+
+  test('accepts replays on sectors 13-16', async () => {
+    for (const map of ['crossfeed', 'needleglass', 'bastion', 'eventide']) {
+      const id = `${runId}${map}`;
+      await assertSucceeds(setDoc(doc(playerDb(), 'runs', id), {
+        ...validRun,
+        runId: id,
+        summary: { ...validSummary, map },
+        setup: { ...validSetup, map },
+      }));
+    }
+  });
+});

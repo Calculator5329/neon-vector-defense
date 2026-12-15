@@ -2,6 +2,32 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: Daily Challenge and sector 13-16 replays pass the rules again
+
+Every Daily Challenge replay upload was denied by `firestore.rules`, so no
+Daily Challenge score could be submitted. The `runs` create rule validated
+every nested field of the daily snapshot and the balance snapshot, and a
+Daily run needed about 1,400 of Firestore's 1,000 evaluated expressions. A
+plain campaign run already used about 910. Replay length was not the cause:
+in the emulator a real 14-event Daily defeat failed, and a 100-chunk campaign
+replay sent in the client's own batch passed. Runs on Crossfeed Gate,
+Needleglass Run, Bastion Lattice and Eventide Crown were also rejected by both
+server allowlists (the 2026-08-13 drift).
+
+The rule now passes the doc once to `isValidPublicRunDoc` and uses
+equivalent cheaper checks (`toSet()` key equality, allowlists without
+redundant type checks). The balance snapshot must equal the live
+`config/balance` document, which is stricter than before and matches what
+the server already required. The daily snapshot is checked to the depth of
+the weekly one: exact keys, nested maps, bounded title and rules, and an id
+that must equal `summary.daily`. Its nested values were already compared
+byte-for-byte by `authenticateSetupSnapshots` before any re-simulation. The
+heaviest honest upload (a recorded Daily defeat on Eventide padded to every
+size bound, with a fully populated balance snapshot) now evaluates about 930
+expressions. The new rules test for it failed on master with the
+expression-limit error. Both map allowlists list all 16 maps, and a test
+checks them against `ALL_MAPS`.
+
 ## 2026-12-14: portal data pass
 
 Portal builds still contacted Firebase and wrote a Firebase IndexedDB store,

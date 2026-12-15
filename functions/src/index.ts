@@ -51,6 +51,7 @@ import {
   replayTokenHash,
   sanitizeFeedbackReceipts,
   validUid,
+  VALID_MAP_IDS,
   type RateLimitStore,
 } from './securityHelpers.js';
 
@@ -59,10 +60,7 @@ setGlobalOptions({ region: 'us-central1', maxInstances: 10 });
 
 const db: Firestore = getFirestore();
 
-const VALID_MAPS = new Set([
-  'orbital', 'carousel', 'reactor', 'splice', 'mobius', 'mirror',
-  'hyperlane', 'blackout', 'throat', 'foundry', 'umbral', 'cinder',
-]);
+const VALID_MAPS = VALID_MAP_IDS;
 const VALID_DIFFS = new Set(['easy', 'normal', 'hard', 'extinction']);
 
 const BOARD_RE = /^(?<map>[a-z]+)_(?<diff>[a-z]+)(?<fp>_fp)?$/;

@@ -360,6 +360,10 @@ flip to real entitlements when the Monetization MVP (priority #2) lands.
       to the Firestore rules allowlist and the Cloud Function allowlist, then deploy.
       Commands and undo: `~/projects/planning/owner-actions/deploy-drift-20260813.md`.
       Blocked on Ethan: the deploy is owner-only.
+      *2026-12-15: source half done on `lane/portal-server` (both allowlists, plus a
+      drift test against `ALL_MAPS`); the deploy order is in
+      `docs/runbooks/firebase-operations.md` under "Portal server fixes". The deploy
+      remains.*
 - [ ] <!-- workspace:id=work:0b2d10a1-316a-5b64-a8f9-12d1f0ecd639 --> **Custom-map format + local editor (foundation for UGC).** Schema-
   validated JSON (same shape as `MAPS[]` entries + version hash), a dev-mode
   editor screen for path/blocker painting, local-only play. Sharing/upload is

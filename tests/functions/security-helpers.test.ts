@@ -7,8 +7,11 @@ import {
   rateLimitOk,
   replayTokenHash,
   sanitizeFeedbackReceipts,
+  VALID_MAP_IDS,
   type RateLimitStore,
 } from '../../functions/src/securityHelpers.ts';
+import { readFileSync } from 'node:fs';
+import { ALL_MAPS } from '../../src/game/maps';
 
 describe('feedback receipt helpers', () => {
   test('hashes tokens deterministically without exposing the token', () => {
@@ -79,5 +82,17 @@ describe('rateLimitOk', () => {
         && error instanceof Error
         && error.message === 'rate-limit-unavailable',
     );
+  });
+});
+
+describe('server map allowlists', () => {
+  // Sectors 13-16 shipped in the client while both server allowlists still named 12
+  // maps, so every score on them was rejected (changelog 2026-08-13).
+  test('the callables and firestore.rules accept exactly the maps the game ships', () => {
+    const gameMaps = ALL_MAPS.map((map) => map.id).sort();
+    assert.deepEqual([...VALID_MAP_IDS].sort(), gameMaps);
+    const rules = readFileSync('firestore.rules', 'utf8');
+    const list = /function isValidMapId\(map\) \{\s*return map in \[([^\]]*)\]/.exec(rules)?.[1] ?? '';
+    assert.deepEqual([...list.matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort(), gameMaps);
   });
 });
