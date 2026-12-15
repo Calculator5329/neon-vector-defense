@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import { loadEntitlements, purchaseEntitlement, subscribeEntitlements } from '../game/entitlements';
 import { MAP_THEME_PACKS, ownsMapThemePack, type MapThemePack } from '../game/mapThemes';
 import { meta } from '../game/meta';
-import { canSubmitScore } from '../game/consent';
+import { asksAgeLater, canSubmitScore } from '../game/consent';
+import { askAgeToPost } from '../game/ageQuestion';
 
 export interface MapThemePickerProps { onChange?: (theme: MapThemePack) => void }
 
-/** Cosmetic picker intended for the sector/map selection surface. */
+/** Cosmetic picker intended for the sector/map selection surface. A purchase is a server
+ *  grant on an anonymous account, so in portal builds an unanswered player is asked the
+ *  age question first, and only 13 or older goes on to buy. */
 export function MapThemePicker({ onChange }: MapThemePickerProps) {
   const [equipped, setEquipped] = useState(meta.equippedMapTheme);
   const [purchasing, setPurchasing] = useState<string | null>(null);
@@ -22,6 +25,7 @@ export function MapThemePicker({ onChange }: MapThemePickerProps) {
     if (!owned) {
       setPurchasing(pack.id);
       try {
+        if (await askAgeToPost() !== 'post') return;
         const granted = await purchaseEntitlement(cosmeticId);
         meta.recordServerEntitlement(cosmeticId, granted.salvageBalance);
       } catch (error) {
@@ -41,9 +45,10 @@ export function MapThemePicker({ onChange }: MapThemePickerProps) {
       {MAP_THEME_PACKS.map((pack) => {
         const owned = ownsMapThemePack(pack);
         // purchases are server grants on an anonymous account, which safe mode never creates
-        const afford = meta.salvage >= pack.cost && canSubmitScore();
+        const mayBuy = canSubmitScore() || asksAgeLater();
+        const afford = meta.salvage >= pack.cost && mayBuy;
         const active = equipped === pack.id;
-        const label = owned ? `Equip ${pack.name} map theme` : afford ? `Buy ${pack.name} map theme for ${pack.cost} Salvage` : !canSubmitScore() ? `${pack.name} map theme is not available in safe mode` : `${pack.name} needs ${pack.cost - meta.salvage} more Salvage`;
+        const label = owned ? `Equip ${pack.name} map theme` : afford ? `Buy ${pack.name} map theme for ${pack.cost} Salvage` : !mayBuy ? `${pack.name} map theme is not available in safe mode` : `${pack.name} needs ${pack.cost - meta.salvage} more Salvage`;
         return (
           <button key={pack.id} type="button" aria-label={label} aria-pressed={active} disabled={purchasing !== null || (!owned && !afford)}
             onClick={() => void choose(pack)} data-testid={`ui.map-theme-picker.theme-${pack.id}`}

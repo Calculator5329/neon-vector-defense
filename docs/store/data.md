@@ -1,7 +1,7 @@
 # Lantern 7 portal build · data statement
 
 Applies to the CrazyGames and Poki builds (`npm run build:crazygames`,
-`npm run build:poki`) from 2026-12-14. The standard Firebase Hosting build
+`npm run build:poki`) from 2026-12-15. The standard Firebase Hosting build
 differs and is described by its own in-game policy. Copy the parts a portal
 form asks for. Measured with both built flavors in a local browser, top-level
 and inside a cross-origin iframe, with Firebase emulators in place of the live
@@ -19,22 +19,25 @@ project. Server-side storage below is read from the Cloud Functions code.
 * **Third parties?** Google Firebase (Firestore, Authentication, Cloud
   Functions), project `neon-vector-defense-7`, as the game's own backend.
   The portal SDK is loaded from the portal's host.
-* **Children?** The game asks for birth month and year first. Under 13: no
-  sign-in, no score posting, no game-requested ad breaks, nothing saved on the
-  game's servers.
+* **Children?** The game starts without asking. It asks for birth month and
+  year the first time a player would post: submitting a score, banking a
+  freeplay wave, finishing a Gauntlet Protocol leg or buying a map theme. Until
+  the player answers, and for a player under 13: no sign-in, no score posting,
+  nothing saved on the game's servers. Under 13 also gets no game-requested ad
+  breaks, and is never asked again.
 
 ## When data moves
 
 | When | Sent off the device | Stored on the device |
 | --- | --- | --- |
-| Page load, age question not yet answered | Nothing | Nothing |
-| Age question answered (any age) | Portal SDK script and its events (loading, gameplay start and stop). Firestore reads of game configuration, daily and weekly challenges | `nvd-consent-v1` (age band, birth month and year, opt-out flags), `nvd-progress-v1` (progress, settings, callsign, session-day counts for streaks), `nvd-meta-v2` (cosmetic rank and quests). Firebase's IndexedDB `firebase-heartbeat-database`: the date and Firebase's own SDK version string, no identifier |
+| Page load, before any age answer | Portal SDK script and its events (loading, gameplay start and stop). Firestore reads of game configuration (the balance snapshot scores are verified against), daily and weekly challenges | `nvd-progress-v1` (progress, settings, callsign, session-day counts for streaks), `nvd-meta-v2` (cosmetic rank and quests). Firebase's IndexedDB `firebase-heartbeat-database`: the date and Firebase's own SDK version string, no identifier |
+| Age question answered (any age), at the first post | Nothing | `nvd-consent-v1` (age band, birth month and year, opt-out flags) |
 | Leaderboard tab, replay viewer | Firestore reads of public leaderboard rows and public replays | Nothing new |
-| Playing a run | Nothing (portal SDK gameplay events only) | Progress at run end |
+| Playing a run | Nothing (portal SDK gameplay events, and ad break requests to the portal SDK except for a player under 13) | Progress at run end |
 | 13+ submits a score | Anonymous sign-up to Firebase Authentication. Public replay to `runs/{runId}`: callsign, map, difficulty, seed, recorded moves, outcome, durations and tower summary. Ownership index `replayOwners/{playerId}/runs/{runId}`: player ID, run ID, time, build. Score claim to the `submitScore` function: callsign, credits, kills, wave, client time, player ID, run ID, a one-time replay token, challenge ID | Firebase's IndexedDB `firebaseLocalStorageDb` (anonymous session), `nvd-server-uid-v1` (player ID), `nvd-replay-tokens-v1` (tokens for score retry, pruned after 60 days) |
 | 13+ buys a map theme with earned Salvage | Anonymous sign-up if not already signed in, then the `purchaseCosmeticEntitlement` function: theme ID and a random request ID | `nvd-entitlements-v1:{playerId}` (owned themes) |
 | Privacy screen, Download | Nothing | A JSON file of every `nvd-` key, saved by the browser |
-| Privacy screen, Delete | If the player was signed in, first the `deleteMyData` function (no arguments; the server erases the signed-in player's records, listed below), then one Firebase Authentication request while the session is signed out. If the function fails, nothing is erased and the player can try again or erase this browser only | Removes every `nvd-` key, then writes `nvd-consent-v1` back as unanswered so the age question returns. The anonymous session record is removed from `firebaseLocalStorageDb`; the heartbeat store stays |
+| Privacy screen, Delete | If the player was signed in, first the `deleteMyData` function (no arguments; the server erases the signed-in player's records, listed below), then one Firebase Authentication request while the session is signed out. If the function fails, nothing is erased and the player can try again or erase this browser only | Removes every `nvd-` key, then writes `nvd-consent-v1` back as unanswered so the age question is asked again at the next post. The anonymous session record is removed from `firebaseLocalStorageDb`; the heartbeat store stays |
 
 Every request goes to one of these hosts. Firebase receives the player's IP
 address and ordinary browser request headers with each request.

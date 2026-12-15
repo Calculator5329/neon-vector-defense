@@ -24,13 +24,13 @@ import Modal from './Modal';
 import { meta } from './game/meta';
 import type { GameMap, DifficultyDef } from './game/types';
 import { isAdmin } from './game/admin';
-import AgeGate from './AgeGate';
+import AgeGate, { AgeQuestionHost } from './AgeGate';
 import { PERF_PARAMS, PERF_MAP, DEMO_MODE, AI_HELP_ENABLED, isRunId } from './appShared';
 import { AIHelpWidget } from './widgets/AIHelpWidget';
 import { FeedbackWidget } from './widgets/FeedbackWidget';
 import { MainMenu } from './menu/MainMenu';
 import { GameScreen } from './game-ui/GameScreen';
-import { portal, SUPPORT_WIDGETS_ENABLED } from './game/portal';
+import { IS_PORTAL_BUILD, portal, SUPPORT_WIDGETS_ENABLED } from './game/portal';
 // Lazy: the 2,900-line dashboard + admin auth SDK are code-split off the player path,
 // loaded only on the /admin route. PrivacyView is lazy too (rare /privacy route).
 const AdminDashboard = lazy(() => import('./AdminDashboard'));
@@ -83,11 +83,13 @@ export default function App() {
   return <Gate />;
 }
 
-// Neutral age gate blocks first paint until answered (COPPA). perf/demo bypass it —
-// they never post player-attributed data, and the consent module defaults them to
-// the restricted tier anyway. A child component so the hook isn't conditional on ADMIN.
+// Hosted builds: the neutral age gate blocks first paint until answered (COPPA). perf/demo
+// bypass it — they never post player-attributed data, and the consent module defaults
+// them to the restricted tier anyway. Portal builds start unanswered on the restricted
+// path and ask at the first post (AgeQuestionHost). A child component so the hook
+// isn't conditional on ADMIN.
 function Gate() {
-  const bypassGate = PERF_MAP !== null || DEMO_MODE;
+  const bypassGate = PERF_MAP !== null || DEMO_MODE || IS_PORTAL_BUILD;
   const [gated, setGated] = useState(!bypassGate && needsAgeGate());
   if (gated) return <AgeGate onDone={() => setGated(false)} />;
   return <Main />;
@@ -258,6 +260,7 @@ function Main() {
       {comeback && screen === 'menu' && (
         <ComebackPrompt onClose={() => { meta.markComebackSeen(new Date().toISOString().slice(0, 10)); setComeback(false); sfx.click(); }} />
       )}
+      {IS_PORTAL_BUILD && <AgeQuestionHost />}
       {staleBuild && screen === 'menu' && (
         <div className="update-toast" role="status" aria-live="polite" data-testid="app.update-toast.root">
           <span>A new build of Lantern Seven is live.</span>
