@@ -3,7 +3,7 @@
   "predicateVersion": 4,
   "grammar": "area.component.element[.qualifier]",
   "generatedFrom": "src/**/*.{tsx,jsx} and journeys/manifest.json",
-  "sourceDigest": "sha256:6131a6dff7c5c0d808587b1744071f212b5cc7afa3d89968d5af0d505d660635",
+  "sourceDigest": "sha256:201ba24799a2fb12179279604a715b008ba6789e51f9fefc73579e92f7385430",
   "journeyCoverage": {
     "controlPath": 3,
     "urlPath": 1
@@ -714,7 +714,7 @@
     {
       "id": "admin.combat.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2682,
+      "line": 2701,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -725,7 +725,7 @@
     {
       "id": "admin.daily-ops.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 3304,
+      "line": 3323,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -736,7 +736,7 @@
     {
       "id": "admin.daily-override.arsenal",
       "file": "src/AdminDashboard.tsx",
-      "line": 3317,
+      "line": 3336,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -747,7 +747,7 @@
     {
       "id": "admin.daily-override.boon",
       "file": "src/AdminDashboard.tsx",
-      "line": 3329,
+      "line": 3348,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -758,7 +758,7 @@
     {
       "id": "admin.daily-override.clear",
       "file": "src/AdminDashboard.tsx",
-      "line": 3342,
+      "line": 3361,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -769,7 +769,7 @@
     {
       "id": "admin.daily-override.date",
       "file": "src/AdminDashboard.tsx",
-      "line": 3316,
+      "line": 3335,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -781,7 +781,7 @@
     {
       "id": "admin.daily-override.note",
       "file": "src/AdminDashboard.tsx",
-      "line": 3335,
+      "line": 3354,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -794,7 +794,7 @@
     {
       "id": "admin.daily-override.publish",
       "file": "src/AdminDashboard.tsx",
-      "line": 3341,
+      "line": 3360,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -805,7 +805,7 @@
     {
       "id": "admin.daily-override.twist",
       "file": "src/AdminDashboard.tsx",
-      "line": 3323,
+      "line": 3342,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -838,7 +838,7 @@
     {
       "id": "admin.explorer.build",
       "file": "src/AdminDashboard.tsx",
-      "line": 2570,
+      "line": 2589,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -849,7 +849,7 @@
     {
       "id": "admin.explorer.cohort",
       "file": "src/AdminDashboard.tsx",
-      "line": 2564,
+      "line": 2583,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -860,7 +860,7 @@
     {
       "id": "admin.explorer.domain",
       "file": "src/AdminDashboard.tsx",
-      "line": 2578,
+      "line": 2597,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -871,7 +871,7 @@
     {
       "id": "admin.explorer.export-csv",
       "file": "src/AdminDashboard.tsx",
-      "line": 2575,
+      "line": 2594,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -882,7 +882,7 @@
     {
       "id": "admin.explorer.metric",
       "file": "src/AdminDashboard.tsx",
-      "line": 2581,
+      "line": 2600,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -893,7 +893,7 @@
     {
       "id": "admin.explorer.mode",
       "file": "src/AdminDashboard.tsx",
-      "line": 2555,
+      "line": 2574,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -904,7 +904,7 @@
     {
       "id": "admin.explorer.outcome",
       "file": "src/AdminDashboard.tsx",
-      "line": 2558,
+      "line": 2577,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -915,7 +915,7 @@
     {
       "id": "admin.explorer.protocol",
       "file": "src/AdminDashboard.tsx",
-      "line": 2552,
+      "line": 2571,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -926,7 +926,7 @@
     {
       "id": "admin.explorer.range",
       "file": "src/AdminDashboard.tsx",
-      "line": 2546,
+      "line": 2565,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -937,7 +937,7 @@
     {
       "id": "admin.explorer.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2574,
+      "line": 2593,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -948,7 +948,7 @@
     {
       "id": "admin.explorer.schema",
       "file": "src/AdminDashboard.tsx",
-      "line": 2567,
+      "line": 2586,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -959,7 +959,7 @@
     {
       "id": "admin.explorer.sector",
       "file": "src/AdminDashboard.tsx",
-      "line": 2549,
+      "line": 2568,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -970,7 +970,7 @@
     {
       "id": "admin.explorer.uid-search",
       "file": "src/AdminDashboard.tsx",
-      "line": 2573,
+      "line": 2592,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -983,7 +983,7 @@
     {
       "id": "admin.explorer.wave-bucket",
       "file": "src/AdminDashboard.tsx",
-      "line": 2561,
+      "line": 2580,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -994,7 +994,7 @@
     {
       "id": "admin.freeplay.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 3135,
+      "line": 3154,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1005,7 +1005,7 @@
     {
       "id": "admin.gauntlet.callsign",
       "file": "src/AdminDashboard.tsx",
-      "line": 3472,
+      "line": 3491,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -1018,7 +1018,7 @@
     {
       "id": "admin.gauntlet.crown",
       "file": "src/AdminDashboard.tsx",
-      "line": 3467,
+      "line": 3486,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1029,7 +1029,7 @@
     {
       "id": "admin.gauntlet.kills",
       "file": "src/AdminDashboard.tsx",
-      "line": 3477,
+      "line": 3496,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -1041,7 +1041,7 @@
     {
       "id": "admin.gauntlet.map",
       "file": "src/AdminDashboard.tsx",
-      "line": 3473,
+      "line": 3492,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1052,7 +1052,7 @@
     {
       "id": "admin.gauntlet.protocol",
       "file": "src/AdminDashboard.tsx",
-      "line": 3474,
+      "line": 3493,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1063,7 +1063,7 @@
     {
       "id": "admin.gauntlet.publish",
       "file": "src/AdminDashboard.tsx",
-      "line": 3480,
+      "line": 3499,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1074,7 +1074,7 @@
     {
       "id": "admin.gauntlet.run-id",
       "file": "src/AdminDashboard.tsx",
-      "line": 3471,
+      "line": 3490,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -1087,7 +1087,7 @@
     {
       "id": "admin.gauntlet.seed",
       "file": "src/AdminDashboard.tsx",
-      "line": 3475,
+      "line": 3494,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -1099,7 +1099,7 @@
     {
       "id": "admin.gauntlet.wave",
       "file": "src/AdminDashboard.tsx",
-      "line": 3476,
+      "line": 3495,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -1111,7 +1111,7 @@
     {
       "id": "admin.gauntlet.week",
       "file": "src/AdminDashboard.tsx",
-      "line": 3470,
+      "line": 3489,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -1124,7 +1124,7 @@
     {
       "id": "admin.insights.build",
       "file": "src/AdminDashboard.tsx",
-      "line": 2241,
+      "line": 2260,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1135,7 +1135,7 @@
     {
       "id": "admin.insights.compare-build",
       "file": "src/AdminDashboard.tsx",
-      "line": 2244,
+      "line": 2263,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1146,7 +1146,7 @@
     {
       "id": "admin.insights.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2247,
+      "line": 2266,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1157,7 +1157,7 @@
     {
       "id": "admin.journey.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 3030,
+      "line": 3049,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1168,7 +1168,7 @@
     {
       "id": "admin.login.back-to-game",
       "file": "src/AdminDashboard.tsx",
-      "line": 3642,
+      "line": 3661,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1179,7 +1179,7 @@
     {
       "id": "admin.login.sign-in",
       "file": "src/AdminDashboard.tsx",
-      "line": 3638,
+      "line": 3657,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1190,7 +1190,7 @@
     {
       "id": "admin.login.sign-out",
       "file": "src/AdminDashboard.tsx",
-      "line": 3633,
+      "line": 3652,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1201,7 +1201,7 @@
     {
       "id": "admin.nav.tab-balance",
       "file": "src/AdminDashboard.tsx",
-      "line": 3841,
+      "line": 3860,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1212,7 +1212,7 @@
     {
       "id": "admin.nav.tab-combat",
       "file": "src/AdminDashboard.tsx",
-      "line": 3847,
+      "line": 3866,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1223,7 +1223,7 @@
     {
       "id": "admin.nav.tab-daily",
       "file": "src/AdminDashboard.tsx",
-      "line": 3838,
+      "line": 3857,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1234,7 +1234,7 @@
     {
       "id": "admin.nav.tab-explore",
       "file": "src/AdminDashboard.tsx",
-      "line": 3844,
+      "line": 3863,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1245,7 +1245,7 @@
     {
       "id": "admin.nav.tab-freeplay",
       "file": "src/AdminDashboard.tsx",
-      "line": 3849,
+      "line": 3868,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1256,7 +1256,7 @@
     {
       "id": "admin.nav.tab-inbox",
       "file": "src/AdminDashboard.tsx",
-      "line": 3836,
+      "line": 3855,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1267,7 +1267,7 @@
     {
       "id": "admin.nav.tab-insights",
       "file": "src/AdminDashboard.tsx",
-      "line": 3837,
+      "line": 3856,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1278,7 +1278,7 @@
     {
       "id": "admin.nav.tab-journey",
       "file": "src/AdminDashboard.tsx",
-      "line": 3846,
+      "line": 3865,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1289,7 +1289,7 @@
     {
       "id": "admin.nav.tab-overview",
       "file": "src/AdminDashboard.tsx",
-      "line": 3845,
+      "line": 3864,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1300,7 +1300,7 @@
     {
       "id": "admin.nav.tab-spotlight",
       "file": "src/AdminDashboard.tsx",
-      "line": 3840,
+      "line": 3859,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1311,7 +1311,7 @@
     {
       "id": "admin.nav.tab-systems",
       "file": "src/AdminDashboard.tsx",
-      "line": 3848,
+      "line": 3867,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1322,7 +1322,7 @@
     {
       "id": "admin.nav.tab-telemetry",
       "file": "src/AdminDashboard.tsx",
-      "line": 3843,
+      "line": 3862,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1333,7 +1333,7 @@
     {
       "id": "admin.nav.tab-towers",
       "file": "src/AdminDashboard.tsx",
-      "line": 3842,
+      "line": 3861,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1344,7 +1344,7 @@
     {
       "id": "admin.nav.tab-ux-perf",
       "file": "src/AdminDashboard.tsx",
-      "line": 3850,
+      "line": 3869,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1355,7 +1355,7 @@
     {
       "id": "admin.nav.tab-weekly",
       "file": "src/AdminDashboard.tsx",
-      "line": 3839,
+      "line": 3858,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1366,7 +1366,7 @@
     {
       "id": "admin.overview.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2883,
+      "line": 2902,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1377,7 +1377,7 @@
     {
       "id": "admin.run-detail.backdrop",
       "file": "src/AdminDashboard.tsx",
-      "line": 2637,
+      "line": 2656,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1388,7 +1388,7 @@
     {
       "id": "admin.run-detail.close",
       "file": "src/AdminDashboard.tsx",
-      "line": 2642,
+      "line": 2661,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1399,7 +1399,7 @@
     {
       "id": "admin.run-detail.dialog",
       "file": "src/AdminDashboard.tsx",
-      "line": 2638,
+      "line": 2657,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "aside",
@@ -1410,7 +1410,7 @@
     {
       "id": "admin.run-detail.watch",
       "file": "src/AdminDashboard.tsx",
-      "line": 2641,
+      "line": 2660,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1421,7 +1421,7 @@
     {
       "id": "admin.run-inspector.backdrop",
       "file": "src/AdminDashboard.tsx",
-      "line": 2039,
+      "line": 2043,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1432,7 +1432,7 @@
     {
       "id": "admin.run-inspector.close",
       "file": "src/AdminDashboard.tsx",
-      "line": 2043,
+      "line": 2047,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1443,7 +1443,7 @@
     {
       "id": "admin.run-inspector.dialog",
       "file": "src/AdminDashboard.tsx",
-      "line": 2040,
+      "line": 2044,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "aside",
@@ -1452,9 +1452,18 @@
       ]
     },
     {
+      "id": "admin.run-inspector.rows-updated",
+      "file": "src/AdminDashboard.tsx",
+      "line": 2067,
+      "element": "jsx-prop",
+      "attribute": "data-testid",
+      "tag": "span",
+      "actions": []
+    },
+    {
       "id": "admin.run-inspector.verify",
       "file": "src/AdminDashboard.tsx",
-      "line": 2057,
+      "line": 2061,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1463,9 +1472,18 @@
       ]
     },
     {
+      "id": "admin.run-inspector.verify-rows",
+      "file": "src/AdminDashboard.tsx",
+      "line": 2105,
+      "element": "jsx-prop",
+      "attribute": "data-testid",
+      "tag": "div",
+      "actions": []
+    },
+    {
       "id": "admin.spotlight.clear-pin",
       "file": "src/AdminDashboard.tsx",
-      "line": 3570,
+      "line": 3589,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1476,7 +1494,7 @@
     {
       "id": "admin.spotlight.inspect-by-id",
       "file": "src/AdminDashboard.tsx",
-      "line": 3584,
+      "line": 3603,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1487,7 +1505,7 @@
     {
       "id": "admin.spotlight.inspect-pinned",
       "file": "src/AdminDashboard.tsx",
-      "line": 3569,
+      "line": 3588,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "RunIdButton"
@@ -1495,7 +1513,7 @@
     {
       "id": "admin.spotlight.pin-by-id",
       "file": "src/AdminDashboard.tsx",
-      "line": 3585,
+      "line": 3604,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1506,7 +1524,7 @@
     {
       "id": "admin.spotlight.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 3558,
+      "line": 3577,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1517,7 +1535,7 @@
     {
       "id": "admin.spotlight.run-id",
       "file": "src/AdminDashboard.tsx",
-      "line": 3583,
+      "line": 3602,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -1530,7 +1548,7 @@
     {
       "id": "admin.spotlight.watch-pinned",
       "file": "src/AdminDashboard.tsx",
-      "line": 3568,
+      "line": 3587,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -1541,7 +1559,7 @@
     {
       "id": "admin.systems.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2731,
+      "line": 2750,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1629,7 +1647,7 @@
     {
       "id": "admin.topbar.exit",
       "file": "src/AdminDashboard.tsx",
-      "line": 3855,
+      "line": 3874,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1640,7 +1658,7 @@
     {
       "id": "admin.topbar.sign-out",
       "file": "src/AdminDashboard.tsx",
-      "line": 3854,
+      "line": 3873,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1673,7 +1691,7 @@
     {
       "id": "admin.ux-perf.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 2803,
+      "line": 2822,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1684,7 +1702,7 @@
     {
       "id": "admin.weekly-ops.refresh",
       "file": "src/AdminDashboard.tsx",
-      "line": 3446,
+      "line": 3465,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1695,7 +1713,7 @@
     {
       "id": "admin.weekly-override.arsenal",
       "file": "src/AdminDashboard.tsx",
-      "line": 3453,
+      "line": 3472,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1706,7 +1724,7 @@
     {
       "id": "admin.weekly-override.boon",
       "file": "src/AdminDashboard.tsx",
-      "line": 3457,
+      "line": 3476,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "select",
@@ -1717,7 +1735,7 @@
     {
       "id": "admin.weekly-override.publish",
       "file": "src/AdminDashboard.tsx",
-      "line": 3460,
+      "line": 3479,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1728,7 +1746,7 @@
     {
       "id": "admin.weekly-override.week",
       "file": "src/AdminDashboard.tsx",
-      "line": 3452,
+      "line": 3471,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "input",
@@ -2052,7 +2070,7 @@
     {
       "id": "game.board.canvas",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1454,
+      "line": 1449,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "canvas",
@@ -2063,7 +2081,7 @@
     {
       "id": "game.briefing.acknowledge",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1796,
+      "line": 1797,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2074,7 +2092,7 @@
     {
       "id": "game.briefing.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1791,
+      "line": 1792,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2082,7 +2100,7 @@
     {
       "id": "game.cloak-tip.dismiss",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1556,
+      "line": 1551,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2093,7 +2111,7 @@
     {
       "id": "game.coach.chip",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1520,
+      "line": 1515,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2102,7 +2120,7 @@
     {
       "id": "game.coach.skip",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1527,
+      "line": 1522,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2113,7 +2131,7 @@
     {
       "id": "game.debrief.callsign",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2229,
+      "line": 2250,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "span",
@@ -2122,7 +2140,7 @@
     {
       "id": "game.debrief.callsign-roll",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2230,
+      "line": 2252,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2131,9 +2149,18 @@
       ]
     },
     {
+      "id": "game.debrief.freeplay-local",
+      "file": "src/game-ui/GameScreen.tsx",
+      "line": 2140,
+      "element": "jsx-prop",
+      "attribute": "data-testid",
+      "tag": "div",
+      "actions": []
+    },
+    {
       "id": "game.debrief.freeplay-score",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2224,
+      "line": 2134,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "span",
@@ -2142,7 +2169,7 @@
     {
       "id": "game.debrief.meta-reward",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1947,
+      "line": 1948,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2151,7 +2178,7 @@
     {
       "id": "game.debrief.safe-mode",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2115,
+      "line": 2122,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2160,7 +2187,7 @@
     {
       "id": "game.debrief.submit-score",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2233,
+      "line": 2255,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2171,7 +2198,7 @@
     {
       "id": "game.debrief.unlocks",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1899,
+      "line": 1900,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2180,7 +2207,7 @@
     {
       "id": "game.debrief.veteran-nudge",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1890,
+      "line": 1891,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2189,7 +2216,7 @@
     {
       "id": "game.debrief.yakkob-local-rank",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2071,
+      "line": 2079,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2198,7 +2225,7 @@
     {
       "id": "game.freeplay-contract.back",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1738,
+      "line": 1739,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2209,7 +2236,7 @@
     {
       "id": "game.freeplay-contract.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1726,
+      "line": 1727,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2217,7 +2244,7 @@
     {
       "id": "game.freeplay-relic.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1747,
+      "line": 1748,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2225,7 +2252,7 @@
     {
       "id": "game.freeplay.bank",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1712,
+      "line": 1711,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2236,7 +2263,7 @@
     {
       "id": "game.freeplay.hide",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1679,
+      "line": 1674,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2247,7 +2274,7 @@
     {
       "id": "game.freeplay.reopen",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1669,
+      "line": 1664,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2258,7 +2285,7 @@
     {
       "id": "game.freeplay.risk-accept",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1707,
+      "line": 1702,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2269,7 +2296,7 @@
     {
       "id": "game.freeplay.risk-skip",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1708,
+      "line": 1703,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2278,9 +2305,18 @@
       ]
     },
     {
+      "id": "game.freeplay.stays-local",
+      "file": "src/game-ui/GameScreen.tsx",
+      "line": 1708,
+      "element": "jsx-prop",
+      "attribute": "data-testid",
+      "tag": "div",
+      "actions": []
+    },
+    {
       "id": "game.gauntlet-relic.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1766,
+      "line": 1767,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2318,7 +2354,7 @@
     {
       "id": "game.hud.abort",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1379,
+      "line": 1374,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2329,7 +2365,7 @@
     {
       "id": "game.hud.auto-next",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1424,
+      "line": 1419,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2340,7 +2376,7 @@
     {
       "id": "game.hud.launch-wave",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1514,
+      "line": 1509,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2351,7 +2387,7 @@
     {
       "id": "game.hud.music",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1836,
+      "line": 1837,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2362,7 +2398,7 @@
     {
       "id": "game.hud.pause",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1435,
+      "line": 1430,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2373,7 +2409,7 @@
     {
       "id": "game.hud.sound",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1442,
+      "line": 1437,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2384,7 +2420,7 @@
     {
       "id": "game.result.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2271,
+      "line": 2293,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2392,7 +2428,7 @@
     {
       "id": "game.screen.root",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1361,
+      "line": 1356,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2401,7 +2437,7 @@
     {
       "id": "game.screen.rotate-notice",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1362,
+      "line": 1357,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2410,7 +2446,7 @@
     {
       "id": "game.shop.collapse",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2319,
+      "line": 2341,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2421,7 +2457,7 @@
     {
       "id": "game.shop.grid",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2329,
+      "line": 2351,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2430,7 +2466,7 @@
     {
       "id": "game.shop.mode-standard",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2323,
+      "line": 2345,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2441,7 +2477,7 @@
     {
       "id": "game.shop.mode-veteran",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2325,
+      "line": 2347,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2452,7 +2488,7 @@
     {
       "id": "game.sidebar.expand",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1630,
+      "line": 1625,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2463,7 +2499,7 @@
     {
       "id": "game.sidebar.root",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1613,
+      "line": 1608,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2472,7 +2508,7 @@
     {
       "id": "game.unlock.deploy",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1589,
+      "line": 1584,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2483,7 +2519,7 @@
     {
       "id": "game.unlock.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1573,
+      "line": 1568,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -2491,7 +2527,7 @@
     {
       "id": "game.upgrade.back",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2476,
+      "line": 2498,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2502,7 +2538,7 @@
     {
       "id": "game.upgrade.collapse",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2477,
+      "line": 2499,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2513,7 +2549,7 @@
     {
       "id": "game.upgrade.sell",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2537,
+      "line": 2559,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2524,7 +2560,7 @@
     {
       "id": "game.veteran-intro.acknowledge",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1825,
+      "line": 1826,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2535,7 +2571,7 @@
     {
       "id": "game.veteran-intro.dialog",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1812,
+      "line": 1813,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -3114,7 +3150,7 @@
     {
       "id": "privacy.controls.delete",
       "file": "src/PrivacyView.tsx",
-      "line": 333,
+      "line": 342,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3125,7 +3161,7 @@
     {
       "id": "privacy.controls.delete-local",
       "file": "src/PrivacyView.tsx",
-      "line": 343,
+      "line": 352,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3136,7 +3172,7 @@
     {
       "id": "privacy.controls.export",
       "file": "src/PrivacyView.tsx",
-      "line": 320,
+      "line": 329,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3147,7 +3183,7 @@
     {
       "id": "privacy.controls.opt-out",
       "file": "src/PrivacyView.tsx",
-      "line": 307,
+      "line": 316,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3158,7 +3194,7 @@
     {
       "id": "privacy.page.back",
       "file": "src/PrivacyView.tsx",
-      "line": 209,
+      "line": 218,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3169,7 +3205,7 @@
     {
       "id": "privacy.page.player-id",
       "file": "src/PrivacyView.tsx",
-      "line": 356,
+      "line": 365,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "code",
@@ -3401,14 +3437,14 @@
     {
       "pattern": "admin.explorer.inspect-run-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 2614,
+      "line": 2633,
       "attribute": "testId",
       "tag": "RunIdButton"
     },
     {
       "pattern": "admin.explorer.open-run-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 2621,
+      "line": 2640,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3418,7 +3454,7 @@
     {
       "pattern": "admin.explorer.sort-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 2605,
+      "line": 2624,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3428,7 +3464,7 @@
     {
       "pattern": "admin.inbox.archive-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3756,
+      "line": 3775,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3438,7 +3474,7 @@
     {
       "pattern": "admin.inbox.filter-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3708,
+      "line": 3727,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3448,7 +3484,7 @@
     {
       "pattern": "admin.inbox.reopen-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3753,
+      "line": 3772,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3458,7 +3494,7 @@
     {
       "pattern": "admin.inbox.reply-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3740,
+      "line": 3759,
       "attribute": "data-testid",
       "tag": "textarea",
       "actions": [
@@ -3470,7 +3506,7 @@
     {
       "pattern": "admin.inbox.save-reply-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3749,
+      "line": 3768,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3480,7 +3516,7 @@
     {
       "pattern": "admin.run-detail.section-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 2651,
+      "line": 2670,
       "attribute": "data-testid",
       "tag": "summary",
       "actions": [
@@ -3500,14 +3536,14 @@
     {
       "pattern": "admin.spotlight.inspect-run-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3598,
+      "line": 3617,
       "attribute": "testId",
       "tag": "RunIdButton"
     },
     {
       "pattern": "admin.spotlight.pin-run-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3600,
+      "line": 3619,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3517,7 +3553,7 @@
     {
       "pattern": "admin.spotlight.watch-run-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3599,
+      "line": 3618,
       "attribute": "data-testid",
       "tag": "a",
       "actions": [
@@ -3579,7 +3615,7 @@
     {
       "pattern": "admin.weekly-override.twist-*",
       "file": "src/AdminDashboard.tsx",
-      "line": 3455,
+      "line": 3474,
       "attribute": "data-testid",
       "tag": "select",
       "actions": [
@@ -3599,7 +3635,7 @@
     {
       "pattern": "game.abilities.cast-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1473,
+      "line": 1468,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3609,7 +3645,7 @@
     {
       "pattern": "game.freeplay-contract.select-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1731,
+      "line": 1732,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3619,7 +3655,7 @@
     {
       "pattern": "game.freeplay-relic.select-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1752,
+      "line": 1753,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3629,7 +3665,7 @@
     {
       "pattern": "game.gauntlet-relic.select-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1771,
+      "line": 1772,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3649,7 +3685,7 @@
     {
       "pattern": "game.hud.speed-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1430,
+      "line": 1425,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3659,7 +3695,7 @@
     {
       "pattern": "game.result.action-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2282,
+      "line": 2304,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3669,7 +3705,7 @@
     {
       "pattern": "game.shop.tower-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2352,
+      "line": 2374,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3679,7 +3715,7 @@
     {
       "pattern": "game.upgrade.buy-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2450,
+      "line": 2472,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3689,7 +3725,7 @@
     {
       "pattern": "game.upgrade.target-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2512,
+      "line": 2534,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3699,7 +3735,7 @@
     {
       "pattern": "game.upgrade.target-filter-*",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2528,
+      "line": 2550,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -4443,7 +4479,7 @@
     {
       "id": "candidate:fa00b01c2e6d9b1d",
       "file": "src/AdminDashboard.tsx",
-      "line": 2039,
+      "line": 2043,
       "element": "div",
       "classification": "review-required",
       "evidence": [
@@ -4456,7 +4492,7 @@
     {
       "id": "candidate:1dccb4d2b4e6463a",
       "file": "src/AdminDashboard.tsx",
-      "line": 2040,
+      "line": 2044,
       "element": "aside",
       "classification": "review-required",
       "evidence": [
@@ -4469,7 +4505,7 @@
     {
       "id": "candidate:3da6829b8b863e51",
       "file": "src/AdminDashboard.tsx",
-      "line": 2043,
+      "line": 2047,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4482,7 +4518,7 @@
     {
       "id": "candidate:ec46ba5865145843",
       "file": "src/AdminDashboard.tsx",
-      "line": 2057,
+      "line": 2061,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4495,7 +4531,7 @@
     {
       "id": "candidate:3afa3a77ec1d84d4",
       "file": "src/AdminDashboard.tsx",
-      "line": 2241,
+      "line": 2260,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4508,7 +4544,7 @@
     {
       "id": "candidate:805d9442a41cf8c6",
       "file": "src/AdminDashboard.tsx",
-      "line": 2244,
+      "line": 2263,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4521,7 +4557,7 @@
     {
       "id": "candidate:bf237847aa299fe0",
       "file": "src/AdminDashboard.tsx",
-      "line": 2247,
+      "line": 2266,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4534,7 +4570,7 @@
     {
       "id": "candidate:0c6b1b5565f8a1c4",
       "file": "src/AdminDashboard.tsx",
-      "line": 2546,
+      "line": 2565,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4547,7 +4583,7 @@
     {
       "id": "candidate:1e2c126f6cb5378f",
       "file": "src/AdminDashboard.tsx",
-      "line": 2549,
+      "line": 2568,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4560,7 +4596,7 @@
     {
       "id": "candidate:82d2f6b85bf2fa63",
       "file": "src/AdminDashboard.tsx",
-      "line": 2552,
+      "line": 2571,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4573,7 +4609,7 @@
     {
       "id": "candidate:6a559161e639265e",
       "file": "src/AdminDashboard.tsx",
-      "line": 2555,
+      "line": 2574,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4586,7 +4622,7 @@
     {
       "id": "candidate:1acb344fab92f58f",
       "file": "src/AdminDashboard.tsx",
-      "line": 2558,
+      "line": 2577,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4599,7 +4635,7 @@
     {
       "id": "candidate:695da9018c2ffe60",
       "file": "src/AdminDashboard.tsx",
-      "line": 2561,
+      "line": 2580,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4612,7 +4648,7 @@
     {
       "id": "candidate:4dacc63022dc8c3f",
       "file": "src/AdminDashboard.tsx",
-      "line": 2564,
+      "line": 2583,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4625,7 +4661,7 @@
     {
       "id": "candidate:238524d82d6c85c6",
       "file": "src/AdminDashboard.tsx",
-      "line": 2567,
+      "line": 2586,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4638,7 +4674,7 @@
     {
       "id": "candidate:eb697c44e89234fb",
       "file": "src/AdminDashboard.tsx",
-      "line": 2570,
+      "line": 2589,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4651,7 +4687,7 @@
     {
       "id": "candidate:b65405fa703cb690",
       "file": "src/AdminDashboard.tsx",
-      "line": 2573,
+      "line": 2592,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -4664,7 +4700,7 @@
     {
       "id": "candidate:a12a9d952f91bc84",
       "file": "src/AdminDashboard.tsx",
-      "line": 2574,
+      "line": 2593,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4677,7 +4713,7 @@
     {
       "id": "candidate:bd0282ded7b3da70",
       "file": "src/AdminDashboard.tsx",
-      "line": 2575,
+      "line": 2594,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4690,7 +4726,7 @@
     {
       "id": "candidate:1d261e86d3267c1c",
       "file": "src/AdminDashboard.tsx",
-      "line": 2578,
+      "line": 2597,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4703,7 +4739,7 @@
     {
       "id": "candidate:48a792f3d65981a0",
       "file": "src/AdminDashboard.tsx",
-      "line": 2581,
+      "line": 2600,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4716,7 +4752,7 @@
     {
       "id": "candidate:1acc5f75b64148a9",
       "file": "src/AdminDashboard.tsx",
-      "line": 2605,
+      "line": 2624,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4729,7 +4765,7 @@
     {
       "id": "candidate:a7402fdf5d62d62c",
       "file": "src/AdminDashboard.tsx",
-      "line": 2621,
+      "line": 2640,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4742,7 +4778,7 @@
     {
       "id": "candidate:d951dfd0628f2621",
       "file": "src/AdminDashboard.tsx",
-      "line": 2637,
+      "line": 2656,
       "element": "div",
       "classification": "review-required",
       "evidence": [
@@ -4755,7 +4791,7 @@
     {
       "id": "candidate:eaf8d2955b5c1542",
       "file": "src/AdminDashboard.tsx",
-      "line": 2638,
+      "line": 2657,
       "element": "aside",
       "classification": "review-required",
       "evidence": [
@@ -4768,7 +4804,7 @@
     {
       "id": "candidate:91ed41e97a0e7670",
       "file": "src/AdminDashboard.tsx",
-      "line": 2641,
+      "line": 2660,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4781,7 +4817,7 @@
     {
       "id": "candidate:04e66daec885773f",
       "file": "src/AdminDashboard.tsx",
-      "line": 2642,
+      "line": 2661,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4794,7 +4830,7 @@
     {
       "id": "candidate:21a3233beab10af3",
       "file": "src/AdminDashboard.tsx",
-      "line": 2651,
+      "line": 2670,
       "element": "summary",
       "classification": "definite",
       "evidence": [
@@ -4807,7 +4843,7 @@
     {
       "id": "candidate:1bec8ad6b23bde4f",
       "file": "src/AdminDashboard.tsx",
-      "line": 2682,
+      "line": 2701,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4820,7 +4856,7 @@
     {
       "id": "candidate:d9f0d49dbf7a202e",
       "file": "src/AdminDashboard.tsx",
-      "line": 2731,
+      "line": 2750,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4833,7 +4869,7 @@
     {
       "id": "candidate:75c95c10b504a5b7",
       "file": "src/AdminDashboard.tsx",
-      "line": 2803,
+      "line": 2822,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4846,7 +4882,7 @@
     {
       "id": "candidate:cd42c515b8491e16",
       "file": "src/AdminDashboard.tsx",
-      "line": 2883,
+      "line": 2902,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4859,7 +4895,7 @@
     {
       "id": "candidate:481ffd17927933f6",
       "file": "src/AdminDashboard.tsx",
-      "line": 3030,
+      "line": 3049,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4872,7 +4908,7 @@
     {
       "id": "candidate:62de68207dd3b0c4",
       "file": "src/AdminDashboard.tsx",
-      "line": 3135,
+      "line": 3154,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4885,7 +4921,7 @@
     {
       "id": "candidate:5ce30628a27eccaf",
       "file": "src/AdminDashboard.tsx",
-      "line": 3304,
+      "line": 3323,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4898,7 +4934,7 @@
     {
       "id": "candidate:b9736c6c2e77072e",
       "file": "src/AdminDashboard.tsx",
-      "line": 3316,
+      "line": 3335,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -4911,7 +4947,7 @@
     {
       "id": "candidate:b11d5b9d4e50c71b",
       "file": "src/AdminDashboard.tsx",
-      "line": 3317,
+      "line": 3336,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4924,7 +4960,7 @@
     {
       "id": "candidate:fcd8742bebe3b159",
       "file": "src/AdminDashboard.tsx",
-      "line": 3323,
+      "line": 3342,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4937,7 +4973,7 @@
     {
       "id": "candidate:59c9c4fe536247c1",
       "file": "src/AdminDashboard.tsx",
-      "line": 3329,
+      "line": 3348,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -4950,7 +4986,7 @@
     {
       "id": "candidate:b697ca88a4245cd1",
       "file": "src/AdminDashboard.tsx",
-      "line": 3335,
+      "line": 3354,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -4963,7 +4999,7 @@
     {
       "id": "candidate:809c1b512c464472",
       "file": "src/AdminDashboard.tsx",
-      "line": 3341,
+      "line": 3360,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4976,7 +5012,7 @@
     {
       "id": "candidate:236d28eebc795f68",
       "file": "src/AdminDashboard.tsx",
-      "line": 3342,
+      "line": 3361,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -4989,7 +5025,7 @@
     {
       "id": "candidate:9992af6d469b93af",
       "file": "src/AdminDashboard.tsx",
-      "line": 3446,
+      "line": 3465,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5002,7 +5038,7 @@
     {
       "id": "candidate:ab792c7f4d153a08",
       "file": "src/AdminDashboard.tsx",
-      "line": 3452,
+      "line": 3471,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -5015,7 +5051,7 @@
     {
       "id": "candidate:0db71d145e0b5d82",
       "file": "src/AdminDashboard.tsx",
-      "line": 3453,
+      "line": 3472,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -5028,7 +5064,7 @@
     {
       "id": "candidate:9c07f207170e8ffd",
       "file": "src/AdminDashboard.tsx",
-      "line": 3455,
+      "line": 3474,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -5041,7 +5077,7 @@
     {
       "id": "candidate:1cce3930654ecb5b",
       "file": "src/AdminDashboard.tsx",
-      "line": 3457,
+      "line": 3476,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -5054,7 +5090,7 @@
     {
       "id": "candidate:a0d13ea2a82b8bf9",
       "file": "src/AdminDashboard.tsx",
-      "line": 3460,
+      "line": 3479,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5067,7 +5103,7 @@
     {
       "id": "candidate:13359d6f99822671",
       "file": "src/AdminDashboard.tsx",
-      "line": 3467,
+      "line": 3486,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5080,7 +5116,7 @@
     {
       "id": "candidate:4fe20cc6e484ab83",
       "file": "src/AdminDashboard.tsx",
-      "line": 3470,
+      "line": 3489,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -5093,7 +5129,7 @@
     {
       "id": "candidate:9145b3dddbc8fcb1",
       "file": "src/AdminDashboard.tsx",
-      "line": 3471,
+      "line": 3490,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -5106,7 +5142,7 @@
     {
       "id": "candidate:4e65eea818ce8a3c",
       "file": "src/AdminDashboard.tsx",
-      "line": 3472,
+      "line": 3491,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -5119,7 +5155,7 @@
     {
       "id": "candidate:cef5902ccd8f4468",
       "file": "src/AdminDashboard.tsx",
-      "line": 3473,
+      "line": 3492,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -5132,7 +5168,7 @@
     {
       "id": "candidate:40e59c48aeff6098",
       "file": "src/AdminDashboard.tsx",
-      "line": 3474,
+      "line": 3493,
       "element": "select",
       "classification": "definite",
       "evidence": [
@@ -5145,7 +5181,7 @@
     {
       "id": "candidate:ac76ba45cb37f6b8",
       "file": "src/AdminDashboard.tsx",
-      "line": 3475,
+      "line": 3494,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -5158,7 +5194,7 @@
     {
       "id": "candidate:1be743e274e8e648",
       "file": "src/AdminDashboard.tsx",
-      "line": 3476,
+      "line": 3495,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -5171,7 +5207,7 @@
     {
       "id": "candidate:585b2fa5f2194c96",
       "file": "src/AdminDashboard.tsx",
-      "line": 3477,
+      "line": 3496,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -5184,7 +5220,7 @@
     {
       "id": "candidate:ab1e0228a7b0fc8b",
       "file": "src/AdminDashboard.tsx",
-      "line": 3480,
+      "line": 3499,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5197,7 +5233,7 @@
     {
       "id": "candidate:a8cc5d37d4498aef",
       "file": "src/AdminDashboard.tsx",
-      "line": 3558,
+      "line": 3577,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5210,7 +5246,7 @@
     {
       "id": "candidate:5b1b22a890714468",
       "file": "src/AdminDashboard.tsx",
-      "line": 3568,
+      "line": 3587,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -5223,7 +5259,7 @@
     {
       "id": "candidate:1de3a11e9178241a",
       "file": "src/AdminDashboard.tsx",
-      "line": 3570,
+      "line": 3589,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5236,7 +5272,7 @@
     {
       "id": "candidate:0267e13bf071a85f",
       "file": "src/AdminDashboard.tsx",
-      "line": 3583,
+      "line": 3602,
       "element": "input",
       "classification": "definite",
       "evidence": [
@@ -5249,7 +5285,7 @@
     {
       "id": "candidate:4b7538508723b8b4",
       "file": "src/AdminDashboard.tsx",
-      "line": 3584,
+      "line": 3603,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5262,7 +5298,7 @@
     {
       "id": "candidate:d96208cb33fbd33b",
       "file": "src/AdminDashboard.tsx",
-      "line": 3585,
+      "line": 3604,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5275,7 +5311,7 @@
     {
       "id": "candidate:d9ac66b115328bdb",
       "file": "src/AdminDashboard.tsx",
-      "line": 3599,
+      "line": 3618,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -5288,7 +5324,7 @@
     {
       "id": "candidate:64f4c38ed9e3ddf7",
       "file": "src/AdminDashboard.tsx",
-      "line": 3600,
+      "line": 3619,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5301,7 +5337,7 @@
     {
       "id": "candidate:8ce248e0134fb095",
       "file": "src/AdminDashboard.tsx",
-      "line": 3633,
+      "line": 3652,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5314,7 +5350,7 @@
     {
       "id": "candidate:e2c0996ea0acb3c8",
       "file": "src/AdminDashboard.tsx",
-      "line": 3638,
+      "line": 3657,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5327,7 +5363,7 @@
     {
       "id": "candidate:4a7baf91dbe45777",
       "file": "src/AdminDashboard.tsx",
-      "line": 3642,
+      "line": 3661,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5340,7 +5376,7 @@
     {
       "id": "candidate:3d1e749876cb905b",
       "file": "src/AdminDashboard.tsx",
-      "line": 3708,
+      "line": 3727,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5353,7 +5389,7 @@
     {
       "id": "candidate:c688f988a6394e33",
       "file": "src/AdminDashboard.tsx",
-      "line": 3740,
+      "line": 3759,
       "element": "textarea",
       "classification": "definite",
       "evidence": [
@@ -5366,7 +5402,7 @@
     {
       "id": "candidate:721031ba68dc6317",
       "file": "src/AdminDashboard.tsx",
-      "line": 3749,
+      "line": 3768,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5379,7 +5415,7 @@
     {
       "id": "candidate:9767fc47932c4380",
       "file": "src/AdminDashboard.tsx",
-      "line": 3753,
+      "line": 3772,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5392,7 +5428,7 @@
     {
       "id": "candidate:cb4da0ed93c4d3ca",
       "file": "src/AdminDashboard.tsx",
-      "line": 3756,
+      "line": 3775,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5405,7 +5441,7 @@
     {
       "id": "candidate:02ed9b506afc7b38",
       "file": "src/AdminDashboard.tsx",
-      "line": 3836,
+      "line": 3855,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5418,7 +5454,7 @@
     {
       "id": "candidate:ec836ef527475fda",
       "file": "src/AdminDashboard.tsx",
-      "line": 3837,
+      "line": 3856,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5431,7 +5467,7 @@
     {
       "id": "candidate:1fa29c170e219f91",
       "file": "src/AdminDashboard.tsx",
-      "line": 3838,
+      "line": 3857,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5444,7 +5480,7 @@
     {
       "id": "candidate:018fe43c6d97d69d",
       "file": "src/AdminDashboard.tsx",
-      "line": 3839,
+      "line": 3858,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5457,7 +5493,7 @@
     {
       "id": "candidate:e2c422fce10d6bd2",
       "file": "src/AdminDashboard.tsx",
-      "line": 3840,
+      "line": 3859,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5470,7 +5506,7 @@
     {
       "id": "candidate:d2019296696169ca",
       "file": "src/AdminDashboard.tsx",
-      "line": 3841,
+      "line": 3860,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5483,7 +5519,7 @@
     {
       "id": "candidate:34aa567bb5c019be",
       "file": "src/AdminDashboard.tsx",
-      "line": 3842,
+      "line": 3861,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5496,7 +5532,7 @@
     {
       "id": "candidate:b577b01f4b089d54",
       "file": "src/AdminDashboard.tsx",
-      "line": 3843,
+      "line": 3862,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5509,7 +5545,7 @@
     {
       "id": "candidate:a86afb055cb2c125",
       "file": "src/AdminDashboard.tsx",
-      "line": 3844,
+      "line": 3863,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5522,7 +5558,7 @@
     {
       "id": "candidate:ed7d2e49a731f955",
       "file": "src/AdminDashboard.tsx",
-      "line": 3845,
+      "line": 3864,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5535,7 +5571,7 @@
     {
       "id": "candidate:cf812dba9f17a140",
       "file": "src/AdminDashboard.tsx",
-      "line": 3846,
+      "line": 3865,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5548,7 +5584,7 @@
     {
       "id": "candidate:a858307b8fc6c595",
       "file": "src/AdminDashboard.tsx",
-      "line": 3847,
+      "line": 3866,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5561,7 +5597,7 @@
     {
       "id": "candidate:1ed5bcdf2dc2b8f7",
       "file": "src/AdminDashboard.tsx",
-      "line": 3848,
+      "line": 3867,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5574,7 +5610,7 @@
     {
       "id": "candidate:0cd1efa169d84a02",
       "file": "src/AdminDashboard.tsx",
-      "line": 3849,
+      "line": 3868,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5587,7 +5623,7 @@
     {
       "id": "candidate:b307a4f51f5fa050",
       "file": "src/AdminDashboard.tsx",
-      "line": 3850,
+      "line": 3869,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5600,7 +5636,7 @@
     {
       "id": "candidate:861f4e72e58d7000",
       "file": "src/AdminDashboard.tsx",
-      "line": 3854,
+      "line": 3873,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5613,7 +5649,7 @@
     {
       "id": "candidate:16e96203b975aebe",
       "file": "src/AdminDashboard.tsx",
-      "line": 3855,
+      "line": 3874,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5860,7 +5896,7 @@
     {
       "id": "candidate:22c9ff50dbfcff86",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1377,
+      "line": 1372,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5873,7 +5909,7 @@
     {
       "id": "candidate:ca55b831313194d2",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1422,
+      "line": 1417,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5886,7 +5922,7 @@
     {
       "id": "candidate:cfe8ae652e8a310f",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1430,
+      "line": 1425,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5899,7 +5935,7 @@
     {
       "id": "candidate:ca9ff96b58855a87",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1435,
+      "line": 1430,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5912,7 +5948,7 @@
     {
       "id": "candidate:c99d37acfabbf331",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1442,
+      "line": 1437,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5925,7 +5961,7 @@
     {
       "id": "candidate:87f3aeff496250e7",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1453,
+      "line": 1448,
       "element": "canvas",
       "classification": "review-required",
       "evidence": [
@@ -5938,7 +5974,7 @@
     {
       "id": "candidate:c8c82dc62f67690a",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1471,
+      "line": 1466,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5951,7 +5987,7 @@
     {
       "id": "candidate:c2bd76188e8def7c",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1514,
+      "line": 1509,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5964,7 +6000,7 @@
     {
       "id": "candidate:49ec2e58a7e6df54",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1527,
+      "line": 1522,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5977,7 +6013,7 @@
     {
       "id": "candidate:c5ba6c169edd2e00",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1556,
+      "line": 1551,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5990,7 +6026,7 @@
     {
       "id": "candidate:8934831f9384a9ec",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1589,
+      "line": 1584,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6003,7 +6039,7 @@
     {
       "id": "candidate:b5e738cd4a01d004",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1630,
+      "line": 1625,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6016,7 +6052,7 @@
     {
       "id": "candidate:ce0576210d4e91ba",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1669,
+      "line": 1664,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6029,7 +6065,7 @@
     {
       "id": "candidate:9a4c1dedc11478d3",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1679,
+      "line": 1674,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6042,7 +6078,7 @@
     {
       "id": "candidate:d31c2b0db6bb9dc2",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1707,
+      "line": 1702,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6055,7 +6091,7 @@
     {
       "id": "candidate:a2c08bc205a26e1b",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1708,
+      "line": 1703,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6068,7 +6104,7 @@
     {
       "id": "candidate:30853ec013f2af96",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1712,
+      "line": 1711,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6081,7 +6117,7 @@
     {
       "id": "candidate:217f430c256ba529",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1731,
+      "line": 1732,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6094,7 +6130,7 @@
     {
       "id": "candidate:514cb20408c3773e",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1738,
+      "line": 1739,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6107,7 +6143,7 @@
     {
       "id": "candidate:c694dc690db5229f",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1752,
+      "line": 1753,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6120,7 +6156,7 @@
     {
       "id": "candidate:ef5bc1e8a15bd2c1",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1771,
+      "line": 1772,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6133,7 +6169,7 @@
     {
       "id": "candidate:633f17ee146208a2",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1796,
+      "line": 1797,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6146,7 +6182,7 @@
     {
       "id": "candidate:ca47075f4bd67584",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1825,
+      "line": 1826,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6159,7 +6195,7 @@
     {
       "id": "candidate:831fbe10185af1c3",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 1836,
+      "line": 1837,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6172,7 +6208,7 @@
     {
       "id": "candidate:50b16a06f1cad021",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2230,
+      "line": 2252,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6185,7 +6221,7 @@
     {
       "id": "candidate:d20f20c197e4b862",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2233,
+      "line": 2255,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6198,7 +6234,7 @@
     {
       "id": "candidate:334da5a95870d952",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2282,
+      "line": 2304,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6211,7 +6247,7 @@
     {
       "id": "candidate:09aead6627d4888b",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2319,
+      "line": 2341,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6224,7 +6260,7 @@
     {
       "id": "candidate:ff7946de7564f1f1",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2323,
+      "line": 2345,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6237,7 +6273,7 @@
     {
       "id": "candidate:322211c362b191b3",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2325,
+      "line": 2347,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6250,7 +6286,7 @@
     {
       "id": "candidate:4ca03d6b6a240493",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2336,
+      "line": 2358,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6263,7 +6299,7 @@
     {
       "id": "candidate:3c4c41979d765ca1",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2349,
+      "line": 2371,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6276,7 +6312,7 @@
     {
       "id": "candidate:cb59b9c37d681fe9",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2448,
+      "line": 2470,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6289,7 +6325,7 @@
     {
       "id": "candidate:2014a5594cf5e606",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2476,
+      "line": 2498,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6302,7 +6338,7 @@
     {
       "id": "candidate:fdcb450d610b702f",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2477,
+      "line": 2499,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6315,7 +6351,7 @@
     {
       "id": "candidate:9c98e03e28243c0a",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2512,
+      "line": 2534,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6328,7 +6364,7 @@
     {
       "id": "candidate:fd9e4c7a854799b8",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2522,
+      "line": 2544,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6341,7 +6377,7 @@
     {
       "id": "candidate:0533f67cbea56662",
       "file": "src/game-ui/GameScreen.tsx",
-      "line": 2537,
+      "line": 2559,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6941,7 +6977,7 @@
     {
       "id": "candidate:ad9f961036e789e1",
       "file": "src/PrivacyView.tsx",
-      "line": 209,
+      "line": 218,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6954,7 +6990,7 @@
     {
       "id": "candidate:bf55007e2c97f13c",
       "file": "src/PrivacyView.tsx",
-      "line": 307,
+      "line": 316,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6967,7 +7003,7 @@
     {
       "id": "candidate:1cb9fab54ff458cd",
       "file": "src/PrivacyView.tsx",
-      "line": 320,
+      "line": 329,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6980,7 +7016,7 @@
     {
       "id": "candidate:454608b48fa56dd1",
       "file": "src/PrivacyView.tsx",
-      "line": 333,
+      "line": 342,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6993,7 +7029,7 @@
     {
       "id": "candidate:04b1d5eeb4d2a11c",
       "file": "src/PrivacyView.tsx",
-      "line": 343,
+      "line": 352,
       "element": "button",
       "classification": "definite",
       "evidence": [

@@ -2,6 +2,29 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: the game only offers posts that can land
+
+A Daily, Weekly or Champion Gauntlet win continued into freeplay offered BANK
+and SUBMIT, which the server always refuses; an ended challenge offered a
+RETRY that could never work; and changing the age answer while sign-in was
+under way could leave an anonymous account on the device that the privacy
+page's delete did not find.
+
+- Challenge freeplay says once that it stays on this device. The win still
+  posts.
+- A refusal that cannot change explains itself with no RETRY, and is announced
+  even after CONTINUE FREEPLAY.
+- Sign-in checks the age answer after every step and deletes an account made
+  meanwhile. The delete also uses a saved session it had no cached ID for.
+- A replay counts as uploaded only when the server holds it, not the browser's
+  own queued copy.
+- The debrief caps the freeplay multiplier at 100x, as the board does.
+- RESTART PROTOCOL gives the new run its own leg uploads, and a callsign is
+  fixed once its post is sent.
+- An undone purchase no longer stops a tab from following other tabs, and an
+  erase elsewhere is always followed.
+- The admin run inspector lists what a re-verify did to each score row.
+
 ## 2026-12-15: one contract per freeplay run, and an erased player's rows stay off the boards
 
 A replay could enter freeplay more than once, which the game never does and
