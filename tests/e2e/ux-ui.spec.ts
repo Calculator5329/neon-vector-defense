@@ -850,45 +850,59 @@ test.describe('desktop UX layout', () => {
     await expect(page.getByText('Void Violet palette equipped.')).toHaveCount(0);
   });
 
-  for (const granted of [true, false]) {
-    test(`signal palette purchase ${granted ? 'confirms a server grant' : 'preserves ownership after server rejection'}`, async ({ page }) => {
-      await seedProgress(page);
-      await seedMeta(page, {
-        salvage: 400,
-        salvageLifetime: 400,
-        cosmetics: [],
-        cosmeticEquipped: { accent: 'standard' },
-      });
-      await mockAnonAuth(page);
-      let requests = 0;
-      await page.route('**/purchaseCosmeticEntitlement', async (route) => {
-        const headers = {
-          'access-control-allow-origin': '*',
-          'access-control-allow-headers': '*',
-          'access-control-allow-methods': 'POST, OPTIONS',
-        };
-        if (route.request().method() === 'OPTIONS') {
-          await route.fulfill({ status: 204, headers });
-          return;
-        }
-        expect(route.request().postDataJSON().data.cosmeticId).toBe('palette-void');
-        requests++;
-        await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify({
-          result: { granted, cosmeticIds: granted ? ['palette-void'] : [], salvageBalance: granted ? 0 : 400 },
-        }) });
-      });
-      await openOperationsMenu(page);
-      await page.getByRole('button', { name: 'Buy Void Violet palette for 400 salvage' }).click();
-      if (granted) {
-        await expect(page.locator('.ops-status.ok')).toContainText('Void Violet palette purchased and equipped.');
-        await expect(page.getByRole('button', { name: 'Void Violet palette equipped' })).toBeVisible();
-      } else {
-        await expect(page.locator('.ops-status.err')).toContainText('Void Violet purchase could not be completed.');
-        await expect(page.getByRole('button', { name: 'Buy Void Violet palette for 400 salvage' })).toBeEnabled();
-      }
-      expect(requests).toBe(1);
+  // Cosmetics are bought with the Salvage earned in this browser: no sign-in, no server call.
+  async function recordServerCalls(page: Page): Promise<string[]> {
+    const calls: string[] = [];
+    await page.route(/identitytoolkit|securetoken|cloudfunctions/, async (route) => {
+      calls.push(new URL(route.request().url()).pathname);
+      await route.abort('blockedbyclient');
     });
+    return calls;
   }
+
+  test('signal palette purchase spends local Salvage once, with no server call', async ({ page }) => {
+    await seedProgress(page);
+    await seedMeta(page, {
+      salvage: 1000,
+      salvageLifetime: 1000,
+      cosmetics: [],
+      cosmeticEquipped: { accent: 'standard' },
+    });
+    const calls = await recordServerCalls(page);
+    await openOperationsMenu(page);
+    await page.getByRole('button', { name: 'Buy Void Violet palette for 400 salvage' }).dblclick();
+    await expect(page.locator('.ops-status.ok')).toContainText('Void Violet palette purchased and equipped.');
+    await expect(page.getByRole('button', { name: 'Void Violet palette equipped' })).toBeVisible();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nvd-meta-v2') ?? '{}'));
+    expect(saved.salvage, 'a double click charges once').toBe(600);
+    expect(saved.cosmetics).toContain('palette-void');
+    expect(calls).toEqual([]);
+  });
+
+  test('map theme purchase spends local Salvage once, with no server call', async ({ page }) => {
+    await seedProgress(page);
+    await seedMeta(page, {
+      salvage: 1000,
+      salvageLifetime: 1000,
+      cosmetics: [],
+      cosmeticEquipped: {},
+    });
+    // A player ID from an earlier session whose sign-in is gone: opening the menu must not sign in again.
+    await page.addInitScript(() => localStorage.setItem('nvd-server-uid-v1', JSON.stringify('uxformeruid0001')));
+    const calls = await recordServerCalls(page);
+    await openOperationsMenu(page);
+    await page.waitForTimeout(1_000);
+    expect(calls, 'opening the Operations tab signs no one in').toEqual([]);
+    await page.getByRole('button', { name: 'Buy Ember map theme for 350 Salvage' }).dblclick();
+    await expect(page.locator('.ops-status.ok')).toContainText('Ember map theme bought and equipped.');
+    await expect(page.getByTestId('ui.map-theme-picker.theme-ember')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('ui.map-theme-picker.theme-ember')).toHaveAccessibleName('Equip Ember map theme');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nvd-meta-v2') ?? '{}'));
+    expect(saved.salvage, 'a double click charges once').toBe(650);
+    expect(saved.cosmetics).toContain('map-theme-ember');
+    expect(saved.cosmeticEquipped['map-theme']).toBe('ember');
+    expect(calls).toEqual([]);
+  });
 
   test('unaffordable signal palette keeps its salvage guidance', async ({ page }) => {
     await seedProgress(page);

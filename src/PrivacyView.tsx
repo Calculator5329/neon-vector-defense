@@ -1,7 +1,7 @@
 import { appUrl } from './appUrl';
 import { IS_PORTAL_BUILD } from './game/portal';
-import { useState, type ReactNode } from 'react';
-import { consentState, setSell, gpcActive, resetConsent } from './game/consent';
+import { useEffect, useState, type ReactNode } from 'react';
+import { consentState, setSell, gpcActive, onConsentChange, resetConsent } from './game/consent';
 import { sfx } from './game/sound';
 import { cachedServerUid, forgetServerSession } from './game/anonAuth';
 import { deleteMyServerData } from './game/leaderboard';
@@ -141,6 +141,8 @@ function dataRequestChannel(): ReactNode {
 
 export default function PrivacyView() {
   const [state, setState] = useState(consentState());
+  // A choice made in another tab shows here too.
+  useEffect(() => onConsentChange(setState), []);
   const gpc = gpcActive();
   const [cleared, setCleared] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -178,7 +180,7 @@ export default function PrivacyView() {
   const doDelete = async () => {
     const signedIn = cachedServerUid() !== null;
     if (!serverFailed && !confirm(signedIn
-      ? `Delete your records on ${IS_PORTAL_BUILD ? "the game's" : 'our'} servers (posted scores, their replays, map themes you bought${IS_PORTAL_BUILD ? '' : ', telemetry, run analytics and feedback'}) and everything this game stored in this browser (progress, settings, callsign, privacy choices)? This cannot be undone.`
+      ? `Delete your records on ${IS_PORTAL_BUILD ? "the game's" : 'our'} servers (posted scores, their replays${IS_PORTAL_BUILD ? '' : ', telemetry, run analytics and feedback'}) and everything this game stored in this browser (progress, settings, callsign, privacy choices)? This cannot be undone.`
       : 'Delete all the data this game stored on this device (progress, settings, callsign, privacy choices)? This cannot be undone.')) return;
     sfx.click();
     setDeleting(true);
@@ -211,18 +213,18 @@ export default function PrivacyView() {
         {IS_PORTAL_BUILD ? <section>
           <h2>Playing on a portal</h2>
           <p>The game asks for your birth month and year the first time you post a score, bank a
-            freeplay wave, finish a Gauntlet Protocol leg or buy a map theme. Until you answer, the
-            game never signs you in and saves nothing about you on its servers.</p>
-          <p><b>On this device:</b> your progress, settings and callsign, and your birth month and
-            year once you answer. The birth date never leaves this device; it only decides whether
-            safe mode is on.</p>
+            freeplay wave or finish a Gauntlet Protocol leg. Until you answer, the game never signs
+            you in and saves nothing about you on its servers.</p>
+          <p><b>On this device:</b> your progress, settings, callsign and the map themes you bought
+            with Salvage, and your birth month and year once you answer. The birth date never leaves
+            this device; it only decides whether safe mode is on.</p>
           <p><b>Game servers (Google Firebase):</b> from the start, to load game settings, challenges,
             leaderboards and replays, your browser contacts Firebase, which receives your IP address
             and normal browser request details. Firebase also keeps a small record on this device of
             the date and its own version number.</p>
-          <p><b>Players 13 and older</b> who submit a score or buy a map theme are signed in
-            anonymously: a random player ID, no name or email. Submitting sends your callsign, the
-            score and the recorded moves of that run, which are kept to check the score. The game
+          <p><b>Players 13 and older</b> who submit a score are signed in anonymously: a random
+            player ID, no name or email. Submitting sends your callsign, the score and the recorded
+            moves of that run to the game's servers, which keep them to check the score. The game
             generates your callsign from a fixed list of plain words; callsigns, scores and replays
             are public.</p>
           <p><b>Players under 13</b> are never signed in, cannot post scores, and get no game ad
@@ -242,8 +244,8 @@ export default function PrivacyView() {
 
         <section>
           <h2>What's stored on your device</h2>
-          <p>In your browser's local storage: your progress and service record, saved layouts,
-            audio settings, your generated leaderboard callsign, private score-retry tokens,
+          <p>In your browser's local storage: your progress and service record, rank and the
+            cosmetics you bought with Salvage, saved layouts, audio settings, your generated leaderboard callsign, private score-retry tokens,
             your anonymous player ID once you have one, and your privacy choices. Firebase keeps
             your anonymous sign-in and a small record of the date and its own version number in the
             browser's IndexedDB, and the game keeps an offline copy of its own files. None of
@@ -253,9 +255,9 @@ export default function PrivacyView() {
 
         <section>
           <h2>What we collect (anonymous)</h2>
-          <p>Players 13 and older are signed in anonymously the first time they post a score or buy
-            a map theme, or, unless they opted out below or their browser sends Global Privacy
-            Control, the first time they play a run: a random player ID, no name or email. What we
+          <p>Players 13 and older are signed in anonymously the first time they post a score, or,
+            unless they opted out below or their browser sends Global Privacy Control, the first
+            time they play a run: a random player ID, no name or email. What we
             keep is tied to that ID, never to your identity:</p>
           <ul>
             <li><b>Leaderboard scores</b> you choose to submit (callsign, cash, kills, wave)
@@ -311,8 +313,9 @@ export default function PrivacyView() {
               <div>
                 <div className="privacy-control-name">Download my data</div>
                 <div className="privacy-control-sub">{IS_PORTAL_BUILD
-                  ? 'Export everything stored on this device as JSON.'
-                  : `Export what this game keeps in this browser (local storage and IndexedDB) as JSON. Not included: ${EXPORT_LEAVES_OUT}`}</div>
+                  ? "Saves what this game keeps in this browser as a JSON file. It leaves out posted scores, replays and other records on the game's servers."
+                  : `Saves what this game keeps in this browser (local storage and IndexedDB) as a JSON file. Not included: ${EXPORT_LEAVES_OUT}`}
+                  {' '}To ask for a copy of the server records, {dataRequestChannel()}.</div>
               </div>
               <button className="privacy-toggle" data-testid="privacy.controls.export" onClick={() => void doExport()}>DOWNLOAD</button>
             </div>
@@ -323,8 +326,8 @@ export default function PrivacyView() {
                 <div className="privacy-control-sub">
                   {cleared
                     ? 'Done. The data in this browser is erased.'
-                    : IS_PORTAL_BUILD ? "If you posted a score or bought a map theme: first erase your scores, their replays and your map themes from the game's servers. Then erase progress, settings, callsign and the anonymous player ID from this browser."
-                    : 'If you were signed in: first erase your records on our servers (posted scores, the replays of those runs, telemetry, run analytics, feedback and map themes you bought). Then erase everything this game keeps in this browser: progress, rank, cosmetics, callsign, privacy choices, feedback reply receipts, the anonymous sign-in and the offline copy.'}
+                    : IS_PORTAL_BUILD ? "If you posted a score: first erase your scores and their replays from the game's servers. Then erase progress, settings, callsign, map themes and the anonymous player ID from this browser."
+                    : 'If you were signed in: first erase your records on our servers (posted scores, the replays of those runs, telemetry, run analytics and feedback). Then erase everything this game keeps in this browser: progress, rank, cosmetics, callsign, privacy choices, feedback reply receipts, the anonymous sign-in and the offline copy.'}
                 </div>
               </div>
               <button className="privacy-toggle danger" data-testid="privacy.controls.delete" disabled={cleared || deleting} onClick={doDelete}>

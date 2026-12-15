@@ -6,8 +6,9 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 // Functions are blocked and only recorded. Portal builds ask the age question at the
 // first post, not at boot. Asserts that before an answer only the portal's SDK, public
 // Firestore reads and Firestore's connectivity probe leave the browser and only local
-// progress is stored; that the privacy page opens without an answer; that an under-13
-// answer (asked at a map theme purchase) never signs in, writes or is asked again; and
+// progress is stored; that the privacy page opens without an answer; that a map theme
+// is bought with local Salvage, asking nothing; that an under-13 answer (asked as a
+// post asks it) never signs in, writes or is asked again; and
 // that an answered 13+ player's run opens no Firestore write stream (telemetry,
 // analytics, checkpoints and the live replay mirror are all off; only a post writes).
 
@@ -127,22 +128,33 @@ test('portal build sends and stores nothing beyond the verified leaderboard @por
   await browseAndPlayWave(kid);
   await expectRestricted(kid, kidSeen, 'unanswered after a wave', ['nvd-meta-v2', 'nvd-progress-v1']);
 
-  // Under 13, asked at a theme purchase: the theme stays locked and the answer persists.
-  phase.name = 'under13';
+  // A map theme is bought with this browser's Salvage: no age question, no sign-in.
   await kid.getByTestId('menu.tabs.operations').click();
   await kid.getByTestId('ui.map-theme-picker.theme-ember').click();
+  await expect(kid.getByTestId('ui.map-theme-picker.theme-ember'), 'the theme is bought and equipped').toHaveAttribute('aria-pressed', 'true');
+  await expect(kid.getByTestId('app.age-gate.dialog'), 'buying a theme asks no age question').toHaveCount(0);
+  await expectRestricted(kid, kidSeen, 'unanswered after a theme purchase', ['nvd-meta-v2', 'nvd-progress-v1']);
+
+  // Under 13, asked at a post (the question a score submit opens): the answer persists,
+  // and themes still buy and equip on this device.
+  phase.name = 'under13';
+  await kid.evaluate(() => {
+    const modulePath = '/src/game/ageQuestion.ts';
+    void import(/* @vite-ignore */ modulePath).then((ageQuestion) => ageQuestion.askAgeToPost());
+  });
   await expect(kid.getByTestId('app.age-gate.dialog')).toBeVisible();
   await kid.getByTestId('app.age-gate.birth-month').selectOption('1');
   await kid.getByTestId('app.age-gate.birth-year').selectOption(String(new Date().getFullYear() - 10));
   await kid.getByTestId('app.age-gate.confirm').click();
   await expect(kid.getByTestId('app.age-gate.dialog')).toContainText('Your scores stay on this device.');
   await kid.getByTestId('app.age-gate.enter').click();
-  await expect(kid.getByTestId('ui.map-theme-picker.theme-ember')).toBeDisabled();
+  await kid.getByTestId('ui.map-theme-picker.theme-glacier').click();
+  await expect(kid.getByTestId('ui.map-theme-picker.theme-glacier'), 'under-13 buys a theme on this device').toHaveAttribute('aria-pressed', 'true');
   await kid.reload();
   await expect(kid.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
   await kid.getByTestId('menu.tabs.operations').click();
-  await expect(kid.getByTestId('ui.map-theme-picker.theme-ember'), 'under-13 is never asked again').toBeDisabled();
-  await expect(kid.getByTestId('app.age-gate.dialog')).toHaveCount(0);
+  await expect(kid.getByTestId('ui.map-theme-picker.theme-glacier'), 'the theme stays bought').toHaveAttribute('aria-pressed', 'true');
+  await expect(kid.getByTestId('app.age-gate.dialog'), 'under-13 is never asked again').toHaveCount(0);
   await kid.waitForTimeout(1_000);
   await expectRestricted(kid, kidSeen, 'under-13', ['nvd-consent-v1', 'nvd-meta-v2', 'nvd-progress-v1']);
   await kidContext.close();

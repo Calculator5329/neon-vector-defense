@@ -22,7 +22,7 @@ project. Server-side storage below is read from the Cloud Functions code.
   The portal SDK is loaded from the portal's host.
 * **Children?** The game starts without asking. It asks for birth month and
   year the first time a player would post: submitting a score, banking a
-  freeplay wave, finishing a Gauntlet Protocol leg or buying a map theme. Until
+  freeplay wave or finishing a Gauntlet Protocol leg. Until
   the player answers, and for a player under 13: no sign-in, no score posting,
   nothing saved on the game's servers. Under 13 also gets no game-requested ad
   breaks, and is never asked again.
@@ -36,8 +36,9 @@ project. Server-side storage below is read from the Cloud Functions code.
 | Leaderboard tab, replay viewer | Firestore reads of public leaderboard rows and public replays | Nothing new |
 | Playing a run | Nothing (portal SDK gameplay events, and ad break requests to the portal SDK except for a player under 13) | Progress at run end |
 | 13+ submits a score | Anonymous sign-up to Firebase Authentication. Public replay to `runs/{runId}`: callsign, map, difficulty, seed, recorded moves, outcome, durations and tower summary. Ownership index `replayOwners/{playerId}/runs/{runId}`: player ID, run ID, time, build. Score claim to the `submitScore` function: callsign, credits, kills, wave, client time, player ID, run ID, a one-time replay token, challenge ID | Firebase's IndexedDB `firebaseLocalStorageDb` (anonymous session), `nvd-server-uid-v1` (player ID), `nvd-replay-tokens-v1` (tokens for score retry, pruned after 60 days) |
-| 13+ buys a map theme with earned Salvage | Anonymous sign-up if not already signed in, then the `purchaseCosmeticEntitlement` function: theme ID and a random request ID | `nvd-entitlements-v1:{playerId}` (owned themes) |
-| Privacy screen, Download | Nothing | A JSON file of every `nvd-` key, saved by the browser |
+| Buying a map theme or palette with earned Salvage (any age, no age question, works offline) | Nothing | `nvd-meta-v2` (Salvage spent, cosmetic owned and equipped) |
+| Operations tab, for a 13+ player already signed in for a score | Firestore read of that player's own map theme grants, using the session already on the device; never signs in | `nvd-entitlements-v1:{playerId}` (grants read) |
+| Privacy screen, Download | Nothing | A JSON file of every `nvd-` key, saved by the browser. It holds only what is in this browser; posted scores, replays and other server records are not in it. The privacy page tells the player how to ask the developer for those |
 | Privacy screen, Delete | If the player was signed in, first the `deleteMyData` function (no arguments; the server erases the signed-in player's records, listed below), then one Firebase Authentication request while the session is signed out. If the function fails, nothing is erased and the player can try again or erase this browser only | Removes every `nvd-` key, then writes `nvd-consent-v1` back as unanswered so the age question is asked again at the next post. The anonymous session record is removed from `firebaseLocalStorageDb`; the heartbeat store stays |
 
 Every request goes to one of these hosts. Firebase receives the player's IP
@@ -46,8 +47,8 @@ address and ordinary browser request headers with each request.
 | Host | Purpose |
 | --- | --- |
 | `firestore.googleapis.com` | Configuration, challenges, leaderboard and replay reads; replay and ownership writes on a score submit |
-| `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Anonymous sign-in and token refresh, 13+ only, on a score submit or map theme purchase |
-| `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission, map theme purchase and the privacy screen's delete, 13+ only |
+| `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Anonymous sign-in and token refresh, 13+ only, on a score submit |
+| `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission and the privacy screen's delete, 13+ only |
 | `sdk.crazygames.com` or `game-cdn.poki.com` | The portal's SDK |
 | `www.google.com`, path `/images/cleardot.gif` only | Firestore's connectivity probe: a 1x1 image Firestore's connection library loads after a failed request, to tell a blocked network from a dead one. No game data is sent |
 

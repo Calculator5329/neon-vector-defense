@@ -86,10 +86,24 @@ function load(): MetaState {
   return fresh();
 }
 let cache = load();
+// A failed write leaves the in-memory state ahead of the save, so reload() keeps it.
+let saveFailed = false;
 function save() {
   if (DEMO_MODE) return;
-  try { if (typeof localStorage !== 'undefined') localStorage.setItem(META_KEY, JSON.stringify(cache)); }
-  catch { /* full or blocked — non-fatal */ }
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(META_KEY, JSON.stringify(cache));
+    saveFailed = false;
+  } catch { saveFailed = true; /* full or blocked — non-fatal */ }
+}
+/** Adopt the save as another tab may have left it. Unreadable storage, a failed earlier
+ *  write and demo mode (which never saves) keep the in-memory state. */
+function reload() {
+  if (DEMO_MODE || saveFailed) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const raw = localStorage.getItem(META_KEY);
+    cache = raw ? dropRetiredCosmetics({ ...fresh(), ...JSON.parse(raw) }) : fresh();
+  } catch { /* unreadable — keep the in-memory state */ }
 }
 
 // One-time seed so existing players don't start at rank 1. Reads lifetime counters once;
@@ -358,20 +372,20 @@ export const meta = {
   markComebackSeen(dayKey: string) { cache.comebackSeenFor = dayKey; save(); },
   get comebackSeenFor(): string { return cache.comebackSeenFor; },
 
-  owns(id: string): boolean { return ownsEntitlement(id, cache.cosmetics.includes(id)); },
-  /** @deprecated Paid grants are asynchronous and must use purchaseEntitlement(). */
+  /** Owned when bought in this browser or granted to the signed-in player on the server. */
+  owns(id: string): boolean { return cache.cosmetics.includes(id) || ownsEntitlement(id); },
+  /** Buy a cosmetic with the Salvage earned in this browser: no sign-in, no network. Re-reads
+   *  the save first so another tab's spend counts, and charges at most once per id (a second
+   *  call, such as a double click, finds it owned). Returns whether the id is owned after. */
   buyCosmetic(id: string, cost: number): boolean {
-    // Retained temporarily for older UI call sites, but intentionally cannot
-    // mutate ownership: every paid grant must pass the server transaction.
-    void id;
-    void cost;
-    return false;
-  },
-  /** Mirror a confirmed server grant for anonymous offline fallback. */
-  recordServerEntitlement(id: string, salvageBalance: number) {
-    if (!cache.cosmetics.includes(id)) cache.cosmetics.push(id);
-    cache.salvage = Math.max(0, Math.floor(salvageBalance));
+    reload();
+    if (this.owns(id)) return true;
+    const price = Math.max(0, Math.floor(cost));
+    if (!Number.isFinite(price) || cache.salvage < price) return false;
+    cache.salvage -= price;
+    cache.cosmetics.push(id);
     save();
+    return true;
   },
   equip(slot: string, id: string) { cache.cosmeticEquipped[slot] = id; save(); },
   get equippedPalette(): string { return cache.cosmeticEquipped['accent'] ?? 'standard'; },

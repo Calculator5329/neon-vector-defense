@@ -1,8 +1,8 @@
-// Cosmetic-only server entitlement cache. Never imported by simulation, score,
-// replay, tower, or bot paths.
-import { cachedServerUid, ensureServerUid } from './anonAuth';
+// Cosmetic-only server entitlement cache: reads grants an earlier version of the game
+// recorded on the server. Cosmetics are now bought locally (meta.buyCosmetic); this
+// module never buys. Never imported by simulation, score, replay, tower, or bot paths.
+import { cachedServerUid, restoredServerUid } from './anonAuth';
 import { canSubmitScore } from './consent';
-import { app } from './firebaseClient';
 import { firestore } from './firestoreLazy';
 
 import { DEMO_MODE } from '../appShared';
@@ -71,29 +71,25 @@ export function subscribeEntitlements(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
-/**
- * Server state wins once fetched. Before that, cached server grants and the
- * legacy anonymous local cache remain available so offline cosmetics do not
- * disappear merely because Firebase cannot start.
- */
-export function ownsEntitlement(cosmeticId: string, anonymousOfflineFallback = false): boolean {
-  if (snapshot.cosmeticIds.includes(cosmeticId)) return true;
-  return snapshot.source !== 'server' && anonymousOfflineFallback;
+/** True when the server recorded this cosmetic for the signed-in player. */
+export function ownsEntitlement(cosmeticId: string): boolean {
+  return snapshot.cosmeticIds.includes(cosmeticId);
 }
 
-/** Server grants need an anonymous Firebase account, so under-13 and unanswered-gate
- *  players never load them. Viewing the Operations tab never signs a player in: grants
- *  load only once the player has signed in for a score or a purchase. */
+/** Server grants belong to an anonymous Firebase account, so under-13 and unanswered
+ *  players never load them, and a player who never signed in has none to load. */
 function mayUseServerEntitlements(): boolean {
   return canSubmitScore() && cachedServerUid() !== null;
 }
 
+/** Loads the signed-in player's server grants. Uses the session already on this device
+ *  and never signs in, so opening a menu creates no account. */
 export function loadEntitlements(): Promise<EntitlementSnapshot> {
   if (DEMO_MODE || !mayUseServerEntitlements()) return Promise.resolve(snapshot);
   if (loadPromise) return loadPromise;
   loadPromise = (async () => {
-    const uid = await ensureServerUid();
-    if (!uid) return snapshot;
+    const uid = await restoredServerUid();
+    if (!uid || !mayUseServerEntitlements()) return snapshot;
     const local = readLocal(uid);
     if (local) replace(local);
     try {
@@ -107,27 +103,4 @@ export function loadEntitlements(): Promise<EntitlementSnapshot> {
     }
   })().finally(() => { loadPromise = null; });
   return loadPromise;
-}
-
-function requestId(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return `cos_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
-}
-
-export async function purchaseEntitlement(cosmeticId: string): Promise<EntitlementSnapshot> {
-  if (DEMO_MODE) throw new Error('demo-mode');
-  if (!canSubmitScore()) throw new Error('safe-mode');
-  const uid = await ensureServerUid();
-  if (!uid) throw new Error('auth-unavailable');
-  const { getFunctions, httpsCallable } = await import('firebase/functions');
-  const callable = httpsCallable<
-    { cosmeticId: string; requestId: string },
-    { granted: boolean; cosmeticIds: string[]; salvageBalance: number }
-  >(getFunctions(app, 'us-central1'), 'purchaseCosmeticEntitlement');
-  const response = await callable({ cosmeticId, requestId: requestId() });
-  if (!response.data.granted) throw new Error('grant-rejected');
-  const value = safeSnapshot(response.data, 'server');
-  storeLocal(uid, value);
-  return replace(value);
 }

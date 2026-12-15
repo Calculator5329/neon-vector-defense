@@ -2,6 +2,35 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: privacy choices reach every open tab, and cosmetics buy on the device
+
+A second open tab kept the privacy answer it loaded with, so an under-13
+answer, an analytics opt-out or a data erase made in one tab did not reach a
+tab that was already open. The message inbox asked the server for admin
+replies whatever the current answer. A map theme or palette with enough
+Salvage showed an enabled Buy button whose purchase always failed, silently,
+and opening the Operations tab could sign a returning player in again. The
+privacy page's Download did not say that posted scores and replays are not in
+the file.
+
+- Every privacy decision re-reads the stored answer, in every tab, including
+  one whose storage event has not arrived, and a key removed by an erase
+  reads as unanswered. A setter changes only its own field of what is stored,
+  and an under-13 answer is never lifted. Listeners hear changes made in
+  other tabs, so the privacy page and the inbox update without a reload.
+- The inbox asks for and shows admin replies only while the player is 13 or
+  older, and clears them when that changes.
+- Map themes and palettes are bought with the Salvage earned in this
+  browser: one charge per cosmetic (a double click finds it owned), no
+  sign-in, no network and no age question, in safe mode and offline. Themes
+  the server granted earlier still show as owned, read with the session
+  already on the device. The client purchase call and the old purchase stub
+  are gone; the server function stays, unused.
+- The privacy page says what Download holds and leaves out (posted scores,
+  replays and other server records) and how to ask for those, in both
+  builds, and no longer says that buying a theme asks the age question or
+  signs in. `docs/store/data.md` matches.
+
 ## 2026-12-15: portal players start playing before any question, and names are generated
 
 Portal builds asked for a birth month and year before the game could start,

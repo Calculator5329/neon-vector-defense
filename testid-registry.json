@@ -3,7 +3,7 @@
   "predicateVersion": 4,
   "grammar": "area.component.element[.qualifier]",
   "generatedFrom": "src/**/*.{tsx,jsx} and journeys/manifest.json",
-  "sourceDigest": "sha256:639255338874b6c700b930b9815b636f8d228879e1a24b084715fb57e63de255",
+  "sourceDigest": "sha256:253f7e96086addcc02e72200ed2a847ec8399bac12e4ed0d9201804753e25dd2",
   "journeyCoverage": {
     "controlPath": 3,
     "urlPath": 1
@@ -1922,7 +1922,7 @@
     {
       "id": "app.feedback.check-replies",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 167,
+      "line": 175,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1933,7 +1933,7 @@
     {
       "id": "app.feedback.close",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 156,
+      "line": 164,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1944,7 +1944,7 @@
     {
       "id": "app.feedback.message",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 203,
+      "line": 211,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "textarea",
@@ -1957,7 +1957,7 @@
     {
       "id": "app.feedback.restore-dismissed",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 192,
+      "line": 200,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1968,7 +1968,7 @@
     {
       "id": "app.feedback.root",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 150,
+      "line": 158,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -1977,7 +1977,7 @@
     {
       "id": "app.feedback.send",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 212,
+      "line": 220,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1988,7 +1988,7 @@
     {
       "id": "app.feedback.tab-inbox",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 159,
+      "line": 167,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1999,7 +1999,7 @@
     {
       "id": "app.feedback.tab-send",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 162,
+      "line": 170,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2010,7 +2010,7 @@
     {
       "id": "app.feedback.toggle",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 220,
+      "line": 228,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2866,7 +2866,7 @@
     {
       "id": "menu.ops.board",
       "file": "src/OperationsBoard.tsx",
-      "line": 167,
+      "line": 157,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2875,7 +2875,7 @@
     {
       "id": "menu.ops.claim-all",
       "file": "src/OperationsBoard.tsx",
-      "line": 157,
+      "line": 147,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2886,7 +2886,7 @@
     {
       "id": "menu.ops.map-themes",
       "file": "src/OperationsBoard.tsx",
-      "line": 146,
+      "line": 136,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2895,7 +2895,7 @@
     {
       "id": "menu.ops.rank-bar",
       "file": "src/OperationsBoard.tsx",
-      "line": 62,
+      "line": 61,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2904,7 +2904,7 @@
     {
       "id": "menu.ops.root",
       "file": "src/OperationsBoard.tsx",
-      "line": 60,
+      "line": 59,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -3105,7 +3105,7 @@
     {
       "id": "privacy.controls.delete",
       "file": "src/PrivacyView.tsx",
-      "line": 330,
+      "line": 333,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3116,7 +3116,7 @@
     {
       "id": "privacy.controls.delete-local",
       "file": "src/PrivacyView.tsx",
-      "line": 340,
+      "line": 343,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3127,7 +3127,7 @@
     {
       "id": "privacy.controls.export",
       "file": "src/PrivacyView.tsx",
-      "line": 317,
+      "line": 320,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3138,7 +3138,7 @@
     {
       "id": "privacy.controls.opt-out",
       "file": "src/PrivacyView.tsx",
-      "line": 305,
+      "line": 307,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3149,7 +3149,7 @@
     {
       "id": "privacy.page.back",
       "file": "src/PrivacyView.tsx",
-      "line": 207,
+      "line": 209,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3160,7 +3160,7 @@
     {
       "id": "privacy.page.player-id",
       "file": "src/PrivacyView.tsx",
-      "line": 353,
+      "line": 356,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "code",
@@ -3340,7 +3340,7 @@
     {
       "id": "ui.map-theme-picker.root",
       "file": "src/ui/MapThemePicker.tsx",
-      "line": 44,
+      "line": 35,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -3571,7 +3571,7 @@
     {
       "pattern": "app.feedback.dismiss-*",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 176,
+      "line": 184,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3731,7 +3731,7 @@
     {
       "pattern": "menu.ops.claim-*",
       "file": "src/OperationsBoard.tsx",
-      "line": 197,
+      "line": 187,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3741,7 +3741,7 @@
     {
       "pattern": "menu.ops.palette-*",
       "file": "src/OperationsBoard.tsx",
-      "line": 107,
+      "line": 106,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3751,7 +3751,7 @@
     {
       "pattern": "menu.ops.quest-*",
       "file": "src/OperationsBoard.tsx",
-      "line": 183,
+      "line": 173,
       "attribute": "data-testid",
       "tag": "div",
       "actions": []
@@ -3769,7 +3769,7 @@
     {
       "pattern": "ui.map-theme-picker.theme-*",
       "file": "src/ui/MapThemePicker.tsx",
-      "line": 54,
+      "line": 43,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -6884,7 +6884,7 @@
     {
       "id": "candidate:1cdb747ce225e35e",
       "file": "src/OperationsBoard.tsx",
-      "line": 107,
+      "line": 106,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6897,7 +6897,7 @@
     {
       "id": "candidate:6a8b07abf9995f2b",
       "file": "src/OperationsBoard.tsx",
-      "line": 156,
+      "line": 146,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6910,7 +6910,7 @@
     {
       "id": "candidate:6c1e3438f5bc41b9",
       "file": "src/OperationsBoard.tsx",
-      "line": 197,
+      "line": 187,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6923,7 +6923,7 @@
     {
       "id": "candidate:ad9f961036e789e1",
       "file": "src/PrivacyView.tsx",
-      "line": 207,
+      "line": 209,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6936,7 +6936,7 @@
     {
       "id": "candidate:bf55007e2c97f13c",
       "file": "src/PrivacyView.tsx",
-      "line": 305,
+      "line": 307,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6949,7 +6949,7 @@
     {
       "id": "candidate:1cb9fab54ff458cd",
       "file": "src/PrivacyView.tsx",
-      "line": 317,
+      "line": 320,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6962,7 +6962,7 @@
     {
       "id": "candidate:454608b48fa56dd1",
       "file": "src/PrivacyView.tsx",
-      "line": 330,
+      "line": 333,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6975,7 +6975,7 @@
     {
       "id": "candidate:04b1d5eeb4d2a11c",
       "file": "src/PrivacyView.tsx",
-      "line": 340,
+      "line": 343,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7121,7 +7121,7 @@
     {
       "id": "candidate:acbf66553fcbeaea",
       "file": "src/ui/MapThemePicker.tsx",
-      "line": 53,
+      "line": 42,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7212,7 +7212,7 @@
     {
       "id": "candidate:908cea17205c5357",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 156,
+      "line": 164,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7225,7 +7225,7 @@
     {
       "id": "candidate:0316f374fef383b1",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 159,
+      "line": 167,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7238,7 +7238,7 @@
     {
       "id": "candidate:17eaaf96f09adb1e",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 162,
+      "line": 170,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7251,7 +7251,7 @@
     {
       "id": "candidate:6c471d3f237d3358",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 167,
+      "line": 175,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7264,7 +7264,7 @@
     {
       "id": "candidate:25730ec59a6cb9b1",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 176,
+      "line": 184,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7277,7 +7277,7 @@
     {
       "id": "candidate:bee5931287144b0a",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 192,
+      "line": 200,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7290,7 +7290,7 @@
     {
       "id": "candidate:2909e8f8d88294cf",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 203,
+      "line": 211,
       "element": "textarea",
       "classification": "definite",
       "evidence": [
@@ -7303,7 +7303,7 @@
     {
       "id": "candidate:b3693028269b6d7a",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 212,
+      "line": 220,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7316,7 +7316,7 @@
     {
       "id": "candidate:0f6c9096f91ffeaf",
       "file": "src/widgets/FeedbackWidget.tsx",
-      "line": 220,
+      "line": 228,
       "element": "button",
       "classification": "definite",
       "evidence": [

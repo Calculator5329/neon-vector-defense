@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   submitFeedback,
   fetchFeedbackReplies,
   type FeedbackReply,
   type FeedbackReceipt,
 } from '../game/leaderboard';
-import { canSubmitScore } from '../game/consent';
+import { canSubmitScore, onConsentChange } from '../game/consent';
 import { appMetrics } from '../game/metrics';
 import { sfx } from '../game/sound';
 import { PERF_MAP, WIDGET_OPEN_EVENT } from '../appShared';
@@ -68,16 +68,24 @@ export function FeedbackWidget({ ctx, blocked = false, sideOpen = false }: { ctx
   const [readAt, setReadAt] = useState(() => feedbackReadAt());
   const [dismissedReplies, setDismissedReplies] = useState<string[]>(() => loadDismissedReplyIds());
   const [checkingReplies, setCheckingReplies] = useState(false);
+  // Feedback and its replies are a 13+ feature; the widget follows consent as it changes,
+  // in this tab or another, so it never asks the server for replies or shows old ones
+  // to a player who is under 13 or unanswered.
+  const repliesAllowed = useSyncExternalStore(onConsentChange, canSubmitScore);
   const MAX = 1000;
   const refreshReplies = useCallback(async () => {
+    if (!canSubmitScore()) return;
     setCheckingReplies(true);
     const rows = await fetchFeedbackReplies(loadFeedbackReceipts());
     rows.sort((a, b) => b.replyTs - a.replyTs);
-    setReplies(rows);
+    setReplies(canSubmitScore() ? rows : []);
     setCheckingReplies(false);
   }, []);
   useEffect(() => {
-    if (PERF_MAP !== null) return;
+    if (!repliesAllowed) setReplies([]);
+  }, [repliesAllowed]);
+  useEffect(() => {
+    if (PERF_MAP !== null || !repliesAllowed) return;
     const intervalMs = open ? 15000 : 60000;
     if (open || !document.body.classList.contains('game-active')) void refreshReplies();
     const id = window.setInterval(() => {
@@ -86,7 +94,7 @@ export function FeedbackWidget({ ctx, blocked = false, sideOpen = false }: { ctx
       void refreshReplies();
     }, intervalMs);
     return () => window.clearInterval(id);
-  }, [open, refreshReplies]);
+  }, [open, refreshReplies, repliesAllowed]);
   useEffect(() => {
     if (!open || replies.length === 0) return;
     const newest = Math.max(...replies.map((r) => r.replyTs));
@@ -109,7 +117,7 @@ export function FeedbackWidget({ ctx, blocked = false, sideOpen = false }: { ctx
     };
   }, [ctx, open]);
   if (PERF_MAP !== null) return null; // not during perf runs
-  const canSendFeedback = canSubmitScore();
+  const canSendFeedback = repliesAllowed;
   const send = async () => {
     const t = text.trim();
     if (!t || !canSendFeedback) return;
@@ -129,9 +137,9 @@ export function FeedbackWidget({ ctx, blocked = false, sideOpen = false }: { ctx
     setTab('inbox');
     setTimeout(() => setState('idle'), 2200);
   };
-  const visibleReplies = replies.filter((r) => !dismissedReplies.includes(r.id));
+  const visibleReplies = repliesAllowed ? replies.filter((r) => !dismissedReplies.includes(r.id)) : [];
   const unread = visibleReplies.filter((r) => r.replyTs > readAt).length;
-  const dismissedCount = replies.length - visibleReplies.length;
+  const dismissedCount = repliesAllowed ? replies.length - visibleReplies.length : 0;
   const sentCount = loadFeedbackReceipts().length;
   const dismissReply = (id: string) => {
     const next = [...dismissedReplies, id];

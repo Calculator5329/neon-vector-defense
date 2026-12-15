@@ -1,7 +1,12 @@
 // Shared consent + age-gate foundation. Single source of truth for the privacy
 // contract every write/score path must honor. Framework-light (no React/router):
-// a module-level cache backed by localStorage, plus a tiny pub/sub so the UI and
-// storage layers can react without prop-drilling.
+// the answer stored in localStorage, plus a tiny pub/sub so the UI and storage
+// layers can react without prop-drilling.
+//
+// Every tab follows the stored answer: each gate re-reads it (so a tab whose storage
+// event has not arrived yet still decides on the latest answer), a setter changes only
+// its own field of what is stored now, and listeners hear changes made in other tabs.
+// When storage cannot be read, the in-memory state governs this session.
 //
 // Contract (do not drift):
 //   localStorage 'nvd-consent-v1' = { ageBand, birthYear?, sell, gpc, ts }
@@ -12,7 +17,7 @@
 //   canWriteAnalytics, so a privacy-conscious adult (opted out of sale / GPC on) can still
 //   post a verifiable score. The live replay mirror (replayStreams, streamed at wave
 //   boundaries) is NOT read by verification, so it is analytics-tier (canWriteAnalytics):
-//   an opted-out or GPC adult is signed in only when they post a score or buy a theme.
+//   an opted-out or GPC adult is signed in only when they post a score.
 //   under-13 => permanent restricted COPPA-safe path; 'unknown' => restricted until answered.
 //   The hosted build asks at entry; portal builds ask at the first post (asksAgeLater).
 
@@ -73,25 +78,48 @@ function sanitize(raw: unknown): ConsentState {
   };
 }
 
-function load(): ConsentState {
+function parse(raw: string | null): ConsentState {
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
-    const state = raw ? sanitize(JSON.parse(raw)) : defaults();
-    // GPC is sticky-once-true: a header observed this load OR persisted earlier stays on.
-    state.gpc = state.gpc || detectGpc();
-    return state;
+    return raw ? sanitize(JSON.parse(raw)) : defaults();
   } catch {
-    const state = defaults();
-    state.gpc = detectGpc();
-    return state;
+    return defaults();
   }
 }
 
-let cache = load();
+/** The raw stored value, or undefined when storage cannot be read. */
+function readStored(): string | null | undefined {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What `cache` was last read from or written as; a different stored value means another
+ *  tab wrote (or erased) the answer. */
+let storedRaw = readStored();
+let cache = parse(storedRaw ?? null);
+// GPC is sticky-once-true: a header observed this load OR persisted earlier stays on.
+cache.gpc = cache.gpc || detectGpc();
+
+/** Adopt the stored answer if another tab changed it. Returns true when it did. */
+function sync(): boolean {
+  const raw = readStored();
+  if (raw === undefined || raw === storedRaw) return false;
+  storedRaw = raw;
+  const next = parse(raw);
+  next.gpc = next.gpc || cache.gpc || detectGpc();
+  const changed = JSON.stringify(next) !== JSON.stringify(cache);
+  cache = next;
+  return changed;
+}
 
 function save(): void {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, JSON.stringify(cache));
+    if (typeof localStorage === 'undefined') return;
+    const raw = JSON.stringify(cache);
+    localStorage.setItem(KEY, raw);
+    storedRaw = raw;
   } catch { /* storage full or blocked — non-fatal, in-memory state still governs this session */ }
 }
 
@@ -112,31 +140,46 @@ function emit(): void {
   }
 }
 
+/** Re-read the stored answer before a decision. A change another tab made is told to
+ *  listeners after the current call, so a gate read during a render never re-enters it. */
+function current(): ConsentState {
+  if (sync()) queueMicrotask(emit);
+  return cache;
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (event) => {
+    const key = (event as StorageEvent).key;
+    if ((key === KEY || key === null) && sync()) emit();
+  });
+}
+
 // ---- getters ----
 
 /** Immutable snapshot of the current consent state (GPC re-checked lazily). */
 export function consentState(): ConsentState {
-  // The navigator flag can resolve after first paint; fold a late true back in.
-  if (!cache.gpc && detectGpc()) { cache.gpc = true; save(); }
+  gpcActive();
   return { ...cache };
 }
 
 export function ageBand(): AgeBand {
-  return cache.ageBand;
+  return current().ageBand;
 }
 
 export function sellChoice(): SellChoice {
-  return cache.sell;
+  return current().sell;
 }
 
 export function gpcActive(): boolean {
-  if (!cache.gpc && detectGpc()) { cache.gpc = true; save(); }
+  // The navigator flag can resolve after first paint; fold a late true back in.
+  if (!current().gpc && detectGpc()) { cache.gpc = true; save(); }
   return cache.gpc;
 }
 
 /** 'full' unlocks heavy analytics; anything else is the restricted/COPPA-safe path. */
 export function consentTier(): ConsentTier {
-  return cache.ageBand === 'adult' && cache.sell !== 'optout' && !gpcActive()
+  const gpc = gpcActive();
+  return cache.ageBand === 'adult' && cache.sell !== 'optout' && !gpc
     ? 'full'
     : 'restricted';
 }
@@ -149,27 +192,28 @@ export function canWriteAnalytics(): boolean {
 /** Gate for posting to any public leaderboard, persisting a callsign, AND the run replay
  *  (the replay backs score verification, so it is a score-tier — not analytics-tier — write). */
 export function canSubmitScore(): boolean {
-  return cache.ageBand === 'adult';
+  return current().ageBand === 'adult';
 }
 
 /** True until the age question has been answered. The hosted build asks it at entry and
  *  blocks first paint; portal builds ask it later (asksAgeLater). */
 export function needsAgeGate(): boolean {
-  return cache.ageBand === 'unknown';
+  return current().ageBand === 'unknown';
 }
 
 /** Portal builds start unanswered and ask the age question at the first action that would
- *  sign in or post (a score, a freeplay bank, a Gauntlet Protocol leg, a theme purchase).
+ *  sign in or post (a score, a freeplay bank, a Gauntlet Protocol leg).
  *  Until then the player is on the restricted path, like an under-13 player. */
 export function asksAgeLater(): boolean {
-  return IS_PORTAL_BUILD && cache.ageBand === 'unknown';
+  return IS_PORTAL_BUILD && current().ageBand === 'unknown';
 }
 
 // ---- setters ----
 
 /**
  * Record the neutral age-gate answer from a birth year. Computes the band on-device.
- * Under-13 is a permanent restricted path: callers present this once at entry.
+ * Under-13 is a permanent restricted path: callers present this once at entry, and an
+ * under-13 answer already stored (by this tab or another) is never lifted.
  * Invalid/empty years leave the band 'unknown' (gate stays up).
  */
 export function setAgeFromBirthYear(birthYear: number): AgeBand {
@@ -182,6 +226,8 @@ export function setAgeFromBirthDate(birthYear: number, birthMonth: number): AgeB
   const now = new Date();
   const nowYear = now.getFullYear();
   const nowMonth = now.getMonth() + 1;
+  current();
+  if (cache.ageBand === 'under13') return cache.ageBand;
   // reject implausible years; gate remains unanswered
   if (!Number.isFinite(year) || !Number.isFinite(month) || year < 1900 || year > nowYear || month < 1 || month > 12) {
     return cache.ageBand;
@@ -200,6 +246,7 @@ export function setAgeFromBirthDate(birthYear: number, birthMonth: number): AgeB
 /** Set the "sell/share my data" preference. 'optout' forces restricted tier. */
 export function setSell(choice: SellChoice): void {
   if (choice !== 'unset' && choice !== 'optout' && choice !== 'ok') return;
+  current();
   cache.sell = choice;
   cache.ts = Date.now();
   save();

@@ -336,19 +336,17 @@ test.describe('recruiter demo-mode audit', () => {
     const demoEntitlements = await page.evaluate(async () => {
       const modulePath = '/src/game/entitlements.ts';
       const entitlements = await import(/* @vite-ignore */ modulePath);
+      const metaPath = '/src/game/meta.ts';
+      const { meta } = await import(/* @vite-ignore */ metaPath);
       const before = entitlements.entitlementSnapshot();
       const loaded = await entitlements.loadEntitlements();
-      let purchaseError = '';
-      try {
-        await entitlements.purchaseEntitlement('palette-void');
-      } catch (error) {
-        purchaseError = error instanceof Error ? error.message : String(error);
-      }
-      return { before, loaded, after: entitlements.entitlementSnapshot(), purchaseError };
+      const savedBefore = localStorage.getItem('nvd-meta-v2');
+      meta.buyCosmetic('palette-void', 0);
+      return { before, loaded, after: entitlements.entitlementSnapshot(), savedBefore, savedAfter: localStorage.getItem('nvd-meta-v2') };
     });
     expect(demoEntitlements.loaded).toEqual(demoEntitlements.before);
     expect(demoEntitlements.after).toEqual(demoEntitlements.before);
-    expect(demoEntitlements.purchaseError).toBe('demo-mode');
+    expect(demoEntitlements.savedAfter, 'a demo purchase never writes the save').toBe(demoEntitlements.savedBefore);
     await expectNoAuditFailures(page, guards);
 
     await assertDeployBarOnlyOnDeployTab(page);

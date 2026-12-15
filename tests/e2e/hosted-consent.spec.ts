@@ -17,6 +17,9 @@ const PREVIEW = process.env.PLAYWRIGHT_PREVIEW === '1';
 const UID = 'hostedconsentuid01';
 const REFRESH_TOKEN = 'hosted-consent-refresh-token';
 const SIGN_IN = /identitytoolkit|securetoken/;
+// A feedback reply receipt kept from an earlier session, and the reply the server holds for it.
+const RECEIPT = { id: 'hostedfeedback01', token: 'hostedfeedbacktoken01', ts: Date.now() };
+const REPLY = 'Thanks, that is fixed now.';
 
 interface Seen { phase: string; host: string; path: string; body?: string }
 const FUNCTIONS_HOST = 'us-central1-neon-vector-defense-7.cloudfunctions.net';
@@ -37,6 +40,9 @@ async function recordNetwork(context: BrowserContext, phase: { name: string }, d
     const url = new URL(route.request().url());
     if (url.host === FUNCTIONS_HOST && route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     seen.push({ phase: phase.name, host: url.host, path: url.pathname, body: route.request().postData() ?? undefined });
+    if (url.host === FUNCTIONS_HOST && url.pathname === '/fetchFeedbackReplies') {
+      return route.fulfill({ ...json({ result: { replies: [{ id: RECEIPT.id, ctx: 'menu', ts: 1, reply: REPLY, replyTs: Date.now(), status: 'replied' }] } }), headers: CORS });
+    }
     if (url.host === FUNCTIONS_HOST && url.pathname === '/deleteMyData' && deleteAnswers.length) {
       return deleteAnswers.shift() === 'ok'
         ? route.fulfill({ ...json({ result: { ok: true, uid: UID, deleted: {} } }), headers: CORS })
@@ -110,10 +116,21 @@ async function playWave(page: Page) {
   await page.waitForTimeout(2_000);
 }
 
+async function abortRun(page: Page) {
+  await page.getByTestId('game.hud.abort').click();
+  const confirm = page.getByRole('button', { name: 'Confirm abort run' });
+  if (await confirm.isVisible({ timeout: 1_000 }).catch(() => false)) await confirm.click();
+  await expect(page.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
+}
+
+async function keepFeedbackReceipt(page: Page) {
+  await page.evaluate((receipt) => localStorage.setItem('nvd-feedback-receipts-v2', JSON.stringify([receipt])), RECEIPT);
+}
+
 test('hosted build waits for the age gate and keeps its privacy promises', async ({ browser }) => {
   test.skip(process.env.VITE_PORTAL === 'crazygames' || process.env.VITE_PORTAL === 'poki', 'hosted build only; portal-privacy.spec.ts covers the portal flavors');
   test.skip(test.info().project.name.includes('mobile'), 'one desktop journey covers the data contract');
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const contextOptions = { baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 }, acceptDownloads: true };
 
   // Under 13: nothing before the gate, then menus and one wave without a sign-in.
@@ -129,6 +146,8 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
     localStorage: [], sessionStorage: [], indexedDB: [], authRecords: 0, caches: [], serviceWorkers: 0, localDeviceId: false, cookies: [],
   });
 
+  // A returning browser: a reply receipt from an earlier session, now answered under 13.
+  await keepFeedbackReceipt(kid);
   phase.name = 'under13';
   await answerAgeGate(kid, 10);
   if (PREVIEW) {
@@ -139,6 +158,7 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   await playWave(kid);
   await expect.soft(kid.getByTestId('app.ai-help.root'), 'safe mode offers no AI help in a run').toHaveCount(0);
   const kidStorage = await storageSummary(kid);
+  expect.soft(kidSeen.filter((r) => r.path === '/fetchFeedbackReplies'), 'under-13 never asks for feedback replies').toEqual([]);
   expect.soft(kidSeen.filter((r) => SIGN_IN.test(r.host) || r.host.includes('cloudfunctions')), 'under-13 never signs in or calls a function').toEqual([]);
   expect.soft(kidStorage.indexedDB, 'under-13 holds no Firebase session').not.toContain('firebaseLocalStorageDb');
   expect.soft(kidStorage.localDeviceId, 'under-13 gets no local device id').toBe(false);
@@ -151,6 +171,7 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   const adult = await adultContext.newPage();
   await adult.goto('/');
   await answerAgeGate(adult, 30);
+  await keepFeedbackReceipt(adult);
   await expect.soft(adult.getByTestId('app.ai-help.root'), 'a 13+ player is offered AI help').toBeVisible();
   await browseTabs(adult);
   await adult.getByTestId('menu.tabs.leaderboard').click();
@@ -168,8 +189,21 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   await playWave(adult);
   await expect.poll(async () => (await storageSummary(adult)).authRecords, { timeout: 10_000 }).toBeGreaterThan(0);
 
+  // A second tab, open before the privacy choices below, follows them without a reload.
+  const other = await adultContext.newPage();
+  await other.goto('/');
+  await expect(other.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
+  await expect.soft(other.getByTestId('app.feedback.toggle'), 'a 13+ player is shown a feedback reply').toHaveAttribute('aria-label', '1 admin reply', { timeout: 10_000 });
+
   phase.name = 'privacy';
   await adult.goto('/?view=privacy');
+  await adult.getByTestId('privacy.controls.opt-out').click();
+  phase.name = 'other-tab-opted-out';
+  await playWave(other);
+  expect.soft(adultSeen.filter((r) => r.phase === phase.name && (SIGN_IN.test(r.host) || (r.host === FUNCTIONS_HOST && r.path !== '/fetchFeedbackReplies') || (r.host === 'firestore.googleapis.com' && /\/Write\/|:commit|:batchWrite/.test(r.path)))),
+    'a tab that has not reloaded honors an opt-out made in another tab').toEqual([]);
+  await abortRun(other);
+  phase.name = 'privacy';
   await expect.soft(adult.getByTestId('privacy.page.player-id'), 'the page shows the player ID to quote').toHaveText(UID);
   await expect.soft(adult.getByText('send a request with the in-game feedback button (✉) quoting that player ID'), 'with no contact address set, requests go through the feedback button').toBeVisible();
   const [download] = await Promise.all([adult.waitForEvent('download'), adult.getByTestId('privacy.controls.export').click()]);
@@ -194,6 +228,16 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   // Firebase holds its databases open on the privacy page, so their deletes finish once the
   // page is left; the session and database checks read the next load.
   expect.soft(await adult.evaluate(() => Object.keys(localStorage)), 'delete leaves only the reset age answer').toEqual(['nvd-consent-v1']);
+
+  // The other tab follows the erase: its old reply is gone and opening the inbox asks for none.
+  phase.name = 'other-tab-erased';
+  await expect.soft(other.getByTestId('app.feedback.toggle'), 'an erase in another tab hides the reply').toHaveAttribute('aria-label', 'Messages');
+  await other.getByTestId('app.feedback.toggle').click();
+  await other.getByTestId('app.feedback.tab-inbox').click();
+  await other.waitForTimeout(1_500);
+  await expect.soft(other.getByText(REPLY), 'no reply shown after the erase').toHaveCount(0);
+  expect.soft(adultSeen.filter((r) => r.phase === phase.name && (r.path === '/fetchFeedbackReplies' || SIGN_IN.test(r.host))), 'no reply request or sign-in after the erase').toEqual([]);
+  await other.close();
   await adult.goto('/');
   await expect(adult.getByTestId('app.age-gate.dialog')).toBeVisible({ timeout: 15_000 });
   const afterDelete = await storageSummary(adult);

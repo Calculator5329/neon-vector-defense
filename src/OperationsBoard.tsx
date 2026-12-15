@@ -2,16 +2,15 @@ import { appUrl } from './appUrl';
 import { useRef, useState } from 'react';
 import { meta, rankBandKey, type QuestWithProgress, type RunMetaReward } from './game/meta';
 import { PALETTES, applyAccent } from './game/palette';
-import { purchaseEntitlement } from './game/entitlements';
 import { sfx } from './game/sound';
 import MapThemePicker from './ui/MapThemePicker';
 
 // Third menu tab: Warden Rank + Salvage wallet + Watch Streak + the daily/weekly
 // Operations Board. All reads come from the `meta` singleton (localStorage); claiming a
-// completed quest grants XP/salvage. Cosmetic/QoL only — never touches run balance.
+// completed quest grants XP/salvage, and palettes and map themes are bought with that
+// Salvage on this device. Cosmetic/QoL only — never touches run balance.
 export default function OperationsBoard({ onClaimed }: { onClaimed?: () => void } = {}) {
   const [, force] = useState(0);
-  const [purchasing, setPurchasing] = useState<string | null>(null);
   const [status, setStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [flash, setFlash] = useState<{ xp: number; salvage: number; n: number } | null>(null);
   const statusTimer = useRef<number | undefined>(undefined);
@@ -104,33 +103,24 @@ export default function OperationsBoard({ onClaimed }: { onClaimed?: () => void 
                 ? `Buy ${p.name} palette for ${p.cost} salvage`
                 : `${p.name} palette needs ${short} more salvage`;
             return (
-              <button key={p.id} className={`palette-chip ${equipped ? 'equipped' : ''}`} data-testid={`menu.ops.palette-${p.id}`} disabled={purchasing !== null || (!owned && !afford)}
+              <button key={p.id} className={`palette-chip ${equipped ? 'equipped' : ''}`} data-testid={`menu.ops.palette-${p.id}`} disabled={!owned && !afford}
                 title={paletteLabel}
                 aria-label={paletteLabel}
-                onClick={async () => {
+                onClick={() => {
                   if (owned) {
                     meta.equip('accent', p.id);
                     applyAccent();
                     sfx.click();
-                    rerender();
+                  } else if (meta.buyCosmetic(`palette-${p.id}`, p.cost)) {
+                    meta.equip('accent', p.id);
+                    applyAccent();
+                    pushStatus({ kind: 'ok', text: `${p.name} palette purchased and equipped.` });
+                    sfx.upgrade();
+                  } else {
+                    pushStatus({ kind: 'err', text: `Not enough Salvage for ${p.name}.` });
+                    sfx.error();
                   }
-                  else {
-                    setPurchasing(p.id);
-                    try {
-                      const granted = await purchaseEntitlement(`palette-${p.id}`);
-                      meta.recordServerEntitlement(`palette-${p.id}`, granted.salvageBalance);
-                      meta.equip('accent', p.id);
-                      applyAccent();
-                      pushStatus({ kind: 'ok', text: `${p.name} palette purchased and equipped.` });
-                      sfx.upgrade();
-                      rerender();
-                    } catch {
-                      pushStatus({ kind: 'err', text: `${p.name} purchase could not be completed. Please try again.` });
-                      sfx.error();
-                    } finally {
-                      setPurchasing(null);
-                    }
-                  }
+                  rerender();
                 }}>
                 <span className="palette-swatch" style={{ background: p.color }} />
                 <span className="palette-name">{p.name}</span>
@@ -145,7 +135,7 @@ export default function OperationsBoard({ onClaimed }: { onClaimed?: () => void 
 
       <div className="ops-shop" data-testid="menu.ops.map-themes">
         <div className="menu-section-label">MAP THEMES</div>
-        <MapThemePicker onChange={(pack) => { pushStatus({ kind: 'ok', text: `${pack.name} map theme equipped.` }); sfx.click(); rerender(); }} />
+        <MapThemePicker onStatus={(s) => { pushStatus(s); if (s.kind === 'ok') sfx.click(); else sfx.error(); rerender(); }} />
       </div>
 
       <div className={`ops-status ${status?.kind ?? 'idle'}`} role="status" aria-live="polite" aria-atomic="true" aria-hidden={!status}>
