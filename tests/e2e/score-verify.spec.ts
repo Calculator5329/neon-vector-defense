@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { boardIneligibility } from '../../functions/src/scoreRules';
+import { canonicalLeaderboardCash } from '../../functions/src/securityHelpers';
 import { expectedStartingResources, reSimulateUploadBundle } from '../../src/game/reSimulate';
 import type { RunUploadBundle } from '../../src/game/runTelemetry';
 import { TOWERS } from '../../src/game/towers';
@@ -18,7 +19,10 @@ import { GAUNTLET_PROTOCOL_START_CORES, gauntletProtocolDifficulty } from '../..
 // posts are under way: CONTINUE FREEPLAY during a debrief upload, the next wave during a
 // bank, RETRY SECTOR with a bank unsent or still running; checks the dossier's WATCH
 // link names the replay just posted, and that a lost Protocol leg offers RESTART
-// PROTOCOL, which starts a new run at leg 1. A second journey, on every
+// PROTOCOL, which starts a new run at leg 1. Another wins a Daily Challenge: the win
+// posts, a frozen post rolls no new callsign, an ended-challenge refusal that lands after
+// CONTINUE FREEPLAY is announced, and the freeplay that follows offers no bank or post and
+// shows its score at the 100x the boards count at most. A further journey, on every
 // build flavor, plays one honest run with the balance bot and re-simulates in Node
 // each replay it posted, as the server would.
 
@@ -28,7 +32,9 @@ const OPTED_OUT_ADULT = { ageBand: 'adult', birthYear: 1990, birthMonth: 1, sell
 const SLOW_MS = 9_500;
 const GENERATED_CALLSIGN = /^[A-Z]+ [A-Z]+ \d{2}$/;
 
-type Answer = { delayMs: number; result: object } | 'network-failure' | 'all-instances-busy';
+/** One score call's answer: a result, a callable error the server threw (its status and
+ *  message, such as FAILED_PRECONDITION / stale-daily), or a failure of the call itself. */
+type Answer = { delayMs: number; result: object } | { status: string; message: string } | 'network-failure' | 'all-instances-busy';
 
 function fakeIdToken(uid: string): string {
   const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -93,6 +99,7 @@ async function installNetwork(page: Page, answers: Answer[]) {
       if (!answer || answer === 'network-failure') return route.abort('failed');
       // What Cloud Run answers when every instance (maxInstances) is busy.
       if (answer === 'all-instances-busy') return route.fulfill({ status: 429, headers: cors, contentType: 'text/html', body: 'Rate exceeded.' });
+      if ('status' in answer) return route.fulfill({ ...json({ error: answer }), status: 400 });
       await new Promise((resolve) => setTimeout(resolve, answer.delayMs));
       return route.fulfill(json({ result: answer.result })).catch(() => undefined);
     }
@@ -302,7 +309,8 @@ async function pressOnWhilePosting(page: Page, seen: Seen) {
   // That bank could not reach the server, so it waits unsent for RETRY BANK.
 
   // The run's third post, from the debrief: the dossier's WATCH link names that replay.
-  await page.evaluate(() => { (window as unknown as { game: any }).game.freeplayState.scoreMult = 1.5; });
+  // Past the 100x the server counts at most.
+  await page.evaluate(() => { (window as unknown as { game: any }).game.freeplayState.scoreMult = 150; });
   await loseRun(page);
   const shownScore = Number((await page.getByTestId('game.debrief.freeplay-score').innerText()).split(/\s/).at(-1)?.replace(/\D/g, ''));
   // The longest generated callsign fits its box (it used to lose its number).
@@ -323,9 +331,10 @@ async function pressOnWhilePosting(page: Page, seen: Seen) {
   expect.soft((await lastBundle(page))?.run.runId).toBe(`${first}-3`);
   const posted = (await lastBundle(page))?.run.summary;
   const endMult = await page.evaluate(() => (window as unknown as { game: any }).game.freeplayMeta().scoreMult as number);
-  expect.soft(endMult, 'the run ends with a multiplier').toBeGreaterThan(1);
-  expect.soft(shownScore, 'the debrief shows the score the freeplay board stores')
-    .toBe(Math.floor(Math.max(posted?.cashEarned ?? 0, posted?.credits ?? 0) * endMult));
+  expect.soft(endMult, 'the run ends past the cap').toBeGreaterThan(100);
+  // The row the server stores for this replay (simulatedFreeplayCash in functions/src/index.ts).
+  const storedCash = canonicalLeaderboardCash(Math.max(posted?.cashEarned ?? 0, posted?.credits ?? 0), true, endMult);
+  expect.soft(shownScore, 'the debrief shows the score the freeplay board stores').toBe(storedCash);
   await page.getByTestId('ui.dossier-share.copy-card').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __watchText?: string[] }).__watchText?.at(-1) ?? ''))
     .toMatch(/WATCH/);
@@ -395,6 +404,82 @@ async function pressOnWhilePosting(page: Page, seen: Seen) {
   expect.soft(restarted?.gauntletRunId, 'a new Protocol run').not.toBe(firstRun);
   expect.soft(restarted?.previousRunId).toBeUndefined();
 }
+
+test('a challenge win can post, and its freeplay stays on this device', async ({ page }) => {
+  test.skip(process.env.PLAYWRIGHT_PREVIEW === '1', 'drives the run through the dev-only window.game');
+  test.skip(process.env.VITE_PORTAL === 'crazygames' || process.env.VITE_PORTAL === 'poki', 'hosted build only');
+  test.skip(test.info().project.name.includes('mobile'), 'one desktop journey, with phone-width shots');
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.addInitScript((consent) => {
+    if (!localStorage.getItem('nvd-consent-v1')) localStorage.setItem('nvd-consent-v1', JSON.stringify(consent));
+  }, OPTED_OUT_ADULT);
+  const seen = await installNetwork(page, ['network-failure', { status: 'FAILED_PRECONDITION', message: 'stale-daily' }]);
+  const shots = process.env.LANTERN_SHOTS_DIR;
+  const shoot = async (name: string) => {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(300);
+      const file = `${name}-${viewport.width}x${viewport.height}.png`;
+      await page.screenshot({ path: shots ? `${shots}/${file}` : test.info().outputPath(file) });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+  };
+
+  await page.goto('/');
+  await expect(page.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('menu.dock.tab-challenges').click();
+  await page.getByTestId('menu.dock.daily-challenge').click();
+  await startRun(page);
+  expect(await page.evaluate(() => (window as unknown as { game: any }).game.isDailyChallenge), 'a Daily Challenge run').toBe(true);
+  await finishAsVictory(page);
+
+  // The win posts as before. The call fails; RETRY resends the frozen post, so its name stays.
+  const submit = page.getByTestId('game.debrief.submit-score');
+  const roll = page.getByTestId('game.debrief.callsign-roll');
+  await expect(roll, 'a name can be rolled before the post').toBeEnabled();
+  await submit.click();
+  await expect(submit, 'a network failure offers RETRY').toHaveText('RETRY', { timeout: 10_000 });
+  await expect.soft(roll, 'no new name once the post is frozen').toBeDisabled();
+  expect(seen.scoreCalls).toEqual(['/submitDailyScore']);
+
+  // CONTINUE FREEPLAY while the retry uploads: the ended challenge is a refusal no retry
+  // can change, and the run's banner still says so.
+  await hold(page, '__holdReplay');
+  await submit.click();
+  await expect.poll(() => counter(page, '__replayWaiting')).toBe(1);
+  await page.getByTestId('game.result.action-continue-freeplay').click();
+  const relic = page.locator('[data-testid^="game.freeplay-relic.select-"]').first();
+  if (await relic.isVisible({ timeout: 3_000 }).catch(() => false)) await relic.click();
+  await release(page, '__holdReplay');
+  await expect.poll(() => seen.scoreCalls.length).toBe(2);
+  await expect.configure({ soft: true }).poll(() => page.evaluate(() => (window as unknown as { game: any }).game.notice as string), { message: 'the late refusal is announced' })
+    .toBe('Run score not posted. This challenge has ended, so the score cannot be posted.');
+
+  // The Daily's freeplay: no bank, one plain line instead.
+  await page.evaluate(() => { (window as unknown as { game: any }).game.freeplayState.lastCheckpointWave = 0; });
+  await expect.soft(page.getByTestId('game.freeplay.bank'), 'no bank for a challenge run\'s freeplay').toHaveCount(0);
+  await expect(page.getByTestId('game.freeplay.stays-local')).toHaveText('This freeplay run stays on this device. Only the challenge win can be posted.');
+  await shoot('challenge-freeplay-panel');
+
+  // Overrun: the debrief shows the score, held to the 100x the boards count, and offers no post.
+  await page.evaluate(() => { (window as unknown as { game: any }).game.freeplayState.scoreMult = 150; });
+  await loseRun(page);
+  await expect(page.getByTestId('game.debrief.freeplay-local')).toContainText('This freeplay run stays on this device.');
+  await expect.soft(submit, 'no SUBMIT for a challenge run\'s freeplay').toHaveCount(0);
+  await expect.soft(page.getByTestId('game.debrief.freeplay-score')).toContainText('100.00x');
+  const end = await page.evaluate(() => {
+    const game = (window as unknown as { game: any }).game;
+    return { cashEarned: Math.round(game.runStats.cashEarned) as number, credits: Math.floor(game.credits) as number };
+  });
+  const shown = Number((await page.getByTestId('game.debrief.freeplay-score').innerText()).split(/\s/).at(-1)?.replace(/\D/g, ''));
+  expect.soft(shown, 'the score the freeplay board would store').toBe(canonicalLeaderboardCash(Math.max(end.cashEarned, end.credits), true, 150));
+  await shoot('challenge-freeplay-debrief');
+  expect.soft(seen.scoreCalls, 'the freeplay part sent nothing').toHaveLength(2);
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
 
 const ACCEPTED: Answer = { delayMs: 200, result: { accepted: true, claimed, accepted_values: claimed } };
 const PROGRESS = { archive: [], best: {}, totalWaves: 0, runs: 2, victories: 1, kills: 0, blueprints: {}, history: [], playerName: '', clearedMaps: [], tut: true, cloakTip: true, veteranIntroSeen: true };

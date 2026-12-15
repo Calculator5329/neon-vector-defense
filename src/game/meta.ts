@@ -97,6 +97,14 @@ function save(): boolean {
   } catch { saveFailed = true; /* full or blocked — non-fatal */ }
   return !saveFailed;
 }
+/** The save as stored, null when there is none, undefined when storage cannot be read. */
+function savedRaw(): string | null | undefined {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(META_KEY) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 /** Adopt the save as another tab may have left it. Unreadable storage, a failed earlier
  *  write and demo mode (which never saves) keep the in-memory state. A save that is gone
  *  was erased: this tab starts from nothing too and does not seed the rank again from
@@ -129,6 +137,8 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   window.addEventListener('storage', (event) => {
     const key = (event as StorageEvent).key;
     if (key !== META_KEY && key !== null) return;
+    // Another tab erased the save: that wins over anything this tab could not store.
+    if (savedRaw() === null) saveFailed = false;
     reload();
     for (const fn of [...listeners]) fn();
   });
@@ -415,6 +425,7 @@ export const meta = {
    *  store the purchase, which is then undone. */
   buyCosmetic(id: string, cost: number): CosmeticPurchase {
     const price = Math.max(0, Math.floor(cost));
+    const failedBefore = saveFailed;
     const result = update((state) => {
       if (state.cosmetics.includes(id) || ownsEntitlement(id)) return 'owned';
       if (!Number.isFinite(price) || state.salvage < price) return 'short';
@@ -426,6 +437,8 @@ export const meta = {
     if (!saveFailed) return 'owned';
     cache.salvage += price;
     cache.cosmetics = cache.cosmetics.filter((owned) => owned !== id);
+    // Undone, the state is back to what was there before, saved or not.
+    saveFailed = failedBefore;
     return 'unsaved';
   },
   equip(slot: string, id: string) { update((state) => { state.cosmeticEquipped[slot] = id; }); },

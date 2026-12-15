@@ -301,6 +301,19 @@ export function freeplayScoreMultiplier(state: FreeplayState): number {
   return roundMult((state.contract?.multiplier ?? 1) * relicMult * mutatorMult * state.scoreMult * (state.daily ? 1.15 : 1));
 }
 
+/** The multiplier a freeplay board counts: the run's, held to 1..100 as the server
+ *  holds it (canonicalLeaderboardCash in functions/src/securityHelpers.ts). */
+export function freeplayBoardMultiplier(scoreMult: number): number {
+  return Number.isFinite(scoreMult) ? Math.max(1, Math.min(100, scoreMult)) : 1;
+}
+
+/** The score a freeplay board stores for a run, from the live game's credits earned and
+ *  held (rounded as the run summary records them) and its multiplier. The debrief shows it. */
+export function freeplayBoardScore(cashEarned: number, credits: number, scoreMult: number): number {
+  const base = Math.max(0, Math.floor(Math.max(Math.round(cashEarned), Math.floor(credits))));
+  return Math.max(0, Math.floor(base * freeplayBoardMultiplier(scoreMult)));
+}
+
 function pickOne<T>(items: T[], seed: number): T {
   return items[Math.abs(seed) % items.length];
 }
