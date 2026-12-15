@@ -240,9 +240,10 @@ export default function PrivacyView() {
 
         <section>
           <h2>What we collect (anonymous)</h2>
-          <p>Players 13 and older are signed in anonymously the first time they play a run, post a
-            score or buy a map theme: a random player ID, no name or email. What we keep is tied to
-            that ID, never to your identity:</p>
+          <p>Players 13 and older are signed in anonymously the first time they post a score or buy
+            a map theme, or, unless they opted out below or their browser sends Global Privacy
+            Control, the first time they play a run: a random player ID, no name or email. What we
+            keep is tied to that ID, never to your identity:</p>
           <ul>
             <li><b>Leaderboard scores</b> you choose to submit (callsign, cash, kills, wave)
               plus a public replay bundle used to verify and display that score.</li>
@@ -250,12 +251,15 @@ export default function PrivacyView() {
               can tune balance.</li>
             <li>For a small <b>sample of runs</b>, more detailed private analytics, which we keep to
               study and improve game balance.</li>
+            <li>A private <b>live copy of your moves</b> during each run, set to expire after 3 days.</li>
             <li>Any <b>feedback</b> you send us. Your browser keeps a private reply receipt so
               only this browser can fetch the admin reply without exposing your message publicly.</li>
             <li>If you use the optional <b>AI help</b> widget, the message you type, recent chat
               history, and a compact gameplay context are sent through our Cloudflare Worker to
               OpenRouter so the assistant can answer.</li>
           </ul>
+          <p>Telemetry, run analytics and the live copy of your moves are off if you opt out below or
+            your browser sends Global Privacy Control. Posting a score still works.</p>
           <p>We use Google Firebase (Firestore) to store this. Once you answer the age question,
             the game also loads its settings, challenges and leaderboards from Firebase, which
             receives your IP address and normal browser request details, as any website does. There
