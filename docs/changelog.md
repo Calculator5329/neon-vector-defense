@@ -2,6 +2,39 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: an honest run's own strike can no longer fail its replay
+
+Two of the measured honest freeplay runs to wave 100 (Cinder Reach,
+Hyperlane) re-simulated as `divergent`, which the verified-only gate treats
+like a forged run. Live play aimed Orbital Strike, built towers, collected
+pickups and fired bonus shots at the exact fractional position (a click is
+divided by the canvas scale; the bot aims at a cluster's centre), while the
+replay stores 0.1 px. A lockstep probe played each bot run on two engines,
+one fed exact positions and one fed the stored ones. Cinder first differed
+at tick 212,960 (wave 100): a strike centred at y = 386.333 caught 27 enemies
+live and 26 at the stored 386.3. Hyperlane first differed at tick 107,104
+(wave 84): y = 350.033, 53 enemies against 52. Fed exact positions on both
+sides, the probe ran Cinder to its wave-100 death without a difference.
+
+The engine now passes every positional input through one helper,
+`quantizeReplayPos` in `replayCodec.ts` (the codec's own 0.1 px arithmetic),
+before acting on it: `placeTower`, `placementBlockReason`, `castAbility`,
+`collectPickup` and `shootBonusTarget`. A pickup collect now records the
+click, not the pickup's own spot, so the replay picks the same pickup when
+two lie within reach. Every other recorded action carries only integers or
+enums the codec stores losslessly, and actions apply on the same tick live
+and in the replay.
+
+Measured (Node 22, the regenerated Functions bundle, uncapped): all 16 honest
+runs recorded with the fix verify, including all seven deep freeplay runs
+(Orbital Relay after Recruit, Apex and Extinction; Cinder, Eventide, Hyperlane,
+Reactor). The 16 recordings made before the fix get exactly their old verdicts
+(14 verified, Cinder and Hyperlane divergent), so stored replays re-play as
+before; no engine or replay version bump. The balance gate report is
+unchanged. A new unit test aims each positional action at a point the exact
+hit test reaches but the stored value does not; it failed before the engine
+change.
+
 ## 2026-12-15: long honest runs verify, and a held run says why
 
 Under the new verified-only gate, every freeplay run past about wave 85 was

@@ -303,7 +303,10 @@ site, majors only; the full report lists 14 more minor items:
 - [ ] <!-- workspace:id=work:8cb60ed8-1dad-5194-ac4f-24c0a6b588a7 --> [ETHAN] Deploy the portal server pass (rules, then Functions), then run the admin `verifyRun` over board rows published before it
 - [ ] <!-- workspace:id=work:7c7eeddc-6dbd-58eb-83ee-998cacbcb7fd --> Privacy screen Delete calls the self-service `deleteMyData` before it forgets the session (client lane, `src/PrivacyView.tsx`)
 - [ ] <!-- workspace:id=work:d33ae9ed-3e8b-55bc-a789-852700b0f1f6 --> Score submits wait as long as the server verifies (the client gives up at 8 s; an 80-wave win takes about 13 s and a wave-100 freeplay run about 90 s) and tell the player when a run is held and why (`held`, `detail`) (client lane, `src/game/leaderboard.ts`, `src/game-ui/GameScreen.tsx`)
-- [ ] <!-- workspace:id=work:d18e698d-0b27-5394-89cb-7cacd6120744 --> Live play uses tower and ability positions at the replay's 0.1 px resolution, so honest deep-freeplay deaths stop re-simulating as `divergent` (2 of 9 measured; engine lane, `src/game/engine.ts`)
+- [x] <!-- workspace:id=work:d18e698d-0b27-5394-89cb-7cacd6120744 --> Live play uses tower and ability positions at the replay's 0.1 px resolution, so honest deep-freeplay deaths stop re-simulating as `divergent` (2 of 9 measured; engine lane, `src/game/engine.ts`)
+  *(done 2026-12-15, lane/replay-determinism: placement, strike, pickup click and
+  bonus shot all quantize through `quantizeReplayPos`; all 16 re-measured honest
+  runs verify, no engine or replay version bump; see changelog)*
 - [ ] <!-- workspace:id=work:8b1ea672-f61f-57b9-975e-4d1fc5a2a490 --> [ETHAN] Portal account setup, store copy, thumbnails, screenshots, and external-request approvals
   *(2026-12-14: Ethan unparked Lantern 7 for CrazyGames first and Poki second
   in the Games and money ruling, planning/decisions/RULINGS.md, 2026-12-14.
