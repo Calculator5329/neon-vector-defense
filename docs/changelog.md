@@ -2,6 +2,34 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: portal players start playing before any question, and names are generated
+
+Portal builds asked for a birth month and year before the game could start,
+and the portal's SDK saw no init or loading event until that was answered.
+The leaderboard took any typed name. Five score callables could each scale
+to 10 instances, and a full server read as "could not verify".
+
+- Portal builds open on the menu. The age question comes the first time a
+  player posts a score, banks a freeplay wave, finishes a Gauntlet Protocol
+  leg or buys a map theme, and a 13+ answer continues the same post. An
+  under-13 answer keeps the score on the device and is never asked again.
+  Until an answer the game reads public boards and balance but never signs
+  in, calls a function or writes to Firestore. Held Gauntlet legs post in
+  order once answered. The hosted site's entry gate is unchanged.
+- The portal SDK loads and initialises at boot; gameplay start and stop
+  follow real play (start once the briefing is closed, stop on pause and when
+  the run ends), and a hung SDK delays nothing.
+- Callsigns are generated in every build: an adjective, a noun and a number,
+  with a roll control, kept between runs. The score callables replace a name
+  outside the vocabulary with one derived from the player ID. Portal builds
+  show a generated stand-in for older typed names; stored rows are untouched.
+- Each score callable is capped at 3 instances (`docs/store/cost.md`), and a
+  busy server now shows a retryable "busy" notice.
+- `portal-privacy.spec.ts` allows Firestore's `cleardot.gif` connectivity
+  probe. The data-request contact is one constant for both builds, and
+  `docs/runbooks/firebase-operations.md` records that rules, Functions and
+  Hosting ship together.
+
 ## 2026-12-15: an honest run's own strike can no longer fail its replay
 
 Two of the measured honest freeplay runs to wave 100 (Cinder Reach,
