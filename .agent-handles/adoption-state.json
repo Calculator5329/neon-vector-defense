@@ -553,9 +553,9 @@
       "sites": [
         "candidate:7cf16e7393cb57cd"
       ],
-      "decidedBy": "Ethan (answer 4, relayed in the coordinator's launch-answers brief)",
-      "quote": "Replace the free-text callsign input with a generated name and a control to roll another.",
-      "decidedAt": "2026-12-15T04:53:03.344Z",
+      "decidedBy": "Ethan",
+      "quote": "1a, 2a, 3a, 4a, 5a, 6a, 7a, 8a, 9a",
+      "decidedAt": "2026-12-15T05:19:02.991Z",
       "evidenceKind": "narrated-owner-verdict"
     }
   ]

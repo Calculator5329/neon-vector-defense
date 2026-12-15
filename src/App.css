@@ -3923,7 +3923,8 @@ button, canvas, .tb-stat, .side-tabs, .ability-btn {
   border-radius: 8px; padding: 11px 14px; font-size: 15px; font-family: inherit; min-width: 150px;
 }
 .age-gate-fine { font-size: 11.5px; color: var(--dim); line-height: 1.5; margin: 16px 0 0; }
-.age-gate-later { margin-top: 12px; }
+.start-btn.age-gate-later { margin-top: 12px; background: none; border: 1px solid rgba(143, 165, 220, 0.3); color: var(--dim); box-shadow: none; text-shadow: none; }
+.start-btn.age-gate-later:hover, .start-btn.age-gate-later:focus-visible { color: var(--text); border-color: var(--accent); }
 .age-gate-fine a, .privacy-box a, .menu-legal a { color: var(--accent); }
 
 /* ===== Privacy policy / data choices ===== */
