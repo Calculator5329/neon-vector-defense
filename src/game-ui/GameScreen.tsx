@@ -1034,6 +1034,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       // 'm' mutes from anywhere — even behind a pausing modal (unlock/cloak/relic), so a
       // player can always kill unexpected audio without dismissing the overlay first.
       if (ev.key.toLowerCase() === 'm' && !utilityWidgetOpen()) {
+        if (adBreakBusyRef.current) return; // the break owns audio until it ends
         const m = !muted; setMuted(m); setMutedState(m); appMetrics.recordSoundToggle('sound');
         return;
       }
@@ -1328,9 +1329,12 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
           onClick={() => { togglePause(); sfx.click(); }}>
           {game.paused ? '▶' : '⏸'}
         </button>
-        <MusicButton />
+        <MusicButton adBreakBusy={() => adBreakBusyRef.current} />
         <button className={`tb-btn ${muted ? '' : 'on'}`} data-testid="game.hud.sound" title="Sound effects & voice on/off" aria-label="Toggle sound effects and voice"
-          onClick={() => { const m = !muted; setMuted(m); setMutedState(m); appMetrics.recordSoundToggle('sound'); sfx.click(); }}>
+          onClick={() => {
+            if (adBreakBusyRef.current) return;
+            const m = !muted; setMuted(m); setMutedState(m); appMetrics.recordSoundToggle('sound'); sfx.click();
+          }}>
           {muted ? '🔇' : '🔊'}
         </button>
       </div>
@@ -1707,11 +1711,18 @@ function VeteranIntro({ onDone }: { onDone: () => void }) {
   );
 }
 
-function MusicButton() {
-  const [on, setOn] = useState(isMusicOn());
+/** HUD music toggle. Shows the sound module's music state, which an ad break also sets. */
+function MusicButton({ adBreakBusy }: { adBreakBusy: () => boolean }) {
+  const [, rerender] = useState(0);
+  const on = isMusicOn();
   return (
     <button className={`tb-btn ${on ? 'on' : ''}`} data-testid="game.hud.music" title="Music on/off" aria-label="Toggle music"
-      onClick={() => { const v = !on; setMusic(v); setOn(v); appMetrics.recordSoundToggle('music'); }}>♪</button>
+      onClick={() => {
+        if (adBreakBusy()) return;
+        setMusic(!on);
+        rerender((n) => n + 1);
+        appMetrics.recordSoundToggle('music');
+      }}>♪</button>
   );
 }
 

@@ -235,7 +235,7 @@ async function abortRun(frame: Frame) {
   if ((await abort.getAttribute('aria-label')) === 'Confirm abort run') await abort.click();
 }
 
-test('poki journey: offline leaderboard errors, a stuck ad hands control back fast and a break ending in portrait stays paused', async ({ page }) => {
+test('poki journey: offline leaderboard errors, a stuck ad hands control back fast, audio waits out a break, portrait stays paused', async ({ page }) => {
   test.setTimeout(90_000);
   const frame = await embed(page, 'poki');
   await passAgeGate(frame);
@@ -254,6 +254,20 @@ test('poki journey: offline leaderboard errors, a stuck ad hands control back fa
   await resumeWithAd();
   await expect(pause, 'an ad that never starts gives the game back').toHaveAttribute('aria-label', 'Pause game', { timeout: 6_000 });
   expect(Date.now() - stuckAt).toBeLessThan(6_000);
+
+  // Audio toggles wait out a break, and the music button shows the real music state after it.
+  const sound = frame.getByTestId('game.hud.sound');
+  const music = frame.getByTestId('game.hud.music');
+  await expect(music).toHaveClass(/\bon\b/);
+  await setAd(frame, 'play', 2_500);
+  await resumeWithAd();
+  await expect(sound, 'the break mutes').toHaveText('🔇');
+  await frame.locator('body').press('m');
+  await expect(sound, 'the m key does nothing during a break').toHaveText('🔇');
+  await music.click();
+  await expect(pause).toHaveAttribute('aria-label', 'Pause game', { timeout: 6_000 });
+  await expect(sound).toHaveText('🔊');
+  await expect(music, 'the music button matches the music after the break').toHaveClass(/\bon\b/);
 
   // A break that ends while the phone is in portrait keeps the run paused behind the
   // rotate notice, and tells the portal gameplay started only once it really runs.
