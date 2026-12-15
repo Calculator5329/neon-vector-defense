@@ -227,7 +227,7 @@ async function abortRun(frame: Frame) {
   if ((await abort.getAttribute('aria-label')) === 'Confirm abort run') await abort.click();
 }
 
-test('poki journey: a stuck ad hands control back within the start deadline', async ({ page }) => {
+test('poki journey: a stuck ad hands control back fast and a break ending in portrait stays paused', async ({ page }) => {
   test.setTimeout(90_000);
   const frame = await embed(page, 'poki');
   await passAgeGate(frame);
@@ -245,6 +245,22 @@ test('poki journey: a stuck ad hands control back within the start deadline', as
   await resumeWithAd();
   await expect(pause, 'an ad that never starts gives the game back').toHaveAttribute('aria-label', 'Pause game', { timeout: 6_000 });
   expect(Date.now() - stuckAt).toBeLessThan(6_000);
+
+  // A break that ends while the phone is in portrait keeps the run paused behind the
+  // rotate notice, and tells the portal gameplay started only once it really runs.
+  await setAd(frame, 'play', 1_500);
+  const adsDone = await frame.evaluate(() => (window as unknown as MockWindow).__adsDone ?? 0);
+  await resumeWithAd();
+  await page.setViewportSize({ width: 412, height: 839 });
+  await frame.waitForFunction((done) => ((window as unknown as MockWindow).__adsDone ?? 0) > done, adsDone);
+  await expect(frame.getByTestId('game.screen.rotate-notice')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(pause, 'still paused behind the rotate notice').toHaveAttribute('aria-label', 'Resume game');
+  const afterBreak = await sdkCalls(frame);
+  expect(afterBreak.slice(afterBreak.lastIndexOf('commercialBreak')), 'no gameplay start behind the rotate notice').not.toContain('gameplayStart');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(pause, 'rotating back resumes the run').toHaveAttribute('aria-label', 'Pause game');
+  await expect.poll(async () => (await sdkCalls(frame)).at(-1)).toBe('gameplayStart');
 });
 
 test('crazygames journey: back keeps the portal query, a stuck or failing ad returns to the menu fast', async ({ page }) => {

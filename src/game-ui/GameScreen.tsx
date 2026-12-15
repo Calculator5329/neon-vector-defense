@@ -87,6 +87,8 @@ const TOWER_EDGE = 16;
 // Bot-rival ghost curves (matched-difficulty AI cores pace), built once from the bundled asset.
 const GHOST_CURVES: GhostCurve[] = buildGhostCurves(GHOST_CURVES_RAW);
 const REWARDED_AD_BREAKS_ENABLED = false;
+// Phones in portrait get the "rotate for command view" notice over the board.
+const ROTATE_QUERY = '(max-width: 760px) and (orientation: portrait)';
 
 type AdBreakPlacement = 'gameover' | 'return_to_menu' | 'resume' | 'rewarded_stub';
 
@@ -326,6 +328,8 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   const overlayRef = useRef(false);
   const suppressMouseUntilRef = useRef(0);
   const adBreakBusyRef = useRef(false);
+  // True while the rotate notice, not the player, holds the run paused.
+  const pausedByRotateRef = useRef(false);
   const terminalAdRef = useRef('');
   const happyWaveRef = useRef(0);
   const victoryHappyRef = useRef('');
@@ -539,7 +543,10 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       setMuted(wasMuted);
       setMusic(wasMusicOn);
       setMutedState(wasMuted);
-      game.paused = wasPaused;
+      // A break that ends in portrait hands the pause to the rotate notice.
+      const rotateBlocked = !wasPaused && window.matchMedia?.(ROTATE_QUERY).matches === true;
+      if (rotateBlocked) pausedByRotateRef.current = true;
+      game.paused = wasPaused || rotateBlocked;
       adBreakBusyRef.current = false;
       window.__NVD_PORTAL_TRACE__?.('adBreakGuardEnd', {
         ...payload,
@@ -548,7 +555,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
         musicOff: !wasMusicOn,
       });
       setTick((tick) => tick + 1);
-      if (!wasPaused && placement !== 'return_to_menu' && game.phase !== 'gameover' && game.phase !== 'victory') {
+      if (!game.paused && placement !== 'return_to_menu' && game.phase !== 'gameover' && game.phase !== 'victory') {
         portal.gameplayStart();
       }
     }
@@ -974,20 +981,21 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
 
   // While the phone-portrait "rotate for command view" overlay covers the
   // board, waves must not keep running unseen. Pause on match; resume on
-  // rotate-back only if THIS effect paused (a player's own pause sticks).
+  // rotate-back only if the rotate notice paused (a player's own pause sticks).
+  // An ad break owns the pause while it runs and hands it back here if it ends in portrait.
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 760px) and (orientation: portrait)');
-    let pausedByRotate = false;
+    const mq = window.matchMedia(ROTATE_QUERY);
     const apply = () => {
       if (mq.matches) {
         if (!game.paused) {
           game.paused = true;
-          pausedByRotate = true;
+          pausedByRotateRef.current = true;
         }
-      } else if (pausedByRotate) {
-        pausedByRotate = false;
-        if (!utilityWidgetOpen()) game.paused = false;
+      } else if (pausedByRotateRef.current) {
+        pausedByRotateRef.current = false;
+        if (!utilityWidgetOpen() && !adBreakBusyRef.current) game.paused = false;
       }
+      setTick((tick) => tick + 1);
     };
     apply();
     mq.addEventListener('change', apply);
