@@ -17,6 +17,8 @@ const ALLOWED_HOSTS = new Set([
   'securetoken.googleapis.com',
   'us-central1-neon-vector-defense-7.cloudfunctions.net',
 ]);
+// Firestore's WebChannel fetches this image to tell a blocked network from a dead one.
+const PROBE = { host: 'www.google.com', path: '/images/cleardot.gif' };
 const SDK_STUB = portalId === 'crazygames'
   ? 'window.CrazyGames={SDK:{init:async()=>{},game:{},ad:{requestAd:(t,c)=>c&&c.adFinished&&c.adFinished()}}};'
   : 'window.PokiSDK={init:async()=>{},gameLoadingFinished(){},gameplayStart(){},gameplayStop(){},commercialBreak:async()=>{},rewardedBreak:async()=>false};';
@@ -124,6 +126,7 @@ test('portal build sends and stores nothing beyond the verified leaderboard @por
   await adultContext.close();
 
   for (const request of [...kidSeen, ...adultSeen]) {
-    expect(ALLOWED_HOSTS.has(request.host), `unexpected host ${request.host}${request.path}`).toBe(true);
+    const allowed = ALLOWED_HOSTS.has(request.host) || (request.host === PROBE.host && request.path === PROBE.path);
+    expect(allowed, `unexpected host ${request.host}${request.path}`).toBe(true);
   }
 });
