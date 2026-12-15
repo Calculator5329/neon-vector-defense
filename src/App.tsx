@@ -110,11 +110,8 @@ function Main() {
   const [yakkobUnlocked, setYakkobUnlocked] = useState(() => meta.yakkobUnlocked);
   const [comeback, setComeback] = useState(false);
   const [staleBuild, setStaleBuild] = useState(false);
-  useEffect(() => {
-    if (!portal.isPortal) return;
-    portal.loadingStart();
-    void portal.init();
-  }, []);
+  // The SDK loads at boot (main.tsx); loading is done once the menu is up. Gameplay
+  // start and stop come from GameScreen, which knows when a run is really playing.
   useEffect(() => {
     if (portal.isPortal && screen === 'menu') portal.loadingFinished();
   }, [screen]);
@@ -172,7 +169,6 @@ function Main() {
   const startCampaign = () => {
     setRunMode('campaign');
     sfx.click();
-    portal.gameplayStart();
     setScreen('game');
   };
   const startDaily = () => {
@@ -181,7 +177,6 @@ function Main() {
     setDiff(DIFFICULTIES.find((d) => d.id === dailySeed.diffId) ?? DIFFICULTIES[1]);
     setRunMode('daily');
     sfx.click();
-    portal.gameplayStart();
     setScreen('game');
   };
   const startYakkob = () => {
@@ -190,7 +185,6 @@ function Main() {
     setDiff(DIFFICULTIES.find((d) => d.id === THE_YAKKOB.diffId) ?? DIFFICULTIES[1]);
     setRunMode('yakkob');
     sfx.click();
-    portal.gameplayStart();
     setScreen('game');
   };
   const startDrill = (drill: ProtocolDrill) => {
@@ -199,7 +193,6 @@ function Main() {
     setDiff(DIFFICULTIES.find((d) => d.id === drill.diffId) ?? DIFFICULTIES[1]);
     setRunMode('drill');
     sfx.click();
-    portal.gameplayStart();
     setScreen('game');
   };
   const startWeekly = () => {
@@ -208,7 +201,6 @@ function Main() {
     setDiff(DIFFICULTIES.find((d) => d.id === weeklySeed.diffId) ?? DIFFICULTIES[1]);
     setRunMode('weekly');
     sfx.click();
-    portal.gameplayStart();
     setScreen('game');
   };
   const startGauntlet = () => {
@@ -217,7 +209,6 @@ function Main() {
     setDiff(DIFFICULTIES.find((d) => d.id === gauntlet.diff) ?? DIFFICULTIES[1]);
     setRunMode('gauntlet');
     sfx.click();
-    portal.gameplayStart();
     setScreen('game');
   };
   const startGauntletProtocol = () => {
@@ -227,11 +218,9 @@ function Main() {
     setDiff(gauntletProtocolDifficulty(1));
     setRunMode('gauntletProtocol');
     sfx.click();
-    portal.gameplayStart();
     setScreen('game');
   };
   const exitGame = useCallback(() => {
-    portal.gameplayStop();
     setRunMode('campaign');
     setScreen('menu');
   }, []);

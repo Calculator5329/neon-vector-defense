@@ -23,10 +23,17 @@ media, network requests and billing steps.
   `https://game-cdn.poki.com/scripts/v2/poki-sdk.js`.
 - Lifecycle events are wired through `src/game/portal.ts`: loading,
   gameplay start/stop, midgame ad breaks, and CrazyGames happytime moments.
+  The SDK loads and loading starts at boot (`src/main.tsx`), before the first
+  render and before any age answer; loading finishes when the menu first shows.
+  Gameplay start is sent only while a run really plays (not behind the
+  briefing, a pause, an ad or the rotate notice). Nothing waits on the SDK: a
+  hung or blocked script leaves portal events and ads off.
 - CrazyGames requests breaks at game over or return to menu. Poki requests a
   commercial break when resuming from a manual pause.
   Rewarded ads are stubbed behind a disabled flag until economy design is ready.
 - Under-13 players skip ad breaks locally before any SDK ad request is made.
+  A player who has not answered the age question yet gets breaks requested
+  normally through the portal SDK.
 - A break asked for before the SDK is ready is skipped. An ad that has not
   reported its start within 5 seconds, or that plays past 45 seconds, ends
   the break and the game resumes (`AD_START_TIMEOUT_MS`, `AD_PLAY_TIMEOUT_MS`
@@ -39,8 +46,11 @@ media, network requests and billing steps.
 - Both keep public leaderboards and score replay writes. AI help, feedback,
   telemetry, run analytics, checkpoints, the live replay mirror, device
   fields, App Check, the service worker and the admin console are compiled
-  out (`ANALYTICS_ENABLED`, `IS_PORTAL_BUILD`). Nothing is sent or stored
-  before the age gate is answered. Portal SDK events remain enabled. What
+  out (`ANALYTICS_ENABLED`, `IS_PORTAL_BUILD`). The age question is asked
+  at the first post (score, freeplay bank, Gauntlet Protocol leg, theme
+  purchase), not at boot. Before an answer only the portal SDK, public
+  Firestore reads and Firestore's connectivity probe are contacted, and only
+  local progress is stored. What
   each request carries: [data statement](../store/data.md).
 - Default Firebase Hosting CSP does not include portal origins.
 - Portal builds ship no meta CSP; the portal's frame and policy govern external loads.
@@ -56,9 +66,11 @@ media, network requests and billing steps.
   and verify `gameLoadingFinished`, `gameplayStart`, `gameplayStop`, and
   `commercialBreak`.
 - Local mock SDK checks (`portal-privacy.spec.ts` checks the host allowlist,
-  storage before the age gate, the under-13 path and that a run writes nothing):
+  storage before an age answer, the under-13 path and that a run writes nothing;
+  `score-verify.spec.ts` on the dev server checks the age question at submit):
   - `VITE_PORTAL=crazygames node ./tests/e2e/run-playwright.mjs --preview tests/e2e/portal-sdk.spec.ts tests/e2e/portal-privacy.spec.ts`
   - `VITE_PORTAL=poki node ./tests/e2e/run-playwright.mjs --preview tests/e2e/portal-sdk.spec.ts tests/e2e/portal-privacy.spec.ts`
+  - `VITE_PORTAL=crazygames node ./tests/e2e/run-playwright.mjs tests/e2e/score-verify.spec.ts` (and `poki`)
 
 ## Remaining Before Submission
 

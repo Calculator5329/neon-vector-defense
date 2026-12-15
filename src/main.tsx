@@ -10,8 +10,16 @@ import { loadRemoteDailyOverride } from './game/dailyChallenge';
 import { loadRemoteWeeklyGauntlet, loadRemoteWeeklyOverride } from './game/weeklyChallenge';
 import { pruneStaleLocalData } from './game/localDataCleanup';
 import { needsAgeGate, onConsentChange } from './game/consent';
-import { IS_PORTAL_BUILD } from './game/portal';
+import { IS_PORTAL_BUILD, portal } from './game/portal';
 import { DEMO_MODE, PERF_MAP } from './appShared';
+
+// Portal builds: the SDK loads and loading starts at boot, before the first render. Nothing
+// waits on it: the script loads async, and a hung or blocked SDK only leaves portal
+// services (events, ads) off. Loading finishes when the menu first shows (App.tsx).
+if (IS_PORTAL_BUILD) {
+  portal.loadingStart();
+  void portal.init();
+}
 
 // apply persisted accessibility prefs + cosmetic accent palette before first paint
 applyAccessibility();

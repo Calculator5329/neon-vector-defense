@@ -124,6 +124,51 @@ test('portal keeps the leaderboard and omits paid support widgets in menu and pl
   await expect(widgets).toHaveCount(0);
 });
 
+test('portal SDK starts at boot with no age answer, and gameplay events follow real play @portal', async ({ page }) => {
+  test.skip(!isCrazy && !isPoki, 'requires VITE_PORTAL=crazygames or VITE_PORTAL=poki');
+  test.skip(test.info().project.name.includes('mobile'), 'desktop covers the boot order');
+  await routePortalSdk(page);
+  // No consent seeded: a first visit. Each trace entry notes whether React had rendered yet.
+  await page.addInitScript((seed) => {
+    window.localStorage.setItem('nvd-progress-v1', JSON.stringify(seed));
+    (window as unknown as { __bootTrace: unknown[] }).__bootTrace = [];
+    window.__NVD_PORTAL_TRACE__ = (event) => {
+      (window as unknown as { __bootTrace: unknown[] }).__bootTrace.push({ event, rendered: !!document.getElementById('root')?.hasChildNodes() });
+    };
+  }, progressSeed);
+  await page.goto('/');
+  await expect(page.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('app.age-gate.dialog')).toHaveCount(0);
+  const loadingDoneCall = isCrazy ? 'loadingStop' : 'gameLoadingFinished';
+  await expect.poll(async () => (await sdkCalls(page)).join('|')).toContain(loadingDoneCall);
+  const bootTrace = await page.evaluate(() => (window as unknown as { __bootTrace: Array<{ event: string; rendered: boolean }> }).__bootTrace);
+  expect(bootTrace.find((entry) => entry.event === 'loadingStart'), 'loading starts before the first render').toEqual({ event: 'loadingStart', rendered: false });
+  expect(await sdkCalls(page)).toContain('init');
+
+  await page.getByTestId('menu.deploy.launch').click();
+  await expect(page.getByTestId('game.briefing.dialog')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await sdkCalls(page), 'no gameplay start while the briefing is up').not.toContain('gameplayStart');
+  await page.getByRole('button', { name: /ACKNOWLEDGE/ }).click();
+  await expect.poll(async () => (await sdkCalls(page)).filter((call) => call.startsWith('gameplay'))).toEqual(['gameplayStart']);
+});
+
+test('a portal SDK that never loads delays nothing @portal', async ({ page }) => {
+  test.skip(!isCrazy && !isPoki, 'requires VITE_PORTAL=crazygames or VITE_PORTAL=poki');
+  test.skip(test.info().project.name.includes('mobile'), 'desktop covers the hung SDK');
+  // The SDK request never answers.
+  await page.route(/sdk\.crazygames\.com|game-cdn\.poki\.com/, () => new Promise(() => {}));
+  await seedPortalHarness(page);
+  const start = Date.now();
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('menu.deploy.launch').click();
+  await page.getByRole('button', { name: /ACKNOWLEDGE/ }).click();
+  await page.getByTestId('game.hud.launch-wave').click();
+  await expect.poll(() => page.evaluate(() => document.querySelector('.tb-stat.wave')?.textContent ?? '')).toMatch(/WAVE 1\b/);
+  expect(Date.now() - start, 'menu and first wave inside 15 s with the SDK hung').toBeLessThan(15_000);
+});
+
 test('portal SDK lifecycle and ad break restore @portal', async ({ page }) => {
   test.skip(!isCrazy && !isPoki, 'requires VITE_PORTAL=crazygames or VITE_PORTAL=poki');
   test.skip(test.info().project.name.includes('mobile'), 'desktop controls cover portal SDK lifecycle');
