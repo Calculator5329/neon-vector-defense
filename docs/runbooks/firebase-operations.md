@@ -166,6 +166,23 @@ firebase deploy --only hosting,firestore:rules,functions
 
 Configured Firebase project: `neon-vector-defense-7`
 
+### Release order: rules, functions and hosting ship together
+
+The server re-simulates every score with the engine and balance it was built
+with, and holds any run recorded by a different engine or balance (held runs
+stay hidden from the boards). Portal players run whatever zip the portal serves,
+which can lag the hosted site by days of review. So:
+
+1. Rules, Functions and Hosting go out together, from one commit, with one
+   `npm run build` (and `npm run build:crazygames`, `npm run build:poki` for
+   the portal zips from that same commit).
+2. A later engine or balance change (combat math, waves, maps, tower or enemy
+   stats, the action codec, or a `config/balance` edit) must not reach the
+   server until both portals serve zips built from the same version. Until
+   then, upload the new zips, wait for each portal to publish them, and only
+   then deploy the Functions and balance change. Deployed earlier, every run
+   from an older portal zip is held and never posts.
+
 ### Portal server fixes (2026-12-15): what to deploy, in order
 
 1. **Rules** (`firebase deploy --only firestore:rules`). Daily Challenge and
