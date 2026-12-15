@@ -9,6 +9,7 @@ import { firestore, type FirestoreNS } from './firestoreLazy';
 import { cachedServerUid, ensureServerUid, restoredServerUid } from './anonAuth';
 import { ALL_MAPS, DIFFICULTIES } from './maps';
 import { canSubmitScore, canWriteAnalytics } from './consent';
+import { shownCallsign } from './callsignDisplay';
 import { isSampledRun } from './writePolicy';
 import { sanitizeFirestoreData } from './firestoreSanitize';
 import { normalizeRunAnalyticsDoc, type NormalizedRunAnalytics } from './analyticsSchema';
@@ -914,7 +915,7 @@ export async function fetchRunAnalyticsById(runId: string): Promise<RunAnalytics
 
 function scoreRowFromData(data: Partial<ScoreEntry>): ScoreEntry {
   return {
-    name: data.name ?? '???',
+    name: shownCallsign(data.name, data.runId || data.uid),
     cash: Number(data.cash ?? 0),
     kills: Number(data.kills ?? 0),
     wave: Number(data.wave ?? 0),
@@ -982,7 +983,7 @@ async function readTop(board: string, limit = 10): Promise<ScoreEntry[]> {
   const rows = snap.docs.map((d) => {
     const data = d.data() as Partial<ScoreEntry>;
     return {
-      name: data.name ?? '???',
+      name: shownCallsign(data.name, data.runId || data.uid),
       cash: Number(data.cash ?? 0),
       kills: Number(data.kills ?? 0),
       wave: Number(data.wave ?? 0),
@@ -1026,7 +1027,7 @@ async function readDailyTop(dailyId: string, limit: number): Promise<ScoreEntry[
   const rows = snap.docs.map((d) => {
     const data = d.data() as Partial<ScoreEntry>;
     return {
-      name: data.name ?? '???',
+      name: shownCallsign(data.name, data.runId || data.uid),
       cash: Number(data.cash ?? 0),
       kills: Number(data.kills ?? 0),
       wave: Number(data.wave ?? 0),
@@ -1093,7 +1094,7 @@ async function readRitualTop(collectionName: 'weeklyBoards' | 'gauntletBoards' |
   const rows = snap.docs.map((d) => {
     const data = d.data() as Partial<ScoreEntry>;
     return {
-      name: data.name ?? '???',
+      name: shownCallsign(data.name, data.runId || data.uid),
       cash: Number(data.cash ?? 0),
       kills: Number(data.kills ?? 0),
       wave: Number(data.wave ?? 0),
@@ -1133,7 +1134,7 @@ async function readGlobalTopAggregate(freeplay: boolean, limit: number): Promise
       const meta = row.board ? boardMeta(row.board) : null;
       if (!meta) return null;
       return {
-        name: String(row.name ?? '???'),
+        name: shownCallsign(row.name, row.runId || row.uid),
         cash: Number(row.cash ?? 0),
         kills: Number(row.kills ?? 0),
         wave: Number(row.wave ?? 0),

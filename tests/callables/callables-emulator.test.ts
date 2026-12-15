@@ -24,6 +24,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { setBalanceDoc } from '../../src/game/balanceConfig';
+import { callsignForSeed, isGeneratedCallsign } from '../../src/game/callsign';
 import { Bot } from '../../src/game/bot';
 import { dailyChallengeForDate } from '../../src/game/dailyChallenge';
 import { Game } from '../../src/game/engine';
@@ -572,6 +573,33 @@ describe('callable score submission', () => {
     assert.equal(row?.runId, bundle.run.runId);
   });
 
+  test("a typed name is replaced with the player's generated callsign, not rejected; a generated one is kept", async () => {
+    const typed = signedInUser('nametyped');
+    const typedToken = `tok_${unique('nametyped')}`;
+    const typedRun = makeExpertRunBundle('orbital', 'easy', 5151);
+    await seedRunBundle(typedRun, 'unused', { replayToken: typedToken, seedBoardRow: false });
+    const typedResult = await callCallable<SubmitResult>('submitScore', {
+      board: 'orbital_easy',
+      entry: runScoreEntry(typed, typedRun, typedToken, { name: 'Real Name Here' }),
+    }, typed);
+    assert.equal(typedResult.accepted, true, typedResult.reason ?? '');
+    const typedRow = await adminDocData(`boards/orbital_easy/scores/${typed.uid}_${typedRun.run.runId}`);
+    assert.equal(typedRow?.name, callsignForSeed(typed.uid));
+    assert.ok(isGeneratedCallsign(typedRow?.name));
+
+    const picked = signedInUser('namepicked');
+    const pickedToken = `tok_${unique('namepicked')}`;
+    const pickedRun = makeExpertRunBundle('orbital', 'easy', 5252);
+    await seedRunBundle(pickedRun, 'unused', { replayToken: pickedToken, seedBoardRow: false });
+    const pickedResult = await callCallable<SubmitResult>('submitScore', {
+      board: 'orbital_easy',
+      entry: runScoreEntry(picked, pickedRun, pickedToken, { name: 'COBALT WARDEN 27' }),
+    }, picked);
+    assert.equal(pickedResult.accepted, true, pickedResult.reason ?? '');
+    const pickedRow = await adminDocData(`boards/orbital_easy/scores/${picked.uid}_${pickedRun.run.runId}`);
+    assert.equal(pickedRow?.name, 'COBALT WARDEN 27');
+  });
+
   test('submitDailyScore accepts a daily challenge replay and writes the daily board', async () => {
     const user = signedInUser('dailyhappy');
     const dateKey = new Date().toISOString().slice(0, 10);
@@ -691,6 +719,7 @@ describe('callable score submission', () => {
     assert.equal(row?.gauntlet, week);
     assert.equal(row?.cash, totals.cash);
     assert.deepEqual(row?.gauntletRunIds, bundles.map((bundle) => bundle.run.runId));
+    assert.equal(row?.name, callsignForSeed(user.uid), 'the typed CALL name is replaced');
   });
 
   test('submitGauntletProtocolScore rejects a tampered leg bank', async () => {

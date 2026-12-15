@@ -68,6 +68,24 @@ await esbuild.build({
   logLevel: 'info',
 });
 
+// The shared callsign vocabulary (src/game/callsign.ts), so the score callables check and
+// replace names with the same words the client generates.
+await esbuild.build({
+  absWorkingDir: root,
+  entryPoints: [resolve(root, 'src/game/callsign.ts')],
+  outfile: resolve(root, 'functions/src/generated/callsign.js'),
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node20',
+  legalComments: 'none',
+  logLevel: 'info',
+});
+await writeFile(resolve(root, 'functions/src/generated/callsign.d.ts'), `export const CALLSIGN_MAX_LENGTH: number;
+export function isGeneratedCallsign(name: unknown): name is string;
+export function callsignForSeed(seed: string): string;
+`);
+
 await writeFile(dtsFile, `export type ReSimVerdict = 'verified' | 'divergent' | 'unverifiable';
 
 export interface ReSimDivergence {

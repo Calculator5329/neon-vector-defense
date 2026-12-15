@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { REPLAY_ENGINE_VERSION } from '../../src/game/runTelemetry';
 
 const E2E_ANON_UID = 'e2e_anon_uid_1';
+const GENERATED_CALLSIGN = /^[A-Z]+ [A-Z]+ \d{2}$/;
 
 const adultConsent = { ageBand: 'adult', sell: 'ok', gpc: false, ts: 1 };
 const progressSeed = {
@@ -372,13 +373,22 @@ test.describe('QA regression real-flow audit', () => {
     const preview = page.locator('.submit-score-preview');
     await expect(preview).toContainText('Credits');
     await expect(preview).toContainText('Kills');
-    await page.getByLabel('Leaderboard callsign').fill('QA REALFLOW');
+    // Callsigns are generated: the name typed into an older build ('QA WARDEN' in the
+    // seeded progress) is never shown or sent, and the reroll draws another.
+    const callsign = page.getByTestId('game.debrief.callsign');
+    const first = (await callsign.innerText()).trim();
+    expect(first).toMatch(GENERATED_CALLSIGN);
+    await page.getByTestId('game.debrief.callsign-roll').click();
+    const rolled = (await callsign.innerText()).trim();
+    expect(rolled).toMatch(GENERATED_CALLSIGN);
+    expect(rolled).not.toBe(first);
     await page.getByRole('button', { name: 'SUBMIT' }).click();
     await expect(page.getByText('Score uploaded. Current board snapshot:')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.lb-row.me')).toContainText('QA REALFLOW');
+    await expect(page.locator('.lb-row.me')).toContainText(rolled);
 
     const payload = await page.evaluate(() => JSON.parse(sessionStorage.getItem('nvd-e2e-public-run') ?? 'null'));
     expect(payload?.run?.schemaVersion).toBe(3);
+    expect(payload.run.summary.callsign, 'the public run carries the chosen generated name').toBe(rolled);
     expect(payload.run.setup.replayEngine).toBe(REPLAY_ENGINE_VERSION);
     expect(payload.run.setup.mapHash).toMatch(/^[0-9a-f]{8}$/);
     expect(payload.run.actions.codec).toBe('r3');
@@ -514,7 +524,6 @@ test.describe('QA regression real-flow audit', () => {
     await page.getByTestId('menu.deploy.launch').click();
     await expect(page.getByTestId('game.board.canvas')).toBeVisible();
     await finishAsDefeat(page);
-    await page.getByLabel('Leaderboard callsign').fill('QA WEEKLY');
     await page.getByRole('button', { name: 'SUBMIT' }).click();
     await expect(page.getByText('Score uploaded. Current board snapshot:')).toBeVisible({ timeout: 15_000 });
 

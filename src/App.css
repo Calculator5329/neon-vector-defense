@@ -3185,6 +3185,7 @@ body.game-blocking-overlay .fb-root.on-game {
   text-transform: uppercase;
 }
 .name-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 10px rgba(75, 207, 250, 0.3); }
+.callsign-shown { display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
 .submit-hint { font-size: 11px; color: var(--dim); margin: 6px 0 0; line-height: 1.35; }
 .submit-hint.success { color: #8ef5d9; margin-top: 0; }
 @media (max-width: 820px) {

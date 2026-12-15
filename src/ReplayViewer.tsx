@@ -11,6 +11,7 @@ import { getWave } from './game/waves';
 import { ENEMIES } from './game/enemies';
 import { ELITE_AFFIX_META } from './game/eliteAffixes';
 import { fetchRunReplay, type RunReplayDoc } from './game/leaderboard';
+import { shownCallsign } from './game/callsignDisplay';
 import { appMetrics } from './game/metrics';
 import { sfx } from './game/sound';
 import DossierShare from './DossierShare';
@@ -941,7 +942,7 @@ function ReplayStage({ run, onExit }: { run: RunReplayDoc; onExit: () => void })
       <div className="replay-topbar">
         <button className="replay-btn ghost" onClick={() => { sfx.click(); onExit(); }} data-testid="replay.viewer.exit">← GRID</button>
         <div className="replay-title">
-          <b>{s.callsign}</b>
+          <b>{shownCallsign(s.callsign, run.runId)}</b>
           <span>{s.mapName} · {s.diffName}{s.freeplay ? ' · FREEPLAY' : ''}</span>
         </div>
         {s.gauntletNextRunId && (

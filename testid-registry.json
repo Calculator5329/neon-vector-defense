@@ -3,7 +3,7 @@
   "predicateVersion": 4,
   "grammar": "area.component.element[.qualifier]",
   "generatedFrom": "src/**/*.{tsx,jsx} and journeys/manifest.json",
-  "sourceDigest": "sha256:58fbda7cf66dab876486eb33d4b94302bf0ebede305455b5d56adacc0f17c819",
+  "sourceDigest": "sha256:2238a5b25cf60b7ec087a0f45b2fc15f8e649aa6158a290372ff04d6401752f7",
   "journeyCoverage": {
     "controlPath": 3,
     "urlPath": 1
@@ -24,7 +24,7 @@
   },
   "interactionFingerprint": {
     "algorithm": "candidate-site-sha256/v1",
-    "digest": "sha256:fd77ef259493720c5e3cac5ac03cec3ea9a6114b2107e2326c2dbf0851660aa9",
+    "digest": "sha256:703a9d62ef2aebb2adc6a610ff1e5b7b8b09097c5137d9f3a41e6708fd43865e",
     "sites": [
       "candidate:018fe43c6d97d69d",
       "candidate:0267e13bf071a85f",
@@ -141,7 +141,6 @@
       "candidate:73a497721b37bca6",
       "candidate:75c95c10b504a5b7",
       "candidate:7b6a137afa2c924f",
-      "candidate:7cf16e7393cb57cd",
       "candidate:805d9442a41cf8c6",
       "candidate:809c1b512c464472",
       "candidate:82d2f6b85bf2fa63",
@@ -250,6 +249,7 @@
       "candidate:dbbb2c4d3fa3e4e1",
       "candidate:dbec89c5b33b9b22",
       "candidate:deaca5148de1fa2d",
+      "candidate:df8f95d2dc9ea883",
       "candidate:e1030f9e49f79bd0",
       "candidate:e2c0996ea0acb3c8",
       "candidate:e2c422fce10d6bd2",
@@ -397,7 +397,6 @@
       "candidate:73a497721b37bca6": "admin.difficulty-model.target",
       "candidate:75c95c10b504a5b7": "admin.ux-perf.refresh",
       "candidate:7b6a137afa2c924f": "admin.balance-editor.preview-tower",
-      "candidate:7cf16e7393cb57cd": "game.debrief.callsign",
       "candidate:805d9442a41cf8c6": "admin.insights.compare-build",
       "candidate:809c1b512c464472": "admin.daily-override.publish",
       "candidate:82d2f6b85bf2fa63": "admin.explorer.protocol",
@@ -506,6 +505,7 @@
       "candidate:dbbb2c4d3fa3e4e1": "ui.dossier-share.save-png",
       "candidate:dbec89c5b33b9b22": "admin.balance-editor.protocol",
       "candidate:deaca5148de1fa2d": "admin.efficiency.row-*",
+      "candidate:df8f95d2dc9ea883": "game.debrief.callsign-roll",
       "candidate:e1030f9e49f79bd0": "menu.dock.protocol-*",
       "candidate:e2c0996ea0acb3c8": "admin.login.sign-in",
       "candidate:e2c422fce10d6bd2": "admin.nav.tab-spotlight",
@@ -1892,7 +1892,7 @@
     {
       "id": "app.comeback.dialog",
       "file": "src/App.tsx",
-      "line": 278,
+      "line": 267,
       "element": "jsx-prop",
       "attribute": "testId",
       "tag": "Modal"
@@ -1900,7 +1900,7 @@
     {
       "id": "app.comeback.resume",
       "file": "src/App.tsx",
-      "line": 284,
+      "line": 273,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -1911,7 +1911,7 @@
     {
       "id": "app.error-boundary.reload",
       "file": "src/main.tsx",
-      "line": 74,
+      "line": 82,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2021,7 +2021,7 @@
     {
       "id": "app.update-toast.dismiss",
       "file": "src/App.tsx",
-      "line": 268,
+      "line": 257,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2032,7 +2032,7 @@
     {
       "id": "app.update-toast.reload",
       "file": "src/App.tsx",
-      "line": 267,
+      "line": 256,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2043,7 +2043,7 @@
     {
       "id": "app.update-toast.root",
       "file": "src/App.tsx",
-      "line": 265,
+      "line": 254,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2113,14 +2113,21 @@
     {
       "id": "game.debrief.callsign",
       "file": "src/game-ui/GameScreen.tsx",
+      "line": 2107,
+      "element": "jsx-prop",
+      "attribute": "data-testid",
+      "tag": "span",
+      "actions": []
+    },
+    {
+      "id": "game.debrief.callsign-roll",
+      "file": "src/game-ui/GameScreen.tsx",
       "line": 2108,
       "element": "jsx-prop",
       "attribute": "data-testid",
-      "tag": "input",
+      "tag": "button",
       "actions": [
-        "type",
-        "fill",
-        "press"
+        "click"
       ]
     },
     {
@@ -2527,7 +2534,7 @@
     {
       "id": "menu.atlas.field",
       "file": "src/menu/MainMenu.tsx",
-      "line": 350,
+      "line": 351,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2536,7 +2543,7 @@
     {
       "id": "menu.atlas.root",
       "file": "src/menu/MainMenu.tsx",
-      "line": 349,
+      "line": 350,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "section",
@@ -2545,7 +2552,7 @@
     {
       "id": "menu.atlas.weekly-ops-beacon",
       "file": "src/menu/MainMenu.tsx",
-      "line": 407,
+      "line": 408,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2575,7 +2582,7 @@
     {
       "id": "menu.commander.rail",
       "file": "src/menu/MainMenu.tsx",
-      "line": 136,
+      "line": 137,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "aside",
@@ -2584,7 +2591,7 @@
     {
       "id": "menu.commander.rank",
       "file": "src/menu/MainMenu.tsx",
-      "line": 137,
+      "line": 138,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2595,7 +2602,7 @@
     {
       "id": "menu.commander.replay-of-day-watch",
       "file": "src/menu/MainMenu.tsx",
-      "line": 127,
+      "line": 128,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2617,7 +2624,7 @@
     {
       "id": "menu.deploy.launch",
       "file": "src/menu/MainMenu.tsx",
-      "line": 723,
+      "line": 724,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2628,7 +2635,7 @@
     {
       "id": "menu.deploy.privacy-link",
       "file": "src/menu/MainMenu.tsx",
-      "line": 691,
+      "line": 692,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2639,7 +2646,7 @@
     {
       "id": "menu.dock.challenges",
       "file": "src/menu/MainMenu.tsx",
-      "line": 492,
+      "line": 493,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2648,7 +2655,7 @@
     {
       "id": "menu.dock.daily-challenge",
       "file": "src/menu/MainMenu.tsx",
-      "line": 495,
+      "line": 496,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2659,7 +2666,7 @@
     {
       "id": "menu.dock.protocols",
       "file": "src/menu/MainMenu.tsx",
-      "line": 457,
+      "line": 458,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -2668,7 +2675,7 @@
     {
       "id": "menu.dock.root",
       "file": "src/menu/MainMenu.tsx",
-      "line": 428,
+      "line": 429,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "aside",
@@ -2677,7 +2684,7 @@
     {
       "id": "menu.dock.tab-challenges",
       "file": "src/menu/MainMenu.tsx",
-      "line": 450,
+      "line": 451,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2688,7 +2695,7 @@
     {
       "id": "menu.dock.tab-protocols",
       "file": "src/menu/MainMenu.tsx",
-      "line": 443,
+      "line": 444,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2699,7 +2706,7 @@
     {
       "id": "menu.dossier.rank-strip",
       "file": "src/menu/MainMenu.tsx",
-      "line": 615,
+      "line": 616,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2710,7 +2717,7 @@
     {
       "id": "menu.footer.link-agent-handles",
       "file": "src/menu/MainMenu.tsx",
-      "line": 786,
+      "line": 787,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2721,7 +2728,7 @@
     {
       "id": "menu.footer.link-fathom",
       "file": "src/menu/MainMenu.tsx",
-      "line": 784,
+      "line": 785,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2732,7 +2739,7 @@
     {
       "id": "menu.footer.link-gatesai",
       "file": "src/menu/MainMenu.tsx",
-      "line": 782,
+      "line": 783,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2743,7 +2750,7 @@
     {
       "id": "menu.footer.link-github",
       "file": "src/menu/MainMenu.tsx",
-      "line": 790,
+      "line": 791,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2754,7 +2761,7 @@
     {
       "id": "menu.footer.link-n2k-almanac",
       "file": "src/menu/MainMenu.tsx",
-      "line": 788,
+      "line": 789,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2765,7 +2772,7 @@
     {
       "id": "menu.footer.link-projects",
       "file": "src/menu/MainMenu.tsx",
-      "line": 780,
+      "line": 781,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -2979,7 +2986,7 @@
     {
       "id": "menu.tabs.deploy",
       "file": "src/menu/MainMenu.tsx",
-      "line": 572,
+      "line": 573,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -2990,7 +2997,7 @@
     {
       "id": "menu.tabs.leaderboard",
       "file": "src/menu/MainMenu.tsx",
-      "line": 573,
+      "line": 574,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3001,7 +3008,7 @@
     {
       "id": "menu.tabs.operations",
       "file": "src/menu/MainMenu.tsx",
-      "line": 574,
+      "line": 575,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3012,7 +3019,7 @@
     {
       "id": "menu.utility.bestiary",
       "file": "src/menu/MainMenu.tsx",
-      "line": 578,
+      "line": 579,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3023,7 +3030,7 @@
     {
       "id": "menu.utility.help",
       "file": "src/menu/MainMenu.tsx",
-      "line": 583,
+      "line": 584,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3034,7 +3041,7 @@
     {
       "id": "menu.utility.settings",
       "file": "src/menu/MainMenu.tsx",
-      "line": 586,
+      "line": 587,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3045,7 +3052,7 @@
     {
       "id": "menu.weekly-ops.champion-gauntlet",
       "file": "src/menu/MainMenu.tsx",
-      "line": 202,
+      "line": 203,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3056,7 +3063,7 @@
     {
       "id": "menu.weekly-ops.gauntlet-protocol",
       "file": "src/menu/MainMenu.tsx",
-      "line": 213,
+      "line": 214,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3067,7 +3074,7 @@
     {
       "id": "menu.weekly-ops.strip",
       "file": "src/menu/MainMenu.tsx",
-      "line": 173,
+      "line": 174,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -3076,7 +3083,7 @@
     {
       "id": "menu.weekly-ops.weekly-mutation",
       "file": "src/menu/MainMenu.tsx",
-      "line": 191,
+      "line": 192,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3087,7 +3094,7 @@
     {
       "id": "menu.weekly-ops.yakkob",
       "file": "src/menu/MainMenu.tsx",
-      "line": 179,
+      "line": 180,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3098,7 +3105,7 @@
     {
       "id": "privacy.controls.delete",
       "file": "src/PrivacyView.tsx",
-      "line": 320,
+      "line": 329,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3109,7 +3116,7 @@
     {
       "id": "privacy.controls.delete-local",
       "file": "src/PrivacyView.tsx",
-      "line": 330,
+      "line": 339,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3120,7 +3127,7 @@
     {
       "id": "privacy.controls.export",
       "file": "src/PrivacyView.tsx",
-      "line": 307,
+      "line": 316,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3131,7 +3138,7 @@
     {
       "id": "privacy.controls.opt-out",
       "file": "src/PrivacyView.tsx",
-      "line": 295,
+      "line": 304,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3142,7 +3149,7 @@
     {
       "id": "privacy.page.back",
       "file": "src/PrivacyView.tsx",
-      "line": 198,
+      "line": 207,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3153,7 +3160,7 @@
     {
       "id": "privacy.page.player-id",
       "file": "src/PrivacyView.tsx",
-      "line": 344,
+      "line": 352,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "code",
@@ -3161,39 +3168,6 @@
     },
     {
       "id": "replay.controls.next",
-      "file": "src/ReplayViewer.tsx",
-      "line": 1025,
-      "element": "jsx-prop",
-      "attribute": "data-testid",
-      "tag": "button",
-      "actions": [
-        "click"
-      ]
-    },
-    {
-      "id": "replay.controls.play",
-      "file": "src/ReplayViewer.tsx",
-      "line": 1024,
-      "element": "jsx-prop",
-      "attribute": "data-testid",
-      "tag": "button",
-      "actions": [
-        "click"
-      ]
-    },
-    {
-      "id": "replay.controls.previous",
-      "file": "src/ReplayViewer.tsx",
-      "line": 1023,
-      "element": "jsx-prop",
-      "attribute": "data-testid",
-      "tag": "button",
-      "actions": [
-        "click"
-      ]
-    },
-    {
-      "id": "replay.controls.restart",
       "file": "src/ReplayViewer.tsx",
       "line": 1026,
       "element": "jsx-prop",
@@ -3204,9 +3178,42 @@
       ]
     },
     {
+      "id": "replay.controls.play",
+      "file": "src/ReplayViewer.tsx",
+      "line": 1025,
+      "element": "jsx-prop",
+      "attribute": "data-testid",
+      "tag": "button",
+      "actions": [
+        "click"
+      ]
+    },
+    {
+      "id": "replay.controls.previous",
+      "file": "src/ReplayViewer.tsx",
+      "line": 1024,
+      "element": "jsx-prop",
+      "attribute": "data-testid",
+      "tag": "button",
+      "actions": [
+        "click"
+      ]
+    },
+    {
+      "id": "replay.controls.restart",
+      "file": "src/ReplayViewer.tsx",
+      "line": 1027,
+      "element": "jsx-prop",
+      "attribute": "data-testid",
+      "tag": "button",
+      "actions": [
+        "click"
+      ]
+    },
+    {
       "id": "replay.hint.dismiss",
       "file": "src/ReplayViewer.tsx",
-      "line": 994,
+      "line": 995,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3217,7 +3224,7 @@
     {
       "id": "replay.timeline.scrubber",
       "file": "src/ReplayViewer.tsx",
-      "line": 1000,
+      "line": 1001,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -3229,7 +3236,7 @@
     {
       "id": "replay.viewer.exit",
       "file": "src/ReplayViewer.tsx",
-      "line": 942,
+      "line": 943,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3240,7 +3247,7 @@
     {
       "id": "replay.viewer.loading",
       "file": "src/ReplayViewer.tsx",
-      "line": 526,
+      "line": 527,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -3249,7 +3256,7 @@
     {
       "id": "replay.viewer.next-leg",
       "file": "src/ReplayViewer.tsx",
-      "line": 948,
+      "line": 949,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "a",
@@ -3260,7 +3267,7 @@
     {
       "id": "replay.viewer.return",
       "file": "src/ReplayViewer.tsx",
-      "line": 537,
+      "line": 538,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "button",
@@ -3271,7 +3278,7 @@
     {
       "id": "replay.viewer.root",
       "file": "src/ReplayViewer.tsx",
-      "line": 940,
+      "line": 941,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -3280,7 +3287,7 @@
     {
       "id": "replay.viewer.unavailable",
       "file": "src/ReplayViewer.tsx",
-      "line": 533,
+      "line": 534,
       "element": "jsx-prop",
       "attribute": "data-testid",
       "tag": "div",
@@ -3684,7 +3691,7 @@
     {
       "pattern": "menu.atlas.map-node-*",
       "file": "src/menu/MainMenu.tsx",
-      "line": 368,
+      "line": 369,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3704,7 +3711,7 @@
     {
       "pattern": "menu.dock.protocol-*",
       "file": "src/menu/MainMenu.tsx",
-      "line": 479,
+      "line": 480,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -3752,7 +3759,7 @@
     {
       "pattern": "replay.controls.speed-*",
       "file": "src/ReplayViewer.tsx",
-      "line": 1029,
+      "line": 1030,
       "attribute": "data-testid",
       "tag": "button",
       "actions": [
@@ -5679,7 +5686,7 @@
     {
       "id": "candidate:b04702c49c7c2f90",
       "file": "src/App.tsx",
-      "line": 267,
+      "line": 256,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5692,7 +5699,7 @@
     {
       "id": "candidate:1f0012b58d94c0b4",
       "file": "src/App.tsx",
-      "line": 268,
+      "line": 257,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -5705,7 +5712,7 @@
     {
       "id": "candidate:ae0b629bf511a140",
       "file": "src/App.tsx",
-      "line": 284,
+      "line": 273,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6145,16 +6152,16 @@
       "disposition": "identified"
     },
     {
-      "id": "candidate:7cf16e7393cb57cd",
+      "id": "candidate:df8f95d2dc9ea883",
       "file": "src/game-ui/GameScreen.tsx",
       "line": 2108,
-      "element": "input",
+      "element": "button",
       "classification": "definite",
       "evidence": [
-        "native:input"
+        "native:button"
       ],
       "identified": true,
-      "identity": "game.debrief.callsign",
+      "identity": "game.debrief.callsign-roll",
       "disposition": "identified"
     },
     {
@@ -6381,7 +6388,7 @@
     {
       "id": "candidate:12bee9640c42b47e",
       "file": "src/main.tsx",
-      "line": 73,
+      "line": 81,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6472,7 +6479,7 @@
     {
       "id": "candidate:f5554fabafe74ce4",
       "file": "src/menu/MainMenu.tsx",
-      "line": 127,
+      "line": 128,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -6485,7 +6492,7 @@
     {
       "id": "candidate:f749ad80f4e52540",
       "file": "src/menu/MainMenu.tsx",
-      "line": 137,
+      "line": 138,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6498,7 +6505,7 @@
     {
       "id": "candidate:08be14ed314d1e62",
       "file": "src/menu/MainMenu.tsx",
-      "line": 177,
+      "line": 178,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6511,7 +6518,7 @@
     {
       "id": "candidate:2f8453d745f4ccd3",
       "file": "src/menu/MainMenu.tsx",
-      "line": 189,
+      "line": 190,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6524,7 +6531,7 @@
     {
       "id": "candidate:d43fe0fb281c631a",
       "file": "src/menu/MainMenu.tsx",
-      "line": 200,
+      "line": 201,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6537,7 +6544,7 @@
     {
       "id": "candidate:e3b8456ba9fde1cc",
       "file": "src/menu/MainMenu.tsx",
-      "line": 211,
+      "line": 212,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6550,7 +6557,7 @@
     {
       "id": "candidate:857b684e7fe4bade",
       "file": "src/menu/MainMenu.tsx",
-      "line": 363,
+      "line": 364,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6563,7 +6570,7 @@
     {
       "id": "candidate:10b25d304e7b874f",
       "file": "src/menu/MainMenu.tsx",
-      "line": 403,
+      "line": 404,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6576,7 +6583,7 @@
     {
       "id": "candidate:83e949a263fdcf0e",
       "file": "src/menu/MainMenu.tsx",
-      "line": 441,
+      "line": 442,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6589,7 +6596,7 @@
     {
       "id": "candidate:525cf60a3d6ef65b",
       "file": "src/menu/MainMenu.tsx",
-      "line": 448,
+      "line": 449,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6602,7 +6609,7 @@
     {
       "id": "candidate:e1030f9e49f79bd0",
       "file": "src/menu/MainMenu.tsx",
-      "line": 467,
+      "line": 468,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6615,7 +6622,7 @@
     {
       "id": "candidate:498742c9ade025c7",
       "file": "src/menu/MainMenu.tsx",
-      "line": 476,
+      "line": 477,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6628,7 +6635,7 @@
     {
       "id": "candidate:64bd2472f2e7a4f1",
       "file": "src/menu/MainMenu.tsx",
-      "line": 493,
+      "line": 494,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6641,7 +6648,7 @@
     {
       "id": "candidate:febc25be5786d43d",
       "file": "src/menu/MainMenu.tsx",
-      "line": 572,
+      "line": 573,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6654,7 +6661,7 @@
     {
       "id": "candidate:94161dccf36928ad",
       "file": "src/menu/MainMenu.tsx",
-      "line": 573,
+      "line": 574,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6667,7 +6674,7 @@
     {
       "id": "candidate:e52abe2375cac8f1",
       "file": "src/menu/MainMenu.tsx",
-      "line": 574,
+      "line": 575,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6680,7 +6687,7 @@
     {
       "id": "candidate:1205b13681c25dfa",
       "file": "src/menu/MainMenu.tsx",
-      "line": 577,
+      "line": 578,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6693,7 +6700,7 @@
     {
       "id": "candidate:c0f7affb085109a0",
       "file": "src/menu/MainMenu.tsx",
-      "line": 583,
+      "line": 584,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6706,7 +6713,7 @@
     {
       "id": "candidate:87e17bb81f3403b5",
       "file": "src/menu/MainMenu.tsx",
-      "line": 586,
+      "line": 587,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6719,7 +6726,7 @@
     {
       "id": "candidate:fe35c1c6e7616c53",
       "file": "src/menu/MainMenu.tsx",
-      "line": 615,
+      "line": 616,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6732,7 +6739,7 @@
     {
       "id": "candidate:e49fe88afe1ce776",
       "file": "src/menu/MainMenu.tsx",
-      "line": 691,
+      "line": 692,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -6745,7 +6752,7 @@
     {
       "id": "candidate:b73117ea8565ef2f",
       "file": "src/menu/MainMenu.tsx",
-      "line": 723,
+      "line": 724,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6758,7 +6765,7 @@
     {
       "id": "candidate:1a879a0684bd65ee",
       "file": "src/menu/MainMenu.tsx",
-      "line": 780,
+      "line": 781,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -6771,7 +6778,7 @@
     {
       "id": "candidate:da85380d71dad377",
       "file": "src/menu/MainMenu.tsx",
-      "line": 782,
+      "line": 783,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -6784,7 +6791,7 @@
     {
       "id": "candidate:166a27f6dd19e5b9",
       "file": "src/menu/MainMenu.tsx",
-      "line": 784,
+      "line": 785,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -6797,7 +6804,7 @@
     {
       "id": "candidate:4ec88271ba8b4bca",
       "file": "src/menu/MainMenu.tsx",
-      "line": 786,
+      "line": 787,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -6810,7 +6817,7 @@
     {
       "id": "candidate:d9d28849ced8c3ac",
       "file": "src/menu/MainMenu.tsx",
-      "line": 788,
+      "line": 789,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -6823,7 +6830,7 @@
     {
       "id": "candidate:fea1bc3bfde76581",
       "file": "src/menu/MainMenu.tsx",
-      "line": 790,
+      "line": 791,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -6916,7 +6923,7 @@
     {
       "id": "candidate:ad9f961036e789e1",
       "file": "src/PrivacyView.tsx",
-      "line": 198,
+      "line": 207,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6929,7 +6936,7 @@
     {
       "id": "candidate:bf55007e2c97f13c",
       "file": "src/PrivacyView.tsx",
-      "line": 295,
+      "line": 304,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6942,7 +6949,7 @@
     {
       "id": "candidate:1cb9fab54ff458cd",
       "file": "src/PrivacyView.tsx",
-      "line": 307,
+      "line": 316,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6955,7 +6962,7 @@
     {
       "id": "candidate:454608b48fa56dd1",
       "file": "src/PrivacyView.tsx",
-      "line": 320,
+      "line": 329,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6968,7 +6975,7 @@
     {
       "id": "candidate:04b1d5eeb4d2a11c",
       "file": "src/PrivacyView.tsx",
-      "line": 330,
+      "line": 339,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6981,7 +6988,7 @@
     {
       "id": "candidate:a4a9085705678c45",
       "file": "src/ReplayViewer.tsx",
-      "line": 537,
+      "line": 538,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -6994,7 +7001,7 @@
     {
       "id": "candidate:e5463f6849b4cbcb",
       "file": "src/ReplayViewer.tsx",
-      "line": 942,
+      "line": 943,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7007,7 +7014,7 @@
     {
       "id": "candidate:aab92e02e4fc0a44",
       "file": "src/ReplayViewer.tsx",
-      "line": 948,
+      "line": 949,
       "element": "a",
       "classification": "definite",
       "evidence": [
@@ -7020,7 +7027,7 @@
     {
       "id": "candidate:aa6846a495adcdf2",
       "file": "src/ReplayViewer.tsx",
-      "line": 994,
+      "line": 995,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7033,7 +7040,7 @@
     {
       "id": "candidate:cd3430c2a1f66921",
       "file": "src/ReplayViewer.tsx",
-      "line": 999,
+      "line": 1000,
       "element": "div",
       "classification": "review-required",
       "evidence": [
@@ -7049,7 +7056,7 @@
     {
       "id": "candidate:1dfc155c2aef3070",
       "file": "src/ReplayViewer.tsx",
-      "line": 1023,
+      "line": 1024,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7062,7 +7069,7 @@
     {
       "id": "candidate:e5f9fba6fc310670",
       "file": "src/ReplayViewer.tsx",
-      "line": 1024,
+      "line": 1025,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7075,7 +7082,7 @@
     {
       "id": "candidate:1b7b37cd5b34b065",
       "file": "src/ReplayViewer.tsx",
-      "line": 1025,
+      "line": 1026,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7088,7 +7095,7 @@
     {
       "id": "candidate:fd9fb70eccc18db7",
       "file": "src/ReplayViewer.tsx",
-      "line": 1026,
+      "line": 1027,
       "element": "button",
       "classification": "definite",
       "evidence": [
@@ -7101,7 +7108,7 @@
     {
       "id": "candidate:26d61b95e3933dfa",
       "file": "src/ReplayViewer.tsx",
-      "line": 1029,
+      "line": 1030,
       "element": "button",
       "classification": "definite",
       "evidence": [

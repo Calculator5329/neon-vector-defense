@@ -1,6 +1,8 @@
 // Meta-progression persisted across sessions (localStorage).
 // The Archive is knowledge the Warden keeps; best waves are the service record.
 
+import { isGeneratedCallsign, randomCallsign } from './callsign';
+
 const KEY = 'nvd-progress-v1';
 const DEMO_MODE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('demo') === '1';
 
@@ -142,7 +144,8 @@ export function normalizeProgress(value: unknown): Progress {
   out.kills = finiteNumber(src.kills);
   out.blueprints = blueprintRecord(src.blueprints);
   out.history = runHistory(src.history);
-  out.playerName = typeof src.playerName === 'string' ? src.playerName.slice(0, 20) : '';
+  // Only a generated callsign is kept: a name typed into an older build is dropped and never sent again.
+  out.playerName = isGeneratedCallsign(src.playerName) ? src.playerName : '';
   out.clearedMaps = stringArray(src.clearedMaps).filter((id) => id !== RETIRED_DIFF_ID);
   out.firstSeenAt = finiteNumber(src.firstSeenAt);
   out.lastSeenAt = finiteNumber(src.lastSeenAt);
@@ -203,8 +206,13 @@ export const progress = {
     c.fpKills = (c.fpKills ?? 0) + rec.kills;
     save();
   },
-  get playerName(): string { return cache.playerName; },
-  set playerName(n: string) { cache.playerName = n.slice(0, 20); save(); },
+  /** The player's public callsign: generated on first use, kept between runs. */
+  get callsign(): string {
+    if (!isGeneratedCallsign(cache.playerName)) { cache.playerName = randomCallsign(); save(); }
+    return cache.playerName;
+  },
+  /** Draws another callsign and keeps it. */
+  rollCallsign(): string { cache.playerName = randomCallsign(); save(); return cache.playerName; },
   // audio prefs persist through the already-throw-safe storage wrapper, so a player's
   // mute/music choice sticks across reloads (common preference on portals).
   get audioMuted(): boolean { return (cache as unknown as { mutedPref?: boolean }).mutedPref ?? false; },
