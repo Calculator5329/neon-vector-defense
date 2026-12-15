@@ -2,6 +2,26 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-14: portal data pass
+
+Portal builds still contacted Firebase and wrote a Firebase IndexedDB store,
+a service worker and its cache before the age gate was answered. Opening the
+Operations tab created an anonymous Firebase account for any player,
+including one under 13, and a 13+ run streamed replay actions that score
+verification never reads. The privacy screen's Delete left that Firebase
+session and the cosmetics cache behind, so the same player ID returned.
+
+Portal builds now compile out telemetry, run analytics, checkpoints, the live
+replay mirror, device fields, App Check, the service worker and the admin
+console. Nothing is sent or stored before the age gate. An under-13 player is
+never signed in in any build, and map theme purchases are unavailable in safe
+mode. Portal players are signed in only to post a score or buy a theme.
+Delete now covers every `nvd-` key and signs the anonymous session out in
+both builds. The portal privacy text matches the measured behaviour and shows
+the player ID for removal requests. [The data statement](store/data.md)
+records what each step sends and stores. `portal-privacy.spec.ts` failed on
+c3714b9 and passes on both flavors.
+
 ## 2026-12-14: portal preparation
 
 Portal players could reach the paid helper and feedback inbox while the

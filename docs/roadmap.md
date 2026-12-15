@@ -290,6 +290,8 @@ site, majors only; the full report lists 14 more minor items:
 - [x] <!-- workspace:id=work:5700f869-95ec-56a4-b779-351ef0ce2c32 --> Production deploy hardening checks
 - [x] <!-- workspace:id=work:526f0f27-072e-54de-b910-35d63dc9d5f5 --> Build-tag reload toast (conservative shell precache retained by design)
 - [x] <!-- workspace:id=work:d989eb44-648c-58c2-a0df-be7ebd16ad31 --> CrazyGames/Poki SDK adapter and portal build flavors
+- [x] <!-- workspace:id=work:a751eab7-3eea-5b52-ba5f-d94bd407f56d --> Portal data pass: portal builds send and store only what play and the verified leaderboard need
+  *(done 2026-12-14, lane/portal-privacy: measured both flavors against emulators, compiled out analytics paths, nothing before the age gate, no under-13 sign-in, delete clears the session, [data statement](store/data.md))*
 - [ ] <!-- workspace:id=work:8b1ea672-f61f-57b9-975e-4d1fc5a2a490 --> [ETHAN] Portal account setup, store copy, thumbnails, screenshots, and external-request approvals
   *(2026-12-14: Ethan unparked Lantern 7 for CrazyGames first and Poki second
   in the Games and money ruling, planning/decisions/RULINGS.md, 2026-12-14.

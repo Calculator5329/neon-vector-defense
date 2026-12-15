@@ -10,8 +10,8 @@ media, network requests and billing steps.
 - CrazyGames: `npm run build:crazygames`
 - Poki: `npm run build:poki`
 - Upload artifact: the generated `dist/` directory, preserving `index.html`,
-  `assets/`, `audio/`, `art/`, `fonts/`, `site.webmanifest`, service worker
-  files, and `build-tag.json`. Archive the contents immediately after each
+  `assets/`, `audio/`, `art/`, `fonts/`, `site.webmanifest` and
+  `build-tag.json`. Portal builds ship no service worker. Archive the contents immediately after each
   build. The next build or mock preview replaces this directory. Portal
   exports exclude admin reports, local simulations and the test ID registry.
 
@@ -32,8 +32,12 @@ media, network requests and billing steps.
 
 - Portal builds link to an in-game privacy view, hide external promotions
   and omit replay-link sharing from dossier cards.
-- Both keep public leaderboards and score replay writes. AI help, feedback
-  and game analytics are off. Portal SDK events remain enabled.
+- Both keep public leaderboards and score replay writes. AI help, feedback,
+  telemetry, run analytics, checkpoints, the live replay mirror, device
+  fields, App Check, the service worker and the admin console are compiled
+  out (`ANALYTICS_ENABLED`, `IS_PORTAL_BUILD`). Nothing is sent or stored
+  before the age gate is answered. Portal SDK events remain enabled. What
+  each request carries: [data statement](../store/data.md).
 - Default Firebase Hosting CSP does not include portal origins.
 - Portal builds inject a CSP meta tag with only the active portal SDK origins
   added to the app's existing runtime dependencies.
@@ -48,9 +52,10 @@ media, network requests and billing steps.
 - Poki: run `npm run build:poki`, inspect with the Poki SDK tooling/Inspector,
   and verify `gameLoadingFinished`, `gameplayStart`, `gameplayStop`, and
   `commercialBreak`.
-- Local mock SDK checks:
-  - `VITE_PORTAL=crazygames node ./tests/e2e/run-playwright.mjs --preview tests/e2e/portal-sdk.spec.ts`
-  - `VITE_PORTAL=poki node ./tests/e2e/run-playwright.mjs --preview tests/e2e/portal-sdk.spec.ts`
+- Local mock SDK checks (`portal-privacy.spec.ts` checks the host allowlist,
+  storage before the age gate, the under-13 path and that a run writes nothing):
+  - `VITE_PORTAL=crazygames node ./tests/e2e/run-playwright.mjs --preview tests/e2e/portal-sdk.spec.ts tests/e2e/portal-privacy.spec.ts`
+  - `VITE_PORTAL=poki node ./tests/e2e/run-playwright.mjs --preview tests/e2e/portal-sdk.spec.ts tests/e2e/portal-privacy.spec.ts`
 
 ## Remaining Before Submission
 

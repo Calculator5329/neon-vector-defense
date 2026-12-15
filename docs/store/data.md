@@ -1,0 +1,73 @@
+# Lantern 7 portal build · data statement
+
+Applies to the CrazyGames and Poki builds (`npm run build:crazygames`,
+`npm run build:poki`) from 2026-12-14. The standard Firebase Hosting build
+differs and is described by its own in-game policy. Copy the parts a portal
+form asks for. Measured with both built flavors in a local browser, top-level
+and inside a cross-origin iframe, with Firebase emulators in place of the live
+project. Server-side storage below is read from the Cloud Functions code.
+
+## Short answers
+
+* **Does the game collect personal information?** No name, email, contact
+  details, precise location, device identifiers or browser fingerprint. A
+  player aged 13 or older who posts a score chooses a public callsign (free
+  text, 20 characters) and receives a random anonymous player ID.
+* **Analytics or tracking?** None in the game. No telemetry, no run analytics,
+  no advertising or analytics SDK other than the portal's own SDK.
+* **Cookies?** None set by the game.
+* **Third parties?** Google Firebase (Firestore, Authentication, Cloud
+  Functions), project `neon-vector-defense-7`, as the game's own backend.
+  The portal SDK is loaded from the portal's host.
+* **Children?** The game asks for birth month and year first. Under 13: no
+  sign-in, no score posting, no game-requested ad breaks, nothing saved on the
+  game's servers.
+
+## When data moves
+
+| When | Sent off the device | Stored on the device |
+| --- | --- | --- |
+| Page load, age question not yet answered | Nothing | Nothing |
+| Age question answered (any age) | Portal SDK script and its events (loading, gameplay start and stop). Firestore reads of game configuration, daily and weekly challenges | `nvd-consent-v1` (age band, birth month and year, opt-out flags), `nvd-progress-v1` (progress, settings, callsign, session-day counts for streaks), `nvd-meta-v2` (cosmetic rank and quests). Firebase's IndexedDB `firebase-heartbeat-database`: the date and Firebase's own SDK version string, no identifier |
+| Leaderboard tab, replay viewer | Firestore reads of public leaderboard rows and public replays | Nothing new |
+| Playing a run | Nothing (portal SDK gameplay events only) | Progress at run end |
+| 13+ submits a score | Anonymous sign-up to Firebase Authentication. Public replay to `runs/{runId}`: callsign, map, difficulty, seed, recorded moves, outcome, durations and tower summary. Ownership index `replayOwners/{playerId}/runs/{runId}`: player ID, run ID, time, build. Score claim to the `submitScore` function: callsign, credits, kills, wave, client time, player ID, run ID, a one-time replay token, challenge ID | Firebase's IndexedDB `firebaseLocalStorageDb` (anonymous session), `nvd-server-uid-v1` (player ID), `nvd-replay-tokens-v1` (tokens for score retry, pruned after 60 days) |
+| 13+ buys a map theme with earned Salvage | Anonymous sign-up if not already signed in, then the `purchaseCosmeticEntitlement` function: theme ID and a random request ID | `nvd-entitlements-v1:{playerId}` (owned themes) |
+| Privacy screen, Download | Nothing | A JSON file of every `nvd-` key, saved by the browser |
+| Privacy screen, Delete | If the player was signed in, one Firebase Authentication request while the session is signed out | Removes every `nvd-` key, then writes `nvd-consent-v1` back as unanswered so the age question returns. The anonymous session record is removed from `firebaseLocalStorageDb`; the heartbeat store stays |
+
+Every request goes to one of these hosts. Firebase receives the player's IP
+address and ordinary browser request headers with each request.
+
+| Host | Purpose |
+| --- | --- |
+| `firestore.googleapis.com` | Configuration, challenges, leaderboard and replay reads; replay and ownership writes on a score submit |
+| `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Anonymous sign-in and token refresh, 13+ only, on a score submit or map theme purchase |
+| `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission and map theme purchase, 13+ only |
+| `sdk.crazygames.com` or `game-cdn.poki.com` | The portal's SDK |
+
+## What the servers keep
+
+* **Leaderboard row** (written by the score function): callsign, credits,
+  kills, wave, accepted time, client time, server time, player ID, run ID and
+  any challenge ID. Public.
+* **Replay** `runs/{runId}`: as sent above. Public, readable by run ID.
+* **Verification verdict** on the leaderboard row; a failure reason in an
+  admin-only collection when a replay does not verify.
+* **Rate-limit counter** keyed by player ID, admin-only, set to expire after
+  24 hours if the Firestore TTL policy is enabled (see `docs/tech_spec.md`).
+* **Map theme grants** `entitlements/{playerId}`, readable only by that player.
+* **Firebase Authentication** keeps the anonymous account (player ID, creation
+  and last sign-in time).
+
+The game's own code logs no IP address or user agent. Google Cloud's platform
+request logs for Cloud Functions are outside the game code. Leaderboard rows,
+replays and grants do not expire. Deletion is done by the developer on
+request, by player ID, with the admin-only `deleteMyData` function.
+
+## Purposes
+
+Configuration and challenge reads run the game. Anonymous sign-in, the replay
+and the score claim exist so the server can re-simulate the run and accept
+only a score the replay supports. Map theme grants record cosmetics bought
+with in-game currency. Nothing is used for advertising, profiling or sold.

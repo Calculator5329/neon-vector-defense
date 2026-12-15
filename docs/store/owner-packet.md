@@ -41,13 +41,13 @@ and network traffic still count toward real loading performance.
 
 ## Requests to review
 
-Use a clean portal preview to obtain exact URLs. Strip query values, credentials and player IDs before sharing. Local tests of both extracted ZIPs with external traffic blocked saw the SDK host and Firestore on the path through the privacy screen and leaderboard. The other entries come from code. Full sign-in and submission traffic remains unverified.
+Use a clean portal preview to obtain exact URLs. Strip query values, credentials and player IDs before sharing. On 2026-12-14 both built flavors were driven locally, top-level and inside a cross-origin iframe, with Firebase emulators standing in for the live project: age gate, under-13 and 13+ paths, leaderboard, Operations tab, a played run, a score submit, a replay and the privacy screen. Only the hosts below were contacted, and nothing before the age question was answered. The score function call itself was not reached in that run (the emulator's rules limit rejected the replay upload), so its host comes from code. [The data statement](data.md) lists what each request carries.
 
 | Host | Purpose |
 | --- | --- |
-| `firestore.googleapis.com` | Config, challenges, scores, replay reads and writes, replay stream and ownership, cosmetic entitlement data |
-| `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Anonymous Firebase authentication and token refresh, no external sign-in UI |
-| `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission and cosmetic entitlements |
+| `firestore.googleapis.com` | Config, challenges, leaderboard and replay reads; replay and ownership writes on a score submit |
+| `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Anonymous Firebase authentication and token refresh, 13+ only, on a score submit or map theme purchase; no external sign-in UI |
+| `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission and map theme purchase, 13+ only |
 | `sdk.crazygames.com` or `game-cdn.poki.com` | Only that host's SDK and approved dependencies |
 
 If a portal refuses these requests, pause that listing. Do not substitute the standard build or promise an offline leaderboard. The owner decision for this version keeps public scores enabled. Recheck App Check and any additional hosts if the environment changes.
