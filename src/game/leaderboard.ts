@@ -8,7 +8,6 @@ import { app } from './firebaseClient';
 import { firestore, type FirestoreNS } from './firestoreLazy';
 import { ensureServerUid } from './anonAuth';
 import { ALL_MAPS, DIFFICULTIES } from './maps';
-import { progress } from './storage';
 import { canSubmitScore, canWriteAnalytics } from './consent';
 import { ANALYTICS_ENABLED } from './portal';
 import { isSampledRun } from './writePolicy';
@@ -799,8 +798,8 @@ export async function fetchRunSnapshots(max = 300): Promise<RunSnapshotRow[]> {
 }
 
 export async function submitRunAnalytics(doc: PrivateRunAnalyticsDoc): Promise<boolean> {
-  // Sampling stays keyed on the LOCAL uid so unsampled runs never trigger a sign-in.
-  if (!canWriteAnalytics() || !isSampledRun(progress.uid, doc.runId)) return false;
+  // Sampling is decided on-device from the run ID, so unsampled runs never trigger a sign-in.
+  if (!canWriteAnalytics() || !isSampledRun(doc.runId)) return false;
   if (!isValidRunId(doc.runId)) return false;
   const serverUid = await ensureServerUid();
   if (!serverUid) return false;
@@ -815,7 +814,7 @@ export async function submitRunAnalytics(doc: PrivateRunAnalyticsDoc): Promise<b
 }
 
 export async function submitRunCheckpoint(doc: RunCheckpointDoc): Promise<boolean> {
-  if (!canWriteAnalytics() || !isSampledRun(progress.uid, doc.runId)) return false;
+  if (!canWriteAnalytics() || !isSampledRun(doc.runId)) return false;
   if (!isValidRunId(doc.runId)) return false;
   const serverUid = await ensureServerUid();
   if (!serverUid) return false;

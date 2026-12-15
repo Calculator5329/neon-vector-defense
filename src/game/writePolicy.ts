@@ -22,11 +22,12 @@ function unitHash(s: string): number {
   return (h >>> 0) / 4294967296;
 }
 
-/** True if this run is selected for full-fidelity capture. Deterministic per (uid,runId). */
-export function isSampledRun(uid: string, runId: string): boolean {
+/** True if this run is selected for full-fidelity capture. Deterministic per run ID, which
+ *  is already random, so sampling needs no device identifier and no sign-in to decide. */
+export function isSampledRun(runId: string): boolean {
   if (SAMPLE_RATE >= 1) return true;
   if (SAMPLE_RATE <= 0) return false;
-  return unitHash(`${uid}:${runId}`) < SAMPLE_RATE;
+  return unitHash(runId) < SAMPLE_RATE;
 }
 
 /** Waves worth a checkpoint on a sampled run: the opener and every 10th wave.

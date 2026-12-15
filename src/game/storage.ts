@@ -1,23 +1,8 @@
 // Meta-progression persisted across sessions (localStorage).
 // The Archive is knowledge the Warden keeps; best waves are the service record.
 
-import { ANALYTICS_ENABLED } from './portal';
-
 const KEY = 'nvd-progress-v1';
 const DEMO_MODE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('demo') === '1';
-
-// Random suffix for the anonymous device correlation id. Prefers crypto so the
-// id doesn't collide and CodeQL's insecure-randomness rule stays satisfied; the
-// Math.random fallback only fires where Web Crypto is unavailable.
-function randomIdSuffix(): string {
-  const c = (typeof globalThis !== 'undefined' ? globalThis.crypto : undefined);
-  if (c?.randomUUID) return c.randomUUID().replace(/-/g, '').slice(0, 12);
-  if (c?.getRandomValues) {
-    const bytes = c.getRandomValues(new Uint8Array(8));
-    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  }
-  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-}
 
 interface Progress {
   /** indices into ARCHIVE recovered across all runs */
@@ -248,17 +233,12 @@ export const progress = {
     const c = cache as unknown as { fpRuns?: number; fpBest?: number; fpKills?: number };
     return { runs: c.fpRuns ?? 0, bestWave: c.fpBest ?? 0, kills: c.fpKills ?? 0 };
   },
-  /** anonymous per-device id (no login) — a CLIENT-SIDE correlation key for
-   *  analytics sampling and telemetry rows. NOT an auth token: server ownership
-   *  is always the Firebase Anonymous Auth uid, never this value. Generated from
-   *  crypto random when available (CodeQL: Math.random is not a security PRNG)
-   *  with a plain-random fallback for exotic environments. Portal builds carry no
-   *  analytics, so they never mint or store one and read it as ''. */
+  /** The `w_…` device id that older hosted builds stored, or '' when this device
+   *  has none. Nothing mints one any more (analytics sampling keys on the run ID)
+   *  and every server write stamps the Firebase anonymous uid instead, so this is
+   *  only a read of what an older build left behind. */
   get uid(): string {
-    if (!ANALYTICS_ENABLED) return '';
-    const c = cache as unknown as { uid?: string };
-    if (!c.uid) { c.uid = 'w_' + randomIdSuffix(); save(); }
-    return c.uid;
+    return (cache as unknown as { uid?: string }).uid ?? '';
   },
   markSession() {
     const now = Date.now();

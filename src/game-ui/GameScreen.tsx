@@ -1874,8 +1874,7 @@ function AfterAction({ game }: { game: Game }) {
 }
 
 
-/** Private run analytics write. Portal builds compile it out (ANALYTICS_ENABLED),
- *  which also keeps them from minting the local analytics id (progress.uid). */
+/** Private run analytics write. Portal builds compile it out (ANALYTICS_ENABLED). */
 function sendRunAnalytics(game: Game, callsign: string): void {
   if (!ANALYTICS_ENABLED) return;
   void submitRunAnalytics(game.buildRunAnalyticsDoc(callsign, progress.uid, TELEMETRY_BUILD));
