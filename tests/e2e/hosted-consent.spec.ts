@@ -171,6 +171,7 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   phase.name = 'privacy';
   await adult.goto('/?view=privacy');
   await expect.soft(adult.getByTestId('privacy.page.player-id'), 'the page shows the player ID to quote').toHaveText(UID);
+  await expect.soft(adult.getByText('send a request with the in-game feedback button (✉) quoting that player ID'), 'with no contact address set, requests go through the feedback button').toBeVisible();
   const [download] = await Promise.all([adult.waitForEvent('download'), adult.getByTestId('privacy.controls.export').click()]);
   const exportedText = await readFile(await download.path(), 'utf8');
   const exported = JSON.parse(exportedText) as { localStorage?: Record<string, unknown>; indexedDB?: Record<string, Record<string, unknown[]>> };
