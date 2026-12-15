@@ -1012,88 +1012,108 @@ export async function fetchTop(board: string, limit = 10): Promise<ScoreEntry[]>
   return result.rows;
 }
 
-export async function fetchDailyTop(dailyId: string, limit = 10): Promise<ScoreEntry[]> {
+async function readDailyTop(dailyId: string, limit: number): Promise<ScoreEntry[]> {
   const board = dailyBoardId(dailyId);
   if (!validDailyBoard(board)) return [];
   const cacheKey = `daily:${board}:${limit}`;
   const cached = topCache.get(cacheKey);
   if (cached && cached.expires > Date.now()) return cloneScores(cached.rows);
+  const { fs, db } = await firestore();
+  const q = fs.query(fs.collection(db, 'dailyBoards', board, 'scores'), fs.orderBy('wave', 'desc'), fs.limit(limit));
+  const snap = await withTimeout(fs.getDocs(q));
+  // Offline, Firestore answers from its empty cache: unreachable, not empty (see readTop).
+  if (snap.metadata.fromCache && snap.empty) throw new Error('board-offline');
+  const rows = snap.docs.map((d) => {
+    const data = d.data() as Partial<ScoreEntry>;
+    return {
+      name: data.name ?? '???',
+      cash: Number(data.cash ?? 0),
+      kills: Number(data.kills ?? 0),
+      wave: Number(data.wave ?? 0),
+      freeplay: false,
+      ts: Number(data.ts ?? 0),
+      uid: data.uid ?? '',
+      runId: data.runId ?? '',
+      meta: data.meta ?? '',
+      daily: data.daily ?? board,
+      checkpoint: data.checkpoint ?? false,
+    };
+  });
+  topCache.set(cacheKey, { expires: Date.now() + LEADERBOARD_CACHE_TTL_MS, rows });
+  return cloneScores(rows);
+}
+
+/** A board read that reports a failure, so the board can say "uplink failed" instead of "no records". */
+async function topResult(read: () => Promise<ScoreEntry[]>): Promise<LeaderboardFetchResult<ScoreEntry>> {
   try {
-    const { fs, db } = await firestore();
-    const q = fs.query(fs.collection(db, 'dailyBoards', board, 'scores'), fs.orderBy('wave', 'desc'), fs.limit(limit));
-    const snap = await withTimeout(fs.getDocs(q));
-    const rows = snap.docs.map((d) => {
-      const data = d.data() as Partial<ScoreEntry>;
-      return {
-        name: data.name ?? '???',
-        cash: Number(data.cash ?? 0),
-        kills: Number(data.kills ?? 0),
-        wave: Number(data.wave ?? 0),
-        freeplay: false,
-        ts: Number(data.ts ?? 0),
-        uid: data.uid ?? '',
-        runId: data.runId ?? '',
-        meta: data.meta ?? '',
-        daily: data.daily ?? board,
-        checkpoint: data.checkpoint ?? false,
-      };
-    });
-    topCache.set(cacheKey, { expires: Date.now() + LEADERBOARD_CACHE_TTL_MS, rows });
-    return cloneScores(rows);
+    return { rows: await read(), error: false };
   } catch {
-    return [];
+    return { rows: [], error: true };
   }
 }
 
+export function fetchDailyTopResult(dailyId: string, limit = 10): Promise<LeaderboardFetchResult<ScoreEntry>> {
+  return topResult(() => readDailyTop(dailyId, limit));
+}
+
+export async function fetchDailyTop(dailyId: string, limit = 10): Promise<ScoreEntry[]> {
+  return (await fetchDailyTopResult(dailyId, limit)).rows;
+}
+
+export function fetchWeeklyTopResult(weeklyId: string, limit = 10): Promise<LeaderboardFetchResult<ScoreEntry>> {
+  return topResult(() => readRitualTop('weeklyBoards', weeklyId, 'weekly', limit));
+}
+
 export async function fetchWeeklyTop(weeklyId: string, limit = 10): Promise<ScoreEntry[]> {
-  return fetchRitualTop('weeklyBoards', weeklyId, 'weekly', limit);
+  return (await fetchWeeklyTopResult(weeklyId, limit)).rows;
+}
+
+export function fetchGauntletTopResult(week: string, limit = 10): Promise<LeaderboardFetchResult<ScoreEntry>> {
+  return topResult(() => readRitualTop('gauntletBoards', week, 'gauntlet', limit));
 }
 
 export async function fetchGauntletTop(week: string, limit = 10): Promise<ScoreEntry[]> {
-  return fetchRitualTop('gauntletBoards', week, 'gauntlet', limit);
+  return (await fetchGauntletTopResult(week, limit)).rows;
 }
 
 export async function fetchGauntletProtocolTop(week: string, limit = 10): Promise<ScoreEntry[]> {
-  return fetchRitualTop('gauntletProtocolBoards', week, 'gauntlet', limit);
+  return (await topResult(() => readRitualTop('gauntletProtocolBoards', week, 'gauntlet', limit))).rows;
 }
 
-async function fetchRitualTop(collectionName: 'weeklyBoards' | 'gauntletBoards' | 'gauntletProtocolBoards', boardIdValue: string, field: 'weekly' | 'gauntlet', limit = 10): Promise<ScoreEntry[]> {
+async function readRitualTop(collectionName: 'weeklyBoards' | 'gauntletBoards' | 'gauntletProtocolBoards', boardIdValue: string, field: 'weekly' | 'gauntlet', limit: number): Promise<ScoreEntry[]> {
   const board = weeklyBoardId(boardIdValue);
   if (!validWeeklyBoard(board)) return [];
   const cacheKey = `${field}:${board}:${limit}`;
   const cached = topCache.get(cacheKey);
   if (cached && cached.expires > Date.now()) return cloneScores(cached.rows);
-  try {
-    const { fs, db } = await firestore();
-    const q = fs.query(fs.collection(db, collectionName, board, 'scores'), fs.orderBy('wave', 'desc'), fs.limit(limit));
-    const snap = await withTimeout(fs.getDocs(q));
-    const rows = snap.docs.map((d) => {
-      const data = d.data() as Partial<ScoreEntry>;
-      return {
-        name: data.name ?? '???',
-        cash: Number(data.cash ?? 0),
-        kills: Number(data.kills ?? 0),
-        wave: Number(data.wave ?? 0),
-        freeplay: false,
-        ts: Number(data.ts ?? 0),
-        uid: data.uid ?? '',
-        runId: data.runId ?? '',
-        meta: data.meta ?? '',
-        daily: data.daily ?? '',
-        weekly: field === 'weekly' ? data.weekly ?? board : data.weekly ?? '',
-        gauntlet: field === 'gauntlet' ? data.gauntlet ?? board : data.gauntlet ?? '',
-        gauntletRunId: data.gauntletRunId ?? '',
-        gauntletLeg: Number(data.gauntletLeg ?? 0) || undefined,
-        gauntletRunIds: Array.isArray(data.gauntletRunIds) ? data.gauntletRunIds.filter((id): id is string => typeof id === 'string') : undefined,
-        route: Array.isArray(data.route) ? data.route.filter((id): id is string => typeof id === 'string') : undefined,
-        checkpoint: data.checkpoint ?? false,
-      };
-    });
-    topCache.set(cacheKey, { expires: Date.now() + LEADERBOARD_CACHE_TTL_MS, rows });
-    return cloneScores(rows);
-  } catch {
-    return [];
-  }
+  const { fs, db } = await firestore();
+  const q = fs.query(fs.collection(db, collectionName, board, 'scores'), fs.orderBy('wave', 'desc'), fs.limit(limit));
+  const snap = await withTimeout(fs.getDocs(q));
+  if (snap.metadata.fromCache && snap.empty) throw new Error('board-offline');
+  const rows = snap.docs.map((d) => {
+    const data = d.data() as Partial<ScoreEntry>;
+    return {
+      name: data.name ?? '???',
+      cash: Number(data.cash ?? 0),
+      kills: Number(data.kills ?? 0),
+      wave: Number(data.wave ?? 0),
+      freeplay: false,
+      ts: Number(data.ts ?? 0),
+      uid: data.uid ?? '',
+      runId: data.runId ?? '',
+      meta: data.meta ?? '',
+      daily: data.daily ?? '',
+      weekly: field === 'weekly' ? data.weekly ?? board : data.weekly ?? '',
+      gauntlet: field === 'gauntlet' ? data.gauntlet ?? board : data.gauntlet ?? '',
+      gauntletRunId: data.gauntletRunId ?? '',
+      gauntletLeg: Number(data.gauntletLeg ?? 0) || undefined,
+      gauntletRunIds: Array.isArray(data.gauntletRunIds) ? data.gauntletRunIds.filter((id): id is string => typeof id === 'string') : undefined,
+      route: Array.isArray(data.route) ? data.route.filter((id): id is string => typeof id === 'string') : undefined,
+      checkpoint: data.checkpoint ?? false,
+    };
+  });
+  topCache.set(cacheKey, { expires: Date.now() + LEADERBOARD_CACHE_TTL_MS, rows });
+  return cloneScores(rows);
 }
 
 interface GlobalTopAggregateRow extends ScoreEntry {
