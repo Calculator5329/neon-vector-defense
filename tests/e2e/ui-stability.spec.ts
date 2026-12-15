@@ -339,12 +339,14 @@ test.describe('UI stability guardrails', () => {
         abilities: '.ability-bar',
         freeplay: '.freeplay-build-panel',
       });
-      const overlaps = (a: Rect, b: Rect) =>
-        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      const { launch, abilities, freeplay } = rects;
       const at = `${width}x${height}`;
-      expect.soft(overlaps(rects.launch, rects.abilities), `LAUNCH WAVE covers an ability at ${at}`).toBe(false);
-      expect.soft(overlaps(rects.launch, rects.freeplay), `the freeplay panel covers LAUNCH WAVE at ${at}`).toBe(false);
-      expect.soft(rects.abilities.x + rects.abilities.width, `the last ability runs off screen at ${at}`).toBeLessThanOrEqual(width);
+      if (!launch || !abilities || !freeplay) throw new Error(`a board control is missing at ${at}`);
+      const overlaps = (a: typeof launch, b: typeof launch) =>
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      expect.soft(overlaps(launch, abilities), `LAUNCH WAVE covers an ability at ${at}`).toBe(false);
+      expect.soft(overlaps(launch, freeplay), `the freeplay panel covers LAUNCH WAVE at ${at}`).toBe(false);
+      expect.soft(abilities.x + abilities.width, `the last ability runs off screen at ${at}`).toBeLessThanOrEqual(width);
     }
   });
 });
