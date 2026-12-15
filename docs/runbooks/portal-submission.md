@@ -27,6 +27,10 @@ media, network requests and billing steps.
   commercial break when resuming from a manual pause.
   Rewarded ads are stubbed behind a disabled flag until economy design is ready.
 - Under-13 players skip ad breaks locally before any SDK ad request is made.
+- A break asked for before the SDK is ready is skipped. An ad that has not
+  reported its start within 5 seconds, or that plays past 45 seconds, ends
+  the break and the game resumes (`AD_START_TIMEOUT_MS`, `AD_PLAY_TIMEOUT_MS`
+  in `src/game/portal.ts`).
 
 ## Policy Constraints
 

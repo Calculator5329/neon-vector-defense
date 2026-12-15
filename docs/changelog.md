@@ -2,6 +2,35 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-14: portal bug-hunt fixes, part 2
+
+A portal ad that never started, a hung SDK script, or a CrazyGames ad
+request that rejected froze the run for 45 seconds (resume on Poki, the trip
+to the menu on CrazyGames). An ad break now skips at once while the SDK is not
+ready, gives an ad 5 seconds to report its start, keeps the 45-second limit
+only for an ad that is playing, and fails a rejected request. The embed spec
+measures the hand-back under 6 seconds for a stuck ad and 2 for a rejected one.
+
+A Poki break that ended while a phone was in portrait left the waves running
+behind the "rotate" notice and told Poki gameplay had started. The run now
+stays paused until the phone is rotated back, and only then sends
+`gameplayStart`.
+
+With Firebase unreachable the leaderboard said "No global records yet" and
+cached that: offline, Firestore answers a board query from its empty cache
+instead of failing (258 of 258 reads in the embed). An empty cached answer is
+now a failure, so both boards show their uplink-failed copy, uncached.
+
+During a break the `m` key and the HUD sound button unmuted the game over the
+ad, and a music-button click left the button showing music off while music
+played. Audio toggles now wait for the break to end, and the music button
+reads the sound module.
+
+The privacy page's back button and the replay viewer's exit now keep the
+portal's query. Portal SDK init and loading events still wait for the age
+gate: the privacy spec forbids the SDK script request before it, so that
+move waits on a decision (roadmap).
+
 ## 2026-12-14: portal bug-hunt fixes
 
 On Poki the portal build's own content security policy blocked Poki's ad
