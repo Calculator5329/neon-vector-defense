@@ -413,7 +413,6 @@ service cloud.firestore {
         && data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 100
         && data.eventCount is int && data.eventCount >= 0 && data.eventCount <= 100000
         && isRunManifest(data)
-        && isRunSummary(data.summary)
         && isValidRunSetup(data.setup)
         // a daily snapshot belongs only to the daily run it names (errors, so denies,
         // when the summary carries no daily id)
@@ -460,6 +459,7 @@ service cloud.firestore {
       allow delete: if false;
       allow create: if isPlayer()
         && isValidRunId(runId)
+        && isRunSummary(request.resource.data.summary)
         && isValidPublicRunDoc(runId, request.resource.data);
 
       match /chunks/{chunkId} {
