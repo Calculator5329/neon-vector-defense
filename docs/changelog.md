@@ -2,6 +2,32 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: long honest runs verify, and a held run says why
+
+Under the new verified-only gate, every freeplay run past about wave 85 was
+hidden from the boards. Re-simulation had a 30-second cap inside the score
+callables' 60-second default timeout, and an honest freeplay run to wave 100
+took 84 to 94 seconds to re-simulate (measured on Node 22, i7-9700T, expert
+bot with a large bank; table in [cost.md](store/cost.md)). Every 50 to 80-wave
+win, Daily, Weekly, Gauntlet and Gauntlet Protocol run verified in 1 to 13
+seconds. The cap is now 240 seconds (60 per Gauntlet Protocol leg), and the
+re-simulating callables run with 512 MiB (the longest run peaked at 222 MB
+against the 256 MiB default), a 300-second timeout and one request per
+instance, since a re-simulation blocks its instance's only thread.
+
+A held run used to answer only `replay-unverifiable`. The callable now adds
+`held: true` and, for unverifiable runs, `detail`: `outdated-client` (recorded
+under a balance, engine or map the server no longer has, or without the live
+balance snapshot, as when the boot fetch of `config/balance` timed out),
+`verify-timeout` or `replay-incomplete`. Divergent runs get no detail. The
+emulator test for it uses a real run with no balance snapshot; it was not run
+against the old code.
+
+The four "accepts" callable tests submitted made-up replays the server cannot
+re-play, so they failed under the gate. They now submit real runs recorded by
+the expert bot (standard, today's Daily, this week's Weekly, a crowned
+Gauntlet seed), and assert the run's own score instead of the literal 1200.
+
 ## 2026-12-15: players can erase their own server data
 
 `deleteMyData` was admin-only, so a player could not remove their posted

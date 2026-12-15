@@ -39,6 +39,7 @@ import { ALL_MAPS, DIFFICULTIES } from '../../src/game/maps';
 import { buildRunManifest, type RunUploadBundle } from '../../src/game/runTelemetry';
 import { decodeReplayActionBundle, encodeReplayActions } from '../../src/game/replayCodec';
 import { TOWER_MAP } from '../../src/game/towers';
+import { weeklyChallengeForId } from '../../src/game/weeklyChallenge';
 import { replayActionHash } from '../../functions/src/replayIntegrity.ts';
 import { replayTokenHash } from '../../functions/src/securityHelpers.ts';
 
@@ -52,6 +53,8 @@ interface SubmitResult {
   reason?: string;
   claimed: { cash: number; kills: number; wave: number };
   accepted_values?: { cash: number; kills: number; wave: number };
+  held?: boolean;
+  detail?: 'outdated-client' | 'verify-timeout' | 'replay-incomplete';
 }
 
 interface FeedbackSubmitResult {
@@ -419,6 +422,76 @@ function makeGauntletProtocolBundles(week = currentGauntletProtocolId()): RunUpl
   }
 }
 
+function currentIsoWeekId(now = new Date()): string {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `weekly-${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+/**
+ * Record an honest run the way a player posts one: the expert balance bot plays
+ * at 4x with the client's own recorder until the run ends, and the upload bundle
+ * is what the client would send. `prepare` starts a daily, weekly or gauntlet run
+ * before the first wave. The server can re-play it, so a submission of it must
+ * verify and its true values are the summary's.
+ */
+function makeExpertRunBundle(
+  mapId: string,
+  diffId: string,
+  seed: number,
+  prepare: (game: Game) => void = () => undefined,
+): RunUploadBundle {
+  const map = ALL_MAPS.find((candidate) => candidate.id === mapId) ?? ALL_MAPS[0];
+  const diff = DIFFICULTIES.find((candidate) => candidate.id === diffId) ?? DIFFICULTIES[0];
+  setBalanceDoc(LIVE_BALANCE_DOC);
+  try {
+    const game = new Game(map, diff, { seed, lifetimeKills: 1_000_000 });
+    prepare(game);
+    game.paused = false;
+    game.setSpeed(4);
+    game.autoNext = true;
+    const bot = new Bot(game, 'expert', () => 0.3);
+    const dt = 1 / 20;
+    let idle = 0;
+    for (let i = 0; i < 400_000 && game.phase !== 'gameover' && game.phase !== 'victory'; i += 1) {
+      bot.act(game.time);
+      if (game.phase === 'build') {
+        idle += dt;
+        if (idle > 2) { idle = 0; game.startWave(); }
+      }
+      game.update(dt);
+    }
+    assert.ok(game.phase === 'gameover' || game.phase === 'victory', 'expert fixture run must end');
+    assert.ok(game.towers.length > 0 && game.totalKills > 0, 'expert fixture run must build and fight');
+    return game.buildRunUploadBundle('EXPERT', 'callables-emulator-test');
+  } finally {
+    setBalanceDoc(null);
+  }
+}
+
+/** The leaderboard values of a non-freeplay run: the larger of cash earned and
+ *  credits banked, its kills and the wave it reached. */
+function trueScore(bundle: RunUploadBundle): { cash: number; kills: number; wave: number } {
+  const summary = bundle.run.summary;
+  return { cash: Math.max(summary.cashEarned, summary.credits), kills: summary.kills, wave: summary.wave };
+}
+
+/** The entry the client submits for a finished run (GameScreen's score entry). */
+function runScoreEntry(user: TestAuth, bundle: RunUploadBundle, replayToken: string, patch: Record<string, unknown> = {}) {
+  const summary = bundle.run.summary;
+  return scoreEntry(user, { runId: bundle.run.runId, replayToken }, {
+    name: 'EXPERT',
+    cash: summary.cashEarned,
+    kills: summary.kills,
+    wave: summary.wave,
+    freeplay: false,
+    ...patch,
+  });
+}
+
 async function seedRunBundle(bundle: RunUploadBundle, rowId: string, options: { replayToken?: string; seedBoardRow?: boolean } = {}): Promise<void> {
   await withAdminDb(async (db) => {
     await setDoc(doc(db, 'config/balance'), LIVE_BALANCE_DOC);
@@ -481,117 +554,104 @@ describe('callable score submission', () => {
   test('submitScore accepts a manifest-backed replay and stores canonical score values', async () => {
     const user = signedInUser('scorehappy');
     const replayToken = `tok_${unique('score')}`;
-    const seeded = { runId: runId('score'), replayToken };
-    await seedReplayRun(seeded);
+    const bundle = makeExpertRunBundle('orbital', 'easy', 4242);
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const truth = trueScore(bundle);
 
     const result = await callCallable<SubmitResult>('submitScore', {
       board: 'orbital_easy',
-      entry: scoreEntry(user, seeded),
+      entry: runScoreEntry(user, bundle, replayToken),
     }, user);
 
-    assert.equal(result.accepted, true);
-    assert.deepEqual(result.accepted_values, { cash: 1200, kills: 40, wave: 5 });
+    assert.equal(result.accepted, true, result.reason ?? '');
+    assert.deepEqual(result.accepted_values, truth);
 
-    const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${seeded.runId}`);
+    const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`);
     assert.equal(row?.uid, user.uid);
-    assert.equal(row?.cash, 1200);
-    assert.equal(row?.runId, seeded.runId);
+    assert.equal(row?.cash, truth.cash);
+    assert.equal(row?.runId, bundle.run.runId);
   });
 
   test('submitDailyScore accepts a daily challenge replay and writes the daily board', async () => {
     const user = signedInUser('dailyhappy');
-    const dailyId = `daily-${new Date().toISOString().slice(0, 10)}`;
+    const dateKey = new Date().toISOString().slice(0, 10);
+    const challenge = dailyChallengeForDate(dateKey);
+    const dailyId = challenge.id;
     const replayToken = `tok_${unique('daily')}`;
-    const seeded = { runId: runId('daily'), replayToken };
-    await seedReplayRun({
-      ...seeded,
-      freeplay: false,
-      daily: dailyId,
-    });
+    const bundle = makeExpertRunBundle(challenge.mapId, challenge.diffId, 5252, (game) => game.startDailyChallenge(challenge));
+    assert.equal(bundle.run.summary.daily, dailyId);
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const truth = trueScore(bundle);
 
     const result = await callCallable<SubmitResult>('submitDailyScore', {
       dailyId,
-      entry: scoreEntry(user, seeded, { cash: 1200, freeplay: false, daily: dailyId }),
+      entry: runScoreEntry(user, bundle, replayToken, { daily: dailyId }),
     }, user);
 
-    assert.equal(result.accepted, true);
-    assert.deepEqual(result.accepted_values, { cash: 1200, kills: 40, wave: 5 });
+    assert.equal(result.accepted, true, result.reason ?? '');
+    assert.deepEqual(result.accepted_values, truth);
 
-    const row = await adminDocData(`dailyBoards/${dailyId}/scores/${user.uid}_${seeded.runId}`);
+    const row = await adminDocData(`dailyBoards/${dailyId}/scores/${user.uid}_${bundle.run.runId}`);
     assert.equal(row?.daily, dailyId);
     assert.equal(row?.freeplay, false);
-    assert.equal(row?.cash, 1200);
+    assert.equal(row?.cash, truth.cash);
   });
 
   test('submitWeeklyScore accepts a weekly mutation replay and writes the weekly board', async () => {
     const user = signedInUser('weeklyhappy');
-    const weeklyId = (() => {
-      const d = new Date();
-      const day = d.getUTCDay() || 7;
-      d.setUTCDate(d.getUTCDate() + 4 - day);
-      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-      const week = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-      return `weekly-${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
-    })();
+    const weeklyId = currentIsoWeekId();
+    const challenge = weeklyChallengeForId(weeklyId);
+    assert.ok(challenge, `no weekly challenge for ${weeklyId}`);
     const replayToken = `tok_${unique('weekly')}`;
-    const seeded = { runId: runId('weekly'), replayToken };
-    await seedReplayRun({
-      ...seeded,
-      freeplay: false,
-      weekly: weeklyId,
-    });
+    const bundle = makeExpertRunBundle(challenge.mapId, challenge.diffId, 6262, (game) => game.startWeeklyChallenge(challenge));
+    assert.equal(bundle.run.summary.weekly, weeklyId);
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+    const truth = trueScore(bundle);
 
     const result = await callCallable<SubmitResult>('submitWeeklyScore', {
       weeklyId,
-      entry: scoreEntry(user, seeded, { cash: 1200, freeplay: false, weekly: weeklyId }),
+      entry: runScoreEntry(user, bundle, replayToken, { weekly: weeklyId }),
     }, user);
 
-    assert.equal(result.accepted, true);
-    assert.deepEqual(result.accepted_values, { cash: 1200, kills: 40, wave: 5 });
+    assert.equal(result.accepted, true, result.reason ?? '');
+    assert.deepEqual(result.accepted_values, truth);
 
-    const row = await adminDocData(`weeklyBoards/${weeklyId}/scores/${user.uid}_${seeded.runId}`);
+    const row = await adminDocData(`weeklyBoards/${weeklyId}/scores/${user.uid}_${bundle.run.runId}`);
     assert.equal(row?.weekly, weeklyId);
     assert.equal(row?.freeplay, false);
-    assert.equal(row?.cash, 1200);
+    assert.equal(row?.cash, truth.cash);
   });
 
   test('submitGauntletScore accepts a crowned gauntlet replay and writes the gauntlet board', async () => {
     const user = signedInUser('gauntlethappy');
-    const week = (() => {
-      const d = new Date();
-      const day = d.getUTCDay() || 7;
-      d.setUTCDate(d.getUTCDate() + 4 - day);
-      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-      const isoWeek = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-      return `weekly-${d.getUTCFullYear()}-W${String(isoWeek).padStart(2, '0')}`;
-    })();
-    const replayToken = `tok_${unique('gauntlet')}`;
-    const seeded = { runId: runId('gauntlet'), replayToken };
-    await seedReplayRun({
-      ...seeded,
-      freeplay: false,
-      gauntlet: week,
-    });
+    const week = currentIsoWeekId();
+    const crowned = {
+      week,
+      runId: 'r_championseed0001',
+      callsign: 'ETHAN',
+      map: 'orbital',
+      diff: 'easy',
+      seed: 1234,
+      wave: 60,
+      kills: 6000,
+    };
     await withAdminDb(async (db) => {
-      await setDoc(doc(db, 'config/weeklyGauntlet'), {
-        week,
-        runId: 'r_championseed0001',
-        callsign: 'ETHAN',
-        map: 'orbital',
-        diff: 'easy',
-        seed: 1234,
-        wave: 60,
-        kills: 6000,
-      });
+      await setDoc(doc(db, 'config/weeklyGauntlet'), crowned);
     });
+    const replayToken = `tok_${unique('gauntlet')}`;
+    // The client seeds the champion's run and records the crowned doc (GameScreen).
+    const bundle = makeExpertRunBundle(crowned.map, crowned.diff, crowned.seed, (game) => game.setGauntletChallenge(crowned));
+    assert.equal(bundle.run.summary.gauntlet, week);
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
 
     const result = await callCallable<SubmitResult>('submitGauntletScore', {
       week,
-      entry: scoreEntry(user, seeded, { cash: 1200, freeplay: false, gauntlet: week }),
+      entry: runScoreEntry(user, bundle, replayToken, { gauntlet: week }),
     }, user);
 
-    assert.equal(result.accepted, true);
-    const row = await adminDocData(`gauntletBoards/${week}/scores/${user.uid}_${seeded.runId}`);
+    assert.equal(result.accepted, true, result.reason ?? '');
+    assert.deepEqual(result.accepted_values, trueScore(bundle));
+    const row = await adminDocData(`gauntletBoards/${week}/scores/${user.uid}_${bundle.run.runId}`);
     assert.equal(row?.gauntlet, week);
     assert.equal(row?.freeplay, false);
   });
@@ -999,6 +1059,8 @@ describe('only verified scores are public', () => {
 
     assert.equal(result.accepted, false);
     assert.equal(result.reason, 'replay-divergent');
+    assert.equal(result.held, true);
+    assert.equal(result.detail, undefined, 'a divergent run gets no detail');
     const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`);
     assert.equal(row?.cash, undefined, 'a divergent row must carry no rank fields');
     assert.equal(row?.verify, 'divergent');
@@ -1029,6 +1091,33 @@ describe('only verified scores are public', () => {
     const top = await adminDocData('aggregates/globalTop');
     const entry = ((top?.campaign ?? []) as Array<Record<string, unknown>>).find((r) => r.runId === bundle.run.runId);
     assert.equal(entry?.verify, 'verified');
+  });
+
+  test('an honest run the server cannot verify is held and the player is told why', async () => {
+    // A client whose boot fetch of config/balance timed out plays under identity
+    // balance and records no snapshot, while the live doc exists: unverifiable.
+    const user = signedInUser('heldhonest');
+    const replayToken = `tok_${unique('held')}`;
+    const bundle = cloneBundle(makeRealRunBundle());
+    delete bundle.run.setup.balance;
+    await seedRunBundle(bundle, 'unused', { replayToken, seedBoardRow: false });
+
+    const result = await callCallable<SubmitResult>('submitScore', {
+      board: 'orbital_easy',
+      entry: scoreEntry(user, { runId: bundle.run.runId, replayToken }, {
+        cash: bundle.run.summary.cashEarned,
+        kills: bundle.run.summary.kills,
+        wave: bundle.run.summary.wave,
+      }),
+    }, user);
+
+    assert.equal(result.accepted, false);
+    assert.equal(result.reason, 'replay-unverifiable');
+    assert.equal(result.held, true);
+    assert.equal(result.detail, 'outdated-client');
+    const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`);
+    assert.equal(row?.cash, undefined, 'a held row must carry no rank fields');
+    assert.deepEqual(row?.held, trueScore(bundle));
   });
 
   test('a divergent re-verification pulls an already-published run from its board and the global top', async () => {

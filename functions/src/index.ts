@@ -31,7 +31,7 @@ import {
   type Query,
 } from 'firebase-admin/firestore';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
-import { setGlobalOptions } from 'firebase-functions/v2/options';
+import { setGlobalOptions, type MemoryOption } from 'firebase-functions/v2/options';
 import { isAdminEmail } from './adminEmails.js';
 import { mergeGlobalTopRows, strongestRowPerBoard, type GlobalTopRow } from './aggregateHelpers.js';
 import { partitionRunDeletions, validDeletedRunIds } from './deleteHelpers.js';
@@ -86,15 +86,31 @@ const VERIFY_REASON_COLLECTION = 'runVerificationReasons';
 
 const APP_CHECK_ENFORCED = process.env.ENFORCE_APP_CHECK === 'true';
 
-function callableOptions(maxInstances: number, timeoutSeconds?: number) {
+interface CallableRuntime {
+  timeoutSeconds?: number;
+  memory?: MemoryOption;
+  concurrency?: number;
+}
+
+function callableOptions(maxInstances: number, runtime: CallableRuntime = {}) {
   return {
     region: 'us-central1' as const,
     cors: true,
     maxInstances,
     enforceAppCheck: APP_CHECK_ENFORCED,
-    ...(timeoutSeconds ? { timeoutSeconds } : {}),
+    ...runtime,
   };
 }
+
+/**
+ * Every callable that re-simulates a replay. Re-simulation is one synchronous CPU
+ * loop: measured on Node 22 (docs/store/cost.md), an 80-wave win takes about 13 s
+ * and a freeplay run to wave 100 about 85 s, peaking near 220 MB. So each request
+ * gets its own instance (concurrency 1: a queued request would wait out another's
+ * whole loop), 512 MiB, and a timeout above the re-simulation cap with room for
+ * the Firestore reads and writes around it.
+ */
+const RESIM_RUNTIME: CallableRuntime = { timeoutSeconds: 300, memory: '512MiB', concurrency: 1 };
 
 interface ClaimedScore {
   name: string;
@@ -113,11 +129,34 @@ interface ClaimedScore {
   checkpoint?: boolean;
 }
 
+/**
+ * Why an honest player's run may be held (stored, not ranked), coarse enough to
+ * show them and to give a cheater no oracle: `outdated-client` (recorded under a
+ * balance, engine or map this server no longer has, or without the live balance
+ * snapshot; reloading the game fixes the next run), `verify-timeout` (the replay
+ * took longer than the re-simulation cap) or `replay-incomplete` (anything else).
+ */
+type HeldDetail = 'outdated-client' | 'verify-timeout' | 'replay-incomplete';
+
 interface SubmitResult {
   accepted: boolean;
   reason?: string;
   claimed: { cash: number; kills: number; wave: number };
   accepted_values?: { cash: number; kills: number; wave: number };
+  /** The row was written but holds its score back from every board. */
+  held?: boolean;
+  /** Set when the run is held as `unverifiable`. */
+  detail?: HeldDetail;
+}
+
+function heldDetail(result: ReSimResult): HeldDetail | undefined {
+  if (result.verdict !== 'unverifiable') return undefined;
+  const reason = String(result.reason ?? '');
+  if (/wall-clock budget exceeded|step limit exceeded/.test(reason)) return 'verify-timeout';
+  if (/^(snapshot not authentic|balance mismatch|engine mismatch|map hash mismatch|unsupported schemaVersion)/.test(reason)) {
+    return 'outdated-client';
+  }
+  return 'replay-incomplete';
 }
 
 interface CanonicalScore {
@@ -384,7 +423,8 @@ async function processSubmit(claim: ClaimedScore, board: string, kind: ScoreBoar
   // global-top aggregate, then records the reason for the operator.
   await applyVerdict(claim.runId, result, await scoreRowsForRun(claim.runId), 'submit');
   if (result.verdict !== 'verified') {
-    return { accepted: false, reason: `replay-${result.verdict}`, claimed };
+    const detail = heldDetail(result);
+    return { accepted: false, reason: `replay-${result.verdict}`, claimed, held: true, ...(detail ? { detail } : {}) };
   }
 
   return {
@@ -677,27 +717,34 @@ function authenticateSetupSnapshots(run: Record<string, unknown>, config: ReSimC
   return null;
 }
 
-// Re-simulation wall-clock budget (ms). Kept under the smallest verifyRunCore caller
-// timeout (the score callables verify inside their 60s default) so a pathological run
-// yields `unverifiable` on deadline rather than hanging to the Function timeout.
-const VERIFY_RESIM_WALL_CLOCK_MS = 30_000;
+// Re-simulation wall-clock budget (ms) for one run. A run that needs longer is
+// `unverifiable` and held, so the cap must clear the longest honest run with margin:
+// the measured worst case is a freeplay run to wave 100, about 85 s on Node 22
+// (docs/store/cost.md). It stays under RESIM_RUNTIME's 300 s timeout so a
+// pathological run ends in a verdict, not a Function timeout.
+const VERIFY_RESIM_WALL_CLOCK_MS = 240_000;
+// Gauntlet Protocol verifies up to three legs in one call. Legs are 20 to 30 waves
+// (about 1.4 s measured), so 60 s each keeps all three under the 300 s timeout.
+const PROTOCOL_LEG_RESIM_WALL_CLOCK_MS = 60_000;
 
 /** Re-simulate runs/{runId} under the live config docs and return the verdict.
  *  Snapshot authentication runs first, so a forged balance or challenge snapshot
  *  is `unverifiable` before any simulation. */
-async function reSimVerdict(runId: string): Promise<ReSimResult> {
+async function reSimVerdict(runId: string, wallClockMs = VERIFY_RESIM_WALL_CLOCK_MS): Promise<ReSimResult> {
   const bundle = await readReSimBundle(runId);
   if (!bundle.bundle) return { verdict: 'unverifiable', reason: bundle.reason ?? 'unverifiable' };
   const config = await loadReSimConfig();
-  // Wall-clock cap on re-simulation so a dense marathon returns `unverifiable`
-  // instead of burning to the Function timeout. Held well under the smallest
-  // caller timeout (the score callables run it inside their 60s default).
   return authenticateSetupSnapshots(bundle.bundle.run, config)
-    ?? reSimulate(bundle.bundle, { wallClockMs: VERIFY_RESIM_WALL_CLOCK_MS });
+    ?? reSimulate(bundle.bundle, { wallClockMs });
 }
 
-async function verifyRunCore(runId: string, explicitRows?: ScoreRowRef[], source = 'callable'): Promise<VerifyRunResult> {
-  const result = await reSimVerdict(runId);
+async function verifyRunCore(
+  runId: string,
+  explicitRows?: ScoreRowRef[],
+  source = 'callable',
+  wallClockMs = VERIFY_RESIM_WALL_CLOCK_MS,
+): Promise<VerifyRunResult> {
+  const result = await reSimVerdict(runId, wallClockMs);
   const rows = explicitRows ?? await scoreRowsForRun(runId);
   const rowsUpdated = await applyVerdict(runId, result, rows, source);
   return {
@@ -902,7 +949,7 @@ export const fetchFeedbackReplies = onCall(
 );
 
 export const submitScore = onCall(
-  callableOptions(10),
+  callableOptions(10, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
     const board = String((req.data as Record<string, unknown> | undefined)?.board ?? '');
@@ -915,7 +962,7 @@ export const submitScore = onCall(
 );
 
 export const submitDailyScore = onCall(
-  callableOptions(10),
+  callableOptions(10, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
     const dailyId = String((req.data as Record<string, unknown> | undefined)?.dailyId ?? '');
@@ -928,7 +975,7 @@ export const submitDailyScore = onCall(
 );
 
 export const submitWeeklyScore = onCall(
-  callableOptions(10),
+  callableOptions(10, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
     const weeklyId = String((req.data as Record<string, unknown> | undefined)?.weeklyId ?? '');
@@ -941,7 +988,7 @@ export const submitWeeklyScore = onCall(
 );
 
 export const submitGauntletScore = onCall(
-  callableOptions(10),
+  callableOptions(10, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
     const week = String((req.data as Record<string, unknown> | undefined)?.week ?? '');
@@ -956,7 +1003,7 @@ export const submitGauntletScore = onCall(
 );
 
 export const submitGauntletProtocolScore = onCall(
-  callableOptions(10, 300),
+  callableOptions(10, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<SubmitResult> => {
     const authUid = requireAuthUid(req);
     const week = String((req.data as Record<string, unknown> | undefined)?.week ?? '');
@@ -1007,9 +1054,15 @@ export const submitGauntletProtocolScore = onCall(
           return { accepted: false, reason: 'bank-mismatch', claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
         }
       }
-      const verified = await verifyRunCore(runIds[i], [], 'gauntlet-protocol-submit');
+      const verified = await verifyRunCore(runIds[i], [], 'gauntlet-protocol-submit', PROTOCOL_LEG_RESIM_WALL_CLOCK_MS);
       if (verified.verdict !== 'verified') {
-        return { accepted: false, reason: `leg-${i + 1}-${verified.verdict}`, claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave } };
+        const detail = heldDetail({ verdict: verified.verdict, reason: verified.reason });
+        return {
+          accepted: false,
+          reason: `leg-${i + 1}-${verified.verdict}`,
+          claimed: { cash: claim.cash, kills: claim.kills, wave: claim.wave },
+          ...(detail ? { detail } : {}),
+        };
       }
     }
 
@@ -1052,7 +1105,7 @@ export const submitGauntletProtocolScore = onCall(
 );
 
 export const verifyRun = onCall(
-  callableOptions(5, 300),
+  callableOptions(5, RESIM_RUNTIME),
   async (req: CallableRequest): Promise<VerifyRunResult> => {
     requireAdmin(req);
     const runId = String((req.data as Record<string, unknown> | undefined)?.runId ?? '');
@@ -1062,7 +1115,7 @@ export const verifyRun = onCall(
 );
 
 export const crownWeeklyGauntlet = onCall(
-  callableOptions(5, 120),
+  callableOptions(5, { timeoutSeconds: 120 }),
   async (req: CallableRequest): Promise<WeeklyGauntletResult> => {
     requireAdmin(req);
     const now = new Date();
@@ -1244,7 +1297,7 @@ async function deleteAnonymousAuthAccount(uid: string): Promise<number> {
  * a player can always retry under the same uid.
  */
 export const deleteMyData = onCall(
-  callableOptions(5, 300),
+  callableOptions(5, { timeoutSeconds: 300 }),
   async (req: CallableRequest): Promise<DeleteResult> => {
     const requested = (req.data as Record<string, unknown> | undefined)?.uid;
     let uid: string;
