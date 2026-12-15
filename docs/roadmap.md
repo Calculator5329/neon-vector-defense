@@ -164,7 +164,7 @@ site, majors only; the full report lists 14 more minor items:
 | Privacy and admin | Age/consent gate, private feedback receipts, admin replies, admin-only deletion tooling | `consent.ts`, `leaderboard.ts`, `functions/src/index.ts`, `PrivacyView.tsx` |
 | Accessibility baseline | Reduced motion, colorblind palette, global focus-visible ring, stronger contrast tokens | `settings.ts`, `src/index.css`, `App.css` |
 | Live-ops hardening | Admin-editable remote balance config, deploy preflight, CI/security/audit gates, App Check staged-rollout path | `balanceConfig.ts`, `adminBalanceConfig.ts`, `scripts/deploy-preflight.ts`, `.github/workflows/ci.yml`, `docs/runbooks/app-check-rollout.md` |
-| Portal distribution | Build-time CrazyGames/Poki SDK adapter, portal CSP flavors, natural-pause ad hooks, portal submission runbook | `portal.ts`, `vite.config.ts`, `GameScreen.tsx`, `docs/runbooks/portal-submission.md` |
+| Portal distribution | Build-time CrazyGames/Poki SDK adapter, portal flavors with no meta CSP, natural-pause ad hooks, portal submission runbook | `portal.ts`, `vite.config.ts`, `GameScreen.tsx`, `docs/runbooks/portal-submission.md` |
 
 ## Recently shipped since the prior doc audit
 
@@ -292,6 +292,8 @@ site, majors only; the full report lists 14 more minor items:
 - [x] <!-- workspace:id=work:d989eb44-648c-58c2-a0df-be7ebd16ad31 --> CrazyGames/Poki SDK adapter and portal build flavors
 - [x] <!-- workspace:id=work:a751eab7-3eea-5b52-ba5f-d94bd407f56d --> Portal data pass: portal builds send and store only what play and the verified leaderboard need
   *(done 2026-12-14, lane/portal-privacy: measured both flavors against emulators, compiled out analytics paths, nothing before the age gate, no under-13 sign-in, delete clears the session, [data statement](store/data.md))*
+- [x] <!-- workspace:id=work:fdeebc8e-e7cb-5058-9ef6-ee9ee4d36da7 --> Portal bug-hunt fixes: no portal meta CSP blocks Poki's ad scripts, the game boots when the browser blocks iframe storage, in-game links keep the portal's query and `index.html`, and music pauses in a hidden tab
+  *(done 2026-12-14, lane/portal-bugfix-1, guarded by `tests/e2e/portal-embed.spec.ts`. The privacy page's back button and the replay exit still drop the portal query until `PrivacyView.tsx` and `App.tsx` pass `appUrl('?view=')` and `appUrl('?run=')`.)*
 - [ ] <!-- workspace:id=work:8b1ea672-f61f-57b9-975e-4d1fc5a2a490 --> [ETHAN] Portal account setup, store copy, thumbnails, screenshots, and external-request approvals
   *(2026-12-14: Ethan unparked Lantern 7 for CrazyGames first and Poki second
   in the Games and money ruling, planning/decisions/RULINGS.md, 2026-12-14.
