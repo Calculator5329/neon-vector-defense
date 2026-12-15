@@ -43,12 +43,23 @@ export function scoreOutcome(data: unknown): ScoreSubmitOutcome {
   return { kind: 'unreachable' };
 }
 
+/** Callable error codes that sending the same claim again can never change: a challenge
+ *  that has ended (failed-precondition) or a request the server will not take
+ *  (invalid-argument). */
+const PERMANENT_CODES = new Set(['failed-precondition', 'invalid-argument']);
+
 /** Classify a score call that threw instead of answering. Every score callable runs at most
  *  3 instances; past that the platform refuses the call (HTTP 429), which the callable SDK
- *  throws as functions/resource-exhausted. That is a busy server, worth a retry. */
+ *  throws as functions/resource-exhausted. That is a busy server, worth a retry. A
+ *  permanent refusal is rejected with the server's message as the reason. */
 export function thrownOutcome(error: unknown): ScoreSubmitOutcome {
-  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
-  return code === 'functions/resource-exhausted' || code === 'resource-exhausted' ? { kind: 'unreachable', busy: true } : { kind: 'unreachable' };
+  const raw = error && typeof error === 'object' ? error as { code?: unknown; message?: unknown } : {};
+  const code = typeof raw.code === 'string' ? raw.code.replace(/^functions\//, '') : '';
+  if (code === 'resource-exhausted') return { kind: 'unreachable', busy: true };
+  if (PERMANENT_CODES.has(code)) {
+    return { kind: 'rejected', reason: typeof raw.message === 'string' && raw.message ? raw.message : code };
+  }
+  return { kind: 'unreachable' };
 }
 
 const OUTDATED = 'Recorded on an older version. Reload to post your next run.';
@@ -70,6 +81,7 @@ export function outcomeNotice(outcome: ScoreSubmitOutcome): { text: string; retr
       };
     case 'rejected':
       if (outcome.reason === 'rate-limited') return { text: 'Too many posts right now. Try again in a minute.', retry: true };
+      if (outcome.reason.startsWith('stale-')) return { text: 'This challenge has ended, so the score cannot be posted.', retry: false };
       return { text: outcome.detail === 'outdated-client' ? OUTDATED : UNVERIFIED, retry: false };
   }
 }

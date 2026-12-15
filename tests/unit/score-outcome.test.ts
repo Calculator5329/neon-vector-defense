@@ -41,3 +41,16 @@ test('a call refused because every instance is busy lands on RETRY, not "could n
   assert.deepEqual(thrownOutcome(new Error('network down')), { kind: 'unreachable' });
   assert.deepEqual(thrownOutcome({ code: 'functions/internal' }), { kind: 'unreachable' });
 });
+
+test('a refusal no retry can change, such as an ended challenge or a bad request, offers no RETRY', () => {
+  // The callable SDK throws the server's HttpsError code with a functions/ prefix and its message.
+  const ended = thrownOutcome({ code: 'functions/failed-precondition', message: 'stale-daily' });
+  assert.deepEqual(ended, { kind: 'rejected', reason: 'stale-daily' });
+  assert.deepEqual(outcomeNotice(ended), { text: 'This challenge has ended, so the score cannot be posted.', retry: false });
+  const bad = thrownOutcome({ code: 'functions/invalid-argument', message: 'bad-entry' });
+  assert.deepEqual(bad, { kind: 'rejected', reason: 'bad-entry' });
+  assert.deepEqual(outcomeNotice(bad), { text: 'Could not verify this run.', retry: false });
+  assert.deepEqual(thrownOutcome({ code: 'invalid-argument' }), { kind: 'rejected', reason: 'invalid-argument' });
+  // A Protocol leg that took too long to verify keeps the text it gives today.
+  assert.deepEqual(outcomeNotice(scoreOutcome({ accepted: false, reason: 'leg-2-unverifiable', detail: 'verify-timeout' })), { text: 'Could not verify this run.', retry: false });
+});

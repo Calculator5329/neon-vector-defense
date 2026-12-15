@@ -94,6 +94,21 @@ export interface RunVerifyRowStatus extends RunVerifyResult {
   checkedAt?: number;
 }
 
+/** What a re-verify settled one score row of the run as, by its board path
+ *  (`boards/<id>`, `weeklyBoards/<id>` and so on). A row of a player who deleted their
+ *  data comes back `unverifiable` with reason `player-deleted`, and nothing is written. */
+export interface RunVerifyRowOutcome {
+  board: string;
+  verdict: RunVerifyVerdict;
+  reason?: string;
+}
+
+/** verifyRun's answer: the worst verdict, every row it settled, and how many it wrote. */
+export interface RunVerifyAnswer extends RunVerifyResult {
+  rows: RunVerifyRowOutcome[];
+  rowsUpdated: number;
+}
+
 export interface RankedScoreEntry extends ScoreEntry {
   board: string;
   map: string;
@@ -354,7 +369,7 @@ const callFetchFeedbackReplies =
   callable<{ receipts: { id: string; token: string }[] }, FeedbackRepliesResult>('fetchFeedbackReplies');
 // verifyRun re-simulates like a score post, so it gets the same budget.
 const callVerifyRun =
-  callable<{ runId: string }, RunVerifyResult>('verifyRun', SCORE_CALL_TIMEOUT_MS);
+  callable<{ runId: string }, unknown>('verifyRun', SCORE_CALL_TIMEOUT_MS);
 // deleteMyData runs with a 300 s function timeout; wait past it.
 const DELETE_CALL_TIMEOUT_MS = 310_000;
 const callDeleteMyData =
@@ -370,9 +385,10 @@ const callDeleteMyData =
  * false leaves the session in place for a retry.
  */
 export async function deleteMyServerData(): Promise<boolean> {
+  // The saved session acts; a cached uid, when there is one, must name the same player.
   const expected = cachedServerUid();
   const uid = await restoredServerUid();
-  if (!uid || uid !== expected) return false;
+  if (!uid || (expected !== null && uid !== expected)) return false;
   try {
     const res = await withTimeout(callDeleteMyData({}), DELETE_CALL_TIMEOUT_MS);
     return res.data?.ok === true;
@@ -382,11 +398,29 @@ export async function deleteMyServerData(): Promise<boolean> {
   }
 }
 
-export async function verifyRun(runId: string): Promise<RunVerifyResult> {
-  if (!isValidRunId(runId)) return { runId, verdict: 'unverifiable', reason: 'invalid run id' };
+/** The rows a verifyRun answer settled, leaving out any malformed entry. */
+function verifyRowOutcomes(data: unknown): RunVerifyRowOutcome[] {
+  const rows = data && typeof data === 'object' ? (data as { rows?: unknown }).rows : undefined;
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row): RunVerifyRowOutcome[] => {
+    if (!row || typeof row !== 'object') return [];
+    const { board, verdict, reason } = row as Record<string, unknown>;
+    if (typeof board !== 'string' || (verdict !== 'verified' && verdict !== 'divergent' && verdict !== 'unverifiable')) return [];
+    return [{ board, verdict, ...(typeof reason === 'string' && reason ? { reason } : {}) }];
+  });
+}
+
+export async function verifyRun(runId: string): Promise<RunVerifyAnswer> {
+  if (!isValidRunId(runId)) return { runId, verdict: 'unverifiable', reason: 'invalid run id', rows: [], rowsUpdated: 0 };
   const res = await withTimeout(callVerifyRun({ runId }), SCORE_CALL_TIMEOUT_MS);
   const normalized = normalizeVerify(res.data, runId);
-  return normalized ?? { runId, verdict: 'unverifiable', reason: 'verifyRun returned an invalid result' };
+  if (!normalized) return { runId, verdict: 'unverifiable', reason: 'verifyRun returned an invalid result', rows: [], rowsUpdated: 0 };
+  const updated = res.data && typeof res.data === 'object' ? (res.data as { rowsUpdated?: unknown }).rowsUpdated : undefined;
+  return {
+    ...normalized,
+    rows: verifyRowOutcomes(res.data),
+    rowsUpdated: typeof updated === 'number' && Number.isFinite(updated) ? updated : 0,
+  };
 }
 
 const NOT_ELIGIBLE: ScoreSubmitOutcome = { kind: 'rejected', reason: 'client-not-eligible' };
@@ -707,7 +741,8 @@ export async function submitRunReplay(bundle: RunUploadBundle, runId = bundle.ru
   } catch (error) {
     console.warn('Run replay submit failed', error);
     try {
-      const snap = await withTimeout(fs.getDoc(fs.doc(db, 'runs', run.runId)));
+      // From the server only: the local cache holds this batch's own queued write.
+      const snap = await withTimeout(fs.getDocFromServer(fs.doc(db, 'runs', run.runId)));
       const existing = snap.exists() ? (snap.data() as PublicRunDoc) : null;
       if (sameReplayDoc(existing, run)) return { ok: true, runId: run.runId, replayToken };
     } catch {

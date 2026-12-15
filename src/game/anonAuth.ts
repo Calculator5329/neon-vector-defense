@@ -72,22 +72,49 @@ export async function restoredServerUid(): Promise<string | null> {
   }
 }
 
+/** Whether this device holds the auth SDK's saved sign-in store, checked without
+ *  loading the SDK (loading it creates that store). Browsers that cannot list their
+ *  databases fall back to the cached uid. */
+async function hasSavedAuthData(): Promise<boolean> {
+  try {
+    const dbs = typeof indexedDB !== 'undefined' && indexedDB.databases ? await indexedDB.databases() : null;
+    return dbs ? dbs.some((db) => db.name === 'firebaseLocalStorageDb') : readCachedUid() !== null;
+  } catch {
+    return readCachedUid() !== null;
+  }
+}
+
+/** The uid of the session saved on this device, or null: the privacy screen's delete,
+ *  when no uid is cached. Never signs in, and loads the auth SDK only when saved
+ *  sign-in data exists. */
+export async function savedServerUid(): Promise<string | null> {
+  return (await hasSavedAuthData()) ? restoredServerUid() : null;
+}
+
+/** Give up on this sign-in: return null and let the next write try again. */
+function dropSignIn(): null {
+  signInPromise = null;
+  return null;
+}
+
 /**
  * Resolve the authenticated anonymous uid, signing in if needed.
  * Waits for auth-state restore before deciding to sign in — calling
  * signInAnonymously before restore completes would mint a NEW anonymous
  * user every session instead of reusing the persisted one.
  * Returns null (and allows a later retry) when auth is unavailable, or when the age
- * answer, which another tab can change during the sign-in, no longer allows posting:
- * that result is then neither returned nor kept.
+ * answer, which another tab can change during the sign-in, no longer allows posting.
+ * The answer is checked after every wait; an account made while it changed is
+ * deleted again, so nothing of it stays on the device.
  */
 export function ensureServerUid(): Promise<string | null> {
   if (!signInPromise) {
     signInPromise = (async () => {
       try {
-        const { getAuth, signInAnonymously } = await import('firebase/auth');
+        const { getAuth, signInAnonymously, signOut } = await import('firebase/auth');
         const auth = getAuth(app);
-        const restored = await restoreUser();
+        let user = await restoreUser();
+        if (!canSubmitScore()) return dropSignIn();
         // A persisted anonymous session can outlive its account — the user is
         // deleted or expires server-side, but onAuthStateChanged still restores
         // the cached user object. Firestore then can't refresh a valid ID token,
@@ -97,7 +124,6 @@ export function ensureServerUid(): Promise<string | null> {
         // session is live; if it fails, discard it and mint a fresh anonymous
         // user so the client self-heals on the next load instead of getting
         // permanently stuck unable to save.
-        let user = restored;
         if (user) {
           try {
             await user.getIdToken(true);
@@ -105,18 +131,26 @@ export function ensureServerUid(): Promise<string | null> {
             user = null;
           }
         }
-        const uid = user?.uid ?? (await signInAnonymously(auth)).user.uid;
-        if (!canSubmitScore()) {
-          signInPromise = null;
-          return null;
+        if (!canSubmitScore()) return dropSignIn();
+        if (!user) {
+          const created = (await signInAnonymously(auth)).user;
+          if (!canSubmitScore()) {
+            try {
+              await created.delete();
+            } catch (error) {
+              console.warn('Discarding the new anonymous account failed', error);
+              await signOut(auth).catch(() => undefined);
+            }
+            return dropSignIn();
+          }
+          user = created;
         }
-        knownUid = uid;
-        writeCachedUid(uid);
-        return uid;
+        knownUid = user.uid;
+        writeCachedUid(user.uid);
+        return user.uid;
       } catch (error) {
         console.warn('Anonymous sign-in failed', error);
-        signInPromise = null; // allow the next write attempt to retry
-        return null;
+        return dropSignIn(); // allow the next write attempt to retry
       }
     })();
   }
@@ -131,13 +165,11 @@ export function ensureServerUid(): Promise<string | null> {
  * signed in gets no new storage from the delete itself.
  */
 export async function forgetServerSession(): Promise<void> {
-  const hadUid = readCachedUid() !== null;
+  const hasSession = await hasSavedAuthData();
   knownUid = null;
   signInPromise = null;
   try { localStorage.removeItem(CACHED_UID_KEY); } catch { /* storage blocked */ }
   try {
-    const dbs = typeof indexedDB !== 'undefined' && indexedDB.databases ? await indexedDB.databases() : null;
-    const hasSession = dbs ? dbs.some((db) => db.name === 'firebaseLocalStorageDb') : hadUid;
     if (!hasSession) return;
     const { getAuth, signOut } = await import('firebase/auth');
     await signOut(getAuth(app));

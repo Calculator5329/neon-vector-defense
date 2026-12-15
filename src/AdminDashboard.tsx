@@ -12,7 +12,7 @@ import { ALL_MAPS, DIFFICULTIES } from './game/maps';
 import { TOWERS, TOWERS_BY_UNLOCK, TOWER_MAP } from './game/towers';
 import { ENEMY_LIST } from './game/enemies';
 import { clearAdmin } from './game/admin';
-import { fetchBoardRowsForRun, fetchRunAnalytics, fetchRunAnalyticsById, fetchRunReplay, fetchTelemetry, fetchRunSnapshots, fetchGlobalTop, verifyRun, TELEMETRY_BUILD, type RunAnalyticsRow, type TelemetryRow, type RunSnapshotRow, type RankedScoreEntry, type RunBoardScoreRow, type RunReplayDoc, type RunVerifyResult, type RunVerifyRowStatus } from './game/leaderboard';
+import { fetchBoardRowsForRun, fetchRunAnalytics, fetchRunAnalyticsById, fetchRunReplay, fetchTelemetry, fetchRunSnapshots, fetchGlobalTop, verifyRun, TELEMETRY_BUILD, type RunAnalyticsRow, type TelemetryRow, type RunSnapshotRow, type RankedScoreEntry, type RunBoardScoreRow, type RunReplayDoc, type RunVerifyAnswer, type RunVerifyResult, type RunVerifyRowStatus } from './game/leaderboard';
 import { fetchPinnedSpotlightAdmin, pinReplayOfTheDay, unpinReplayOfTheDay, spotlightFromRunId, type PinnedSpotlight } from './game/adminSpotlight';
 import { fetchBalanceConfigAdmin, publishBalanceConfigAdmin, resetBalanceConfigAdmin } from './game/adminBalanceConfig';
 import { clearDailyOverrideAdmin, fetchDailyOverrideAdmin, publishDailyOverrideAdmin } from './game/adminDailyOverride';
@@ -1984,6 +1984,8 @@ function RunInspector({ runId, analyticsHint, onClose }: { runId: string; analyt
   const [analytics, setAnalytics] = useState<RunAnalyticsRow | null | undefined>(analyticsHint ?? undefined);
   const [boards, setBoards] = useState<RunBoardScoreRow[] | null>(null);
   const [verify, setVerify] = useState<RunVerifyResult | RunVerifyRowStatus | null>(null);
+  // The last VERIFY answer, with what it settled each row as.
+  const [verified, setVerified] = useState<RunVerifyAnswer | null>(null);
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -1993,6 +1995,7 @@ function RunInspector({ runId, analyticsHint, onClose }: { runId: string; analyt
     setAnalytics(analyticsHint ?? undefined);
     setBoards(null);
     setVerify(null);
+    setVerified(null);
     setVerifyBusy(false);
     setErr('');
     (async () => {
@@ -2025,6 +2028,7 @@ function RunInspector({ runId, analyticsHint, onClose }: { runId: string; analyt
       // back so it shows its own (a run can verify and still be held on a board).
       const result = await verifyRun(runId);
       setVerify(result);
+      setVerified(result);
       setBoards(await fetchBoardRowsForRun(runId, analytics?.summary.daily ?? replay?.summary.daily ?? ''));
     } catch (error) {
       setErr(error instanceof Error ? error.message : 'verifyRun failed.');
@@ -2060,7 +2064,7 @@ function RunInspector({ runId, analyticsHint, onClose }: { runId: string; analyt
               <div className="adm-insight"><b>Replay</b><span>{replay === undefined ? 'loading' : replay ? replay.integrity : 'missing'}</span></div>
               <div className="adm-insight"><b>Analytics</b><span>{analytics === undefined ? 'loading' : analytics ? 'present' : 'missing or unsampled'}</span></div>
               <div className="adm-insight"><b>Leaderboard</b><span>{boards === null ? 'loading' : boards.length ? `${boards.length} row(s)` : 'no row found'}</span></div>
-              <div className="adm-insight"><b>Verify</b><span><VerifyBadge verify={verify ?? undefined} /> {verifySummary(verify)}</span><span>{verify ? firstDivergenceText(verify) : 'server callable not run'}</span></div>
+              <div className="adm-insight"><b>Verify</b><span><VerifyBadge verify={verify ?? undefined} /> {verifySummary(verify)}</span><span>{verify ? firstDivergenceText(verify) : 'server callable not run'}</span>{verified && <span data-testid="admin.run-inspector.rows-updated">{verified.rowsUpdated} row(s) updated</span>}</div>
               <div className="adm-insight"><b>Manifest</b><span>{manifest?.complete ? 'complete' : replay ? 'partial' : 'n/a'}</span><span>{manifest?.actionHash ? `hash ${manifest.actionHash}` : 'no hash'}</span></div>
             </div>
             {summary && (
@@ -2097,6 +2101,21 @@ function RunInspector({ runId, analyticsHint, onClose }: { runId: string; analyt
                   </table>
                 )}
           </div>
+          {verified && (
+            <div className="adm-card" data-testid="admin.run-inspector.verify-rows">
+              <div className="adm-card-head"><h3>Verify rows</h3><span className="adm-hint">what the last VERIFY settled each row as</span></div>
+              {verified.rows.length === 0 ? <div className="adm-empty">The run has no score rows.</div> : (
+                <table className="adm-table">
+                  <thead><tr><th>board</th><th>verdict</th><th>reason</th></tr></thead>
+                  <tbody>{verified.rows.map((row, i) => (
+                    <tr key={`${row.board}-${i}`}>
+                      <td>{row.board}</td><td><span className={`adm-verify-badge ${row.verdict}`}>{row.verdict}</span></td><td>{row.reason ?? ''}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              )}
+            </div>
+          )}
           <div className="adm-card">
             <div className="adm-card-head"><h3>Analytics doc</h3><span className="adm-hint">normalized private row</span></div>
             {analytics === undefined ? <div className="adm-empty">Loading analytics...</div>

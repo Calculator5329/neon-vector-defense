@@ -14,6 +14,7 @@ interface FakeFirebase {
   callableOptions: Record<string, { timeout?: number } | undefined>;
   commit: (sets: { path: string; data: Record<string, unknown> }[]) => Promise<void>;
   getDoc: (path: string) => Promise<unknown>;
+  localDocs: Map<string, unknown>;
   call: (name: string, data: unknown) => Promise<{ data: unknown }>;
 }
 
@@ -76,6 +77,7 @@ beforeEach(() => {
   fake.calls.length = 0;
   fake.commit = async () => undefined;
   fake.getDoc = async () => null;
+  fake.localDocs.clear();
   fake.call = async () => ({ data: { accepted: true } });
 });
 
@@ -91,6 +93,13 @@ describe('a replay upload whose acknowledgement was lost', () => {
     const result = await lb.submitRunReplay(upload);
     assert.equal(result.ok, true, 'RETRY must not fail for good on a replay the server already holds');
     assert.equal(result.runId, upload.run.runId);
+  });
+
+  test('does not count as uploaded when only this browser holds the write, still queued', async () => {
+    const upload = bundle();
+    fake.commit = async () => { throw new Error('deadline-exceeded'); };
+    assert.equal((await lb.submitRunReplay(upload)).ok, false, 'the server has no replay, so RETRY must stay offered');
+    assert.ok(fake.localDocs.has(`runs/${upload.run.runId}`), 'the queued write sat in the local cache');
   });
 
   test('a retry sends the same replay token when this browser cannot save it', async () => {
@@ -157,5 +166,17 @@ describe('the admin re-verify', () => {
     } finally {
       mock.timers.reset();
     }
+  });
+
+  test("keeps every row's outcome and the count written, a deleted player's row included", async () => {
+    const rows = [
+      { board: 'boards/alpha_easy', verdict: 'verified' },
+      { board: 'weeklyBoards/weekly-2026-w50', verdict: 'divergent', reason: 'weekly-is-freeplay' },
+      { board: 'dailyBoards/daily-2026-12-15', verdict: 'unverifiable', reason: 'player-deleted' },
+    ];
+    fake.call = async () => ({ data: { runId: 'r_verifyrun0002', verdict: 'divergent', reason: 'weekly-is-freeplay', rowsUpdated: 2, rows } });
+    const answer = await lb.verifyRun('r_verifyrun0002');
+    assert.deepEqual(answer.rows, rows);
+    assert.equal(answer.rowsUpdated, 2);
   });
 });

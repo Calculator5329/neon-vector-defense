@@ -3,7 +3,7 @@ import { IS_PORTAL_BUILD } from './game/portal';
 import { useEffect, useState, type ReactNode } from 'react';
 import { consentState, setSell, gpcActive, onConsentChange, resetConsent } from './game/consent';
 import { sfx } from './game/sound';
-import { cachedServerUid, forgetServerSession } from './game/anonAuth';
+import { cachedServerUid, forgetServerSession, savedServerUid } from './game/anonAuth';
 import { deleteMyServerData } from './game/leaderboard';
 
 /** /privacy route check, mirroring the admin pathname fork. */
@@ -149,7 +149,15 @@ export default function PrivacyView() {
   // The server delete failed: nothing was erased, so the sign-in that can retry it stays.
   const [serverFailed, setServerFailed] = useState(false);
   const [notice, setNotice] = useState('');
-  const [playerId] = useState(() => cachedServerUid() ?? '');
+  const [playerId, setPlayerId] = useState(() => cachedServerUid() ?? '');
+  // No cached uid: a session saved on this device can still name the player.
+  useEffect(() => {
+    if (playerId) return;
+    let live = true;
+    void savedServerUid().then((uid) => { if (live && uid) setPlayerId(uid); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
+  }, []);
   const sold = state.sell === 'optout' || gpc;
 
   const toggleSell = () => {
@@ -178,7 +186,8 @@ export default function PrivacyView() {
   // A signed-in player's server records go first: erasing the browser first would drop
   // the only sign-in that can remove them. A retry after a failure skips the confirm.
   const doDelete = async () => {
-    const signedIn = cachedServerUid() !== null;
+    // A session saved on this device counts even when its uid was never cached.
+    const signedIn = (cachedServerUid() ?? await savedServerUid()) !== null;
     if (!serverFailed && !confirm(signedIn
       ? `Delete your records on ${IS_PORTAL_BUILD ? "the game's" : 'our'} servers (posted scores, their replays${IS_PORTAL_BUILD ? '' : ', telemetry, run analytics and feedback'}) and everything this game stored in this browser (progress, settings, callsign, privacy choices)? This cannot be undone.`
       : 'Delete all the data this game stored on this device (progress, settings, callsign, privacy choices)? This cannot be undone.')) return;

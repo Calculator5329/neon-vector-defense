@@ -49,10 +49,13 @@ describe('a second tab writing the same wallet', () => {
     assert.equal(saved().salvage, 150);
   });
 
-  test('a claimed reward here adds to what the other tab saved', () => {
+  test('a run reward here adds to what the other tab saved', () => {
     otherTabSaves({ xp: 2000, salvage: 40 });
-    meta.markComebackSeen('2026-12-15');
-    assert.deepEqual([saved().xp, saved().salvage, saved().comebackSeenFor], [2000, 40, '2026-12-15']);
+    const reward = meta.creditRun('r_tabreward0001', {
+      wave: 10, kills: 200, cashEarned: 4000, won: true, freeplay: false, diffId: 'normal', isDailyChallenge: false, outcome: 'victory',
+    }, { towerKindsUsed: 3, abilitiesCast: 2 });
+    assert.ok(reward.xp > 0 && reward.salvage > 0, 'the run awards XP and Salvage');
+    assert.deepEqual([saved().xp, saved().salvage], [2000 + reward.xp, 40 + reward.salvage]);
   });
 
   test('the storage event refreshes what this tab shows', () => {
@@ -87,5 +90,27 @@ describe('a purchase this browser cannot save', () => {
     storageBlocked = false;
     assert.equal(meta.buyCosmetic('palette-void', 150), 'owned', 'it can be bought once storage works');
     assert.equal(saved().salvage, 350);
+  });
+
+  test("leaves this tab following the other tab's saves", () => {
+    storageBlocked = true;
+    assert.equal(meta.buyCosmetic('palette-void', 150), 'unsaved');
+    storageBlocked = false;
+    otherTabSaves({ salvage: 999 });
+    storageEvent(KEY);
+    assert.equal(meta.salvage, 999, 'the undone purchase left nothing unsaved to protect');
+  });
+});
+
+describe('an erase in the other tab after a save here failed', () => {
+  test('is adopted here too', () => {
+    storageBlocked = true;
+    meta.equip('accent', 'void');
+    storageBlocked = false;
+    store.delete(KEY);
+    storageEvent(null);
+    assert.deepEqual([meta.salvage, meta.xp, meta.equippedPalette], [0, 0, 'standard']);
+    meta.equip('map-theme', 'standard');
+    assert.deepEqual([saved().salvage, saved().xp], [0, 0], 'the erased wallet is not written back');
   });
 });

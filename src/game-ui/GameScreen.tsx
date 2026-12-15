@@ -37,6 +37,8 @@ import { buildAIHelpContext } from '../game/aiContext';
 import { appMetrics, METRIC_EVENTS } from '../game/metrics';
 import {
   FREEPLAY_CONTRACTS,
+  freeplayBoardMultiplier,
+  freeplayBoardScore,
   rivalForWave,
   type FreeplayContractId,
   type FreeplayRelicId,
@@ -73,6 +75,7 @@ import { AIHelpWidget } from '../widgets/AIHelpWidget';
 import { FeedbackWidget } from '../widgets/FeedbackWidget';
 import { PERF_MAP, DEMO_MODE, AI_HELP_ENABLED, WIDGET_OPEN_EVENT } from '../appShared';
 import { utilityWidgetOpen, isTypingTarget } from '../uiShared';
+import { LegReplayChain } from './legReplayChain';
 
 const TARGET_MODES: TargetMode[] = ['first', 'last', 'strong', 'close'];
 const TARGET_FILTER_LABELS: [TargetFilter, string][] = [
@@ -255,21 +258,10 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   // portal until the player answers the age question 13 or older, and after any failed
   // upload. The final submit posts what is left first and only then sends the score,
   // so the server finds every leg; if a leg still cannot upload it offers RETRY.
-  const unsentLegReplaysRef = useRef<RunUploadBundle[]>([]);
-  const legPostsRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  // One chain per Protocol run: RESTART PROTOCOL makes a new one (LegReplayChain).
+  const legChainRef = useRef(new LegReplayChain(submitRunReplay));
   const legAskedRef = useRef(false);
-  const postLegReplays = useCallback((): Promise<boolean> => {
-    legPostsRef.current = legPostsRef.current.then(async () => {
-      const queue = unsentLegReplaysRef.current;
-      while (queue.length > 0) {
-        const replay = await submitRunReplay(queue[0]);
-        if (!replay.ok) return false;
-        queue.shift();
-      }
-      return true;
-    });
-    return legPostsRef.current;
-  }, []);
+  const postLegReplays = useCallback((): Promise<boolean> => legChainRef.current.post(), []);
   const activeGauntletRoute = gauntletProtocol ?? null;
   const activeMap = activeGauntletRoute ? gauntletProtocolMap(activeGauntletRoute, gauntletLeg) : map;
   const activeDiff = activeGauntletRoute ? gauntletProtocolDifficulty(gauntletLeg) : diff;
@@ -404,7 +396,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     pending.bundle.run.summary.gauntletNextRunId = game.runId;
     if (pending.bundle.run.setup.gauntletProtocol) pending.bundle.run.setup.gauntletProtocol.nextRunId = game.runId;
     pendingGauntletReplayRef.current = null;
-    unsentLegReplaysRef.current.push(pending.bundle);
+    legChainRef.current.queue.push(pending.bundle);
     if (canSubmitScore()) void postLegReplays();
   }, [activeGauntletRoute, game, postLegReplays]);
   useEffect(() => {
@@ -1217,9 +1209,11 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     // The first leg replay of a run is the first send: ask once here, without holding the draft.
     if (asksAgeLater() && !legAskedRef.current) {
       legAskedRef.current = true;
+      // The answer can come after RESTART PROTOCOL: it acts on this run's chain.
+      const chain = legChainRef.current;
       void askAgeToPost().then((access) => {
-        if (access === 'post') void postLegReplays();
-        else if (access === 'local') unsentLegReplaysRef.current = [];
+        if (access === 'post') void chain.post();
+        else if (access === 'local') chain.drop();
       });
     }
     setGauntletLegRunIds((ids) => {
@@ -1234,14 +1228,15 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   };
 
   // A Protocol run ends with its first lost leg, and that run can still be posted as it
-  // stands. RESTART PROTOCOL starts a new run at leg 1. Leg replays the old run is still
-  // uploading keep their own queue, so they finish or are dropped without touching it.
+  // stands. RESTART PROTOCOL starts a new run at leg 1 with a new leg chain. Leg replays
+  // the old run is still uploading keep their own chain, so they finish or are dropped
+  // without touching it.
   const restartProtocol = () => {
     sfx.click();
     setSelectedUid(null);
     setPlacementMode(null);
     pendingGauntletReplayRef.current = null;
-    unsentLegReplaysRef.current = [];
+    legChainRef.current = new LegReplayChain(submitRunReplay);
     legAskedRef.current = false;
     setGauntletRunId(newGauntletRunId());
     setGauntletLeg(1);
@@ -1279,7 +1274,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   };
 
   const bankFreeplayCheckpoint = async () => {
-    if (!game.canBankFreeplay() || bankBusyRef.current === game || DEMO_MODE) return;
+    if (!game.canBankFreeplay() || bankBusyRef.current === game || DEMO_MODE || challengeFreeplay(game)) return;
     bankBusyRef.current = game;
     const access = await askAgeToPost();
     if (access !== 'post' || !game.canBankFreeplay()) {
@@ -1667,7 +1662,7 @@ function FreeplayBuildPanel({
   if (collapsed) {
     return (
       <button className="freeplay-reopen" data-testid="game.freeplay.reopen" onClick={() => setCollapsed(false)} title="Show Freeplay Command">
-        ◂ FREEPLAY {risk ? '⚠' : `${meta.scoreMult.toFixed(2)}x`}
+        ◂ FREEPLAY {risk ? '⚠' : `${freeplayBoardMultiplier(meta.scoreMult).toFixed(2)}x`}
       </button>
     );
   }
@@ -1675,7 +1670,7 @@ function FreeplayBuildPanel({
     <div className="freeplay-build-panel">
       <div className="freeplay-panel-head">
         <span>FREEPLAY COMMAND</span>
-        <b>{meta.scoreMult.toFixed(2)}x</b>
+        <b>{freeplayBoardMultiplier(meta.scoreMult).toFixed(2)}x</b>
         <button className="freeplay-close" data-testid="game.freeplay.hide" aria-label="Hide Freeplay Command" title="Hide" onClick={() => setCollapsed(true)}>✕</button>
       </div>
       <div className="freeplay-chip-row">
@@ -1709,14 +1704,20 @@ function FreeplayBuildPanel({
           </div>
         </div>
       )}
-      <button className="freeplay-bank-btn" data-testid="game.freeplay.bank" disabled={!game.canBankFreeplay() || checkpointState === 'busy' || DEMO_MODE} onClick={onBank}>
-        {bankLabel}
-      </button>
-      <div className="freeplay-bank-note">
-        {checkpointNotice || (game.canBankFreeplay()
-          ? `Bank wave ${game.wave} and keep playing.`
-          : `Next bank unlocks after wave ${fp.lastCheckpointWave}.`)}
-      </div>
+      {challengeFreeplay(game) ? (
+        <div className="freeplay-bank-note" data-testid="game.freeplay.stays-local">{FREEPLAY_STAYS_LOCAL}</div>
+      ) : (
+        <>
+          <button className="freeplay-bank-btn" data-testid="game.freeplay.bank" disabled={!game.canBankFreeplay() || checkpointState === 'busy' || DEMO_MODE} onClick={onBank}>
+            {bankLabel}
+          </button>
+          <div className="freeplay-bank-note">
+            {checkpointNotice || (game.canBankFreeplay()
+              ? `Bank wave ${game.wave} and keep playing.`
+              : `Next bank unlocks after wave ${fp.lastCheckpointWave}.`)}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -2001,6 +2002,13 @@ function sendRunAnalytics(game: Game, callsign: string): void {
 }
 
 const SCORE_STAYS_LOCAL = 'Your score stays on this device.';
+const FREEPLAY_STAYS_LOCAL = 'This freeplay run stays on this device. Only the challenge win can be posted.';
+
+/** A Daily, Weekly or Champion Gauntlet run continued into freeplay. The boards rank only
+ *  the challenge itself (functions/src/scoreRules.ts), so its freeplay offers no bank or post. */
+function challengeFreeplay(game: Game): boolean {
+  return game.freeplay && (game.isDailyChallenge || game.gauntletChallenge !== null);
+}
 
 /** One freeplay bank as frozen on its press: the run and wave it belongs to, and what it sends. */
 interface BankPost {
@@ -2083,9 +2091,8 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
   const board = boardId(map.id, diff.id, game.freeplay);
   const freeplayMeta = game.freeplay ? game.freeplayMeta() : null;
   // What the freeplay board stores (simulatedFreeplayCash in functions/src/index.ts).
-  const freeplayScore = freeplayMeta
-    ? Math.floor(Math.max(Math.round(game.runStats.cashEarned), Math.floor(game.credits)) * freeplayMeta.scoreMult)
-    : 0;
+  const freeplayMult = freeplayMeta ? freeplayBoardMultiplier(freeplayMeta.scoreMult) : 1;
+  const freeplayScore = freeplayMeta ? freeplayBoardScore(game.runStats.cashEarned, game.credits, freeplayMeta.scoreMult) : 0;
   const dailyMeta = game.isDailyChallenge ? game.dailyMeta() : null;
   const dailyId = dailyMeta?.daily || freeplayMeta?.daily || '';
   const weeklyId = game.isWeeklyChallenge ? dailyMeta?.weekly || '' : '';
@@ -2115,6 +2122,25 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
       <div className="submit-score demo-score-disabled" data-testid="game.debrief.safe-mode">
         <div className="debrief-section-title">SAFE MODE</div>
         <p>{SCORE_STAYS_LOCAL} Leaderboard callsigns, public replays, and feedback messages are disabled, so nothing personal is sent off this device.</p>
+      </div>
+    );
+  }
+
+  const preview = (
+    <div className="submit-score-preview" aria-label={`Credits earned ${Math.round(game.runStats.cashEarned)}, kills ${game.totalKills}${(game.freeplay || game.isDailyChallenge) ? `, wave ${game.wave}` : ''}${freeplayMeta ? `, score ${freeplayScore}` : ''}`}>
+      <span><b>Credits</b> {Math.round(game.runStats.cashEarned).toLocaleString()}</span>
+      <span><b>Kills</b> {game.totalKills.toLocaleString()}</span>
+      {(game.freeplay || game.isDailyChallenge) && <span><b>Wave</b> {game.wave}</span>}
+      {freeplayMeta && <span data-testid="game.debrief.freeplay-score"><b>Score, {freeplayMult.toFixed(2)}x</b> {freeplayScore.toLocaleString()}</span>}
+    </div>
+  );
+
+  if (challengeFreeplay(game)) {
+    return (
+      <div className="submit-score demo-score-disabled" data-testid="game.debrief.freeplay-local">
+        <div className="debrief-section-title">FREEPLAY · THIS DEVICE</div>
+        {preview}
+        <p className="submit-hint">{FREEPLAY_STAYS_LOCAL}</p>
       </div>
     );
   }
@@ -2187,7 +2213,7 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
     const stopped = outcomeNotice(outcome);
     if (!mountedRef.current) {
       // The debrief is gone (CONTINUE FREEPLAY): the run's banner is the one place left to say so.
-      if (stopped?.retry) game.announce(`Run score not posted. ${stopped.text}`);
+      if (stopped) game.announce(`Run score not posted. ${stopped.text}`);
       return;
     }
     if (stopped) {
@@ -2217,17 +2243,13 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
       <div className="debrief-section-title">{leaderboardTitle}</div>
       {state !== 'done' && (
         <>
-          <div className="submit-score-preview" aria-label={`Credits earned ${Math.round(game.runStats.cashEarned)}, kills ${game.totalKills}${(game.freeplay || game.isDailyChallenge) ? `, wave ${game.wave}` : ''}${freeplayMeta ? `, score ${freeplayScore}` : ''}`}>
-            <span><b>Credits</b> {Math.round(game.runStats.cashEarned).toLocaleString()}</span>
-            <span><b>Kills</b> {game.totalKills.toLocaleString()}</span>
-            {(game.freeplay || game.isDailyChallenge) && <span><b>Wave</b> {game.wave}</span>}
-            {freeplayMeta && <span data-testid="game.debrief.freeplay-score"><b>Score, {freeplayMeta.scoreMult.toFixed(2)}x</b> {freeplayScore.toLocaleString()}</span>}
-          </div>
+          {preview}
           {state !== 'closed' && (
             <div className="submit-row">
               <div className="callsign-field">
-                <span className="name-input callsign-shown" data-testid="game.debrief.callsign" aria-label="Leaderboard callsign">{name}</span>
-                <button className="callsign-roll" data-testid="game.debrief.callsign-roll" disabled={state === 'busy'} aria-label="Roll another callsign" title="Roll another callsign"
+                <span className="name-input callsign-shown" data-testid="game.debrief.callsign" aria-label="Leaderboard callsign">{postRef.current?.name ?? name}</span>
+                {/* Once the post is frozen, RETRY resends its name: no new one to roll. */}
+                <button className="callsign-roll" data-testid="game.debrief.callsign-roll" disabled={state === 'busy' || postRef.current !== null} aria-label="Roll another callsign" title="Roll another callsign"
                   onClick={() => { sfx.click(); setName(progress.rollCallsign()); }}>↻</button>
               </div>
               <button className="start-btn small" data-testid="game.debrief.submit-score" disabled={state === 'busy'} onClick={submit}>
