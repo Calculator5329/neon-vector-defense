@@ -6,8 +6,10 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 // off-box request is recorded and aborted. Asserts that nothing is sent or stored
 // before the age gate (service worker and its cache included), that browsing
 // the menu signs no one in and mints no local device id, that an under-13 player
-// is never signed in, and that the privacy screen's export holds the IndexedDB
-// data it promises and its delete clears storage and the session. The service
+// is never signed in and never offered AI help, that a daily board the network
+// cannot reach says so, and that the privacy screen's export holds the IndexedDB
+// data it promises and its delete erases the server records first (keeping the
+// sign-in when that fails) and then clears storage and the session. The service
 // worker only registers in a production bundle, so its after-gate check runs
 // under `npm run test:e2e:prod`.
 
@@ -16,7 +18,9 @@ const UID = 'hostedconsentuid01';
 const REFRESH_TOKEN = 'hosted-consent-refresh-token';
 const SIGN_IN = /identitytoolkit|securetoken/;
 
-interface Seen { phase: string; host: string; path: string }
+interface Seen { phase: string; host: string; path: string; body?: string }
+const FUNCTIONS_HOST = 'us-central1-neon-vector-defense-7.cloudfunctions.net';
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' };
 
 function fakeIdToken(uid: string): string {
   const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -24,12 +28,20 @@ function fakeIdToken(uid: string): string {
   return `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ iss: 'local', aud: 'neon-vector-defense-7', sub: uid, user_id: uid, iat: now, exp: now + 3600, firebase: { sign_in_provider: 'anonymous' } })}.`;
 }
 
-async function recordNetwork(context: BrowserContext, phase: { name: string }): Promise<Seen[]> {
+/** Records every off-box request. `deleteAnswers` answers the deleteMyData callable in
+ *  order: 'fail' is a server error, 'ok' a full erase. */
+async function recordNetwork(context: BrowserContext, phase: { name: string }, deleteAnswers: ('ok' | 'fail')[] = []): Promise<Seen[]> {
   const seen: Seen[] = [];
   const json = (body: object) => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
   await context.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, async (route) => {
     const url = new URL(route.request().url());
-    seen.push({ phase: phase.name, host: url.host, path: url.pathname });
+    if (url.host === FUNCTIONS_HOST && route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    seen.push({ phase: phase.name, host: url.host, path: url.pathname, body: route.request().postData() ?? undefined });
+    if (url.host === FUNCTIONS_HOST && url.pathname === '/deleteMyData' && deleteAnswers.length) {
+      return deleteAnswers.shift() === 'ok'
+        ? route.fulfill({ ...json({ result: { ok: true, uid: UID, deleted: {} } }), headers: CORS })
+        : route.fulfill({ status: 500, contentType: 'application/json', headers: CORS, body: JSON.stringify({ error: { status: 'INTERNAL', message: 'INTERNAL' } }) });
+    }
     if (url.pathname.endsWith('/accounts:signUp')) {
       return route.fulfill(json({ idToken: fakeIdToken(UID), refreshToken: REFRESH_TOKEN, expiresIn: '3600', localId: UID }));
     }
@@ -122,8 +134,10 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   if (PREVIEW) {
     await expect.poll(async () => (await storageSummary(kid)).serviceWorkers, { message: 'the service worker registers once the gate is answered', timeout: 10_000 }).toBe(1);
   }
+  await expect.soft(kid.getByTestId('app.ai-help.root'), 'safe mode offers no AI help on the menu').toHaveCount(0);
   await browseTabs(kid);
   await playWave(kid);
+  await expect.soft(kid.getByTestId('app.ai-help.root'), 'safe mode offers no AI help in a run').toHaveCount(0);
   const kidStorage = await storageSummary(kid);
   expect.soft(kidSeen.filter((r) => SIGN_IN.test(r.host) || r.host.includes('cloudfunctions')), 'under-13 never signs in or calls a function').toEqual([]);
   expect.soft(kidStorage.indexedDB, 'under-13 holds no Firebase session').not.toContain('firebaseLocalStorageDb');
@@ -133,11 +147,16 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   // 13+ with full consent: browsing signs no one in and mints no device id.
   phase.name = '13plus-browse';
   const adultContext = await browser.newContext(contextOptions);
-  const adultSeen = await recordNetwork(adultContext, phase);
+  const adultSeen = await recordNetwork(adultContext, phase, ['fail', 'ok']);
   const adult = await adultContext.newPage();
   await adult.goto('/');
   await answerAgeGate(adult, 30);
+  await expect.soft(adult.getByTestId('app.ai-help.root'), 'a 13+ player is offered AI help').toBeVisible();
   await browseTabs(adult);
+  await adult.getByTestId('menu.tabs.leaderboard').click();
+  await adult.getByTestId('menu.leaderboard.mode-daily').click();
+  await expect.soft(adult.getByText('DAILY leaderboard uplink failed - try again in a moment.'), 'an unreachable daily board says so').toBeVisible({ timeout: 15_000 });
+  await adult.getByTestId('menu.tabs.deploy').click();
   const browsed = await storageSummary(adult);
   expect.soft(adultSeen.filter((r) => SIGN_IN.test(r.host)), 'opening the menu tabs needs no sign-in').toEqual([]);
   expect.soft(browsed.localStorage, 'browsing stores no player ID').not.toContain('nvd-server-uid-v1');
@@ -160,9 +179,17 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   expect.soft(JSON.stringify(exported.indexedDB?.firebaseLocalStorageDb ?? {}), 'export holds the anonymous session record').toContain(UID);
   expect.soft(exportedText, 'export leaves the session tokens out').not.toContain(REFRESH_TOKEN);
 
-  adult.once('dialog', (dialog) => void dialog.accept());
+  // The first server delete fails: nothing is erased and the player can try again.
+  adult.on('dialog', (dialog) => void dialog.accept());
+  await adult.getByTestId('privacy.controls.delete').click();
+  await expect(adult.getByTestId('privacy.controls.delete')).toHaveText('TRY AGAIN', { timeout: 10_000 });
+  await expect.soft(adult.getByRole('status'), 'a failed server delete says so').toContainText('Could not delete your records on our servers');
+  await expect.soft(adult.getByTestId('privacy.controls.delete-local'), 'erasing only this browser is a separate choice').toBeVisible();
+  expect.soft(await adult.evaluate(() => localStorage.getItem('nvd-server-uid-v1')), 'a failed server delete keeps the sign-in').toContain(UID);
   await adult.getByTestId('privacy.controls.delete').click();
   await expect(adult.getByTestId('privacy.controls.delete')).toHaveText('DELETED', { timeout: 10_000 });
+  const deletes = adultSeen.filter((r) => r.host === FUNCTIONS_HOST && r.path === '/deleteMyData');
+  expect.soft(deletes.map((r) => r.body), 'each delete asks the server to erase this player').toEqual(['{"data":{}}', '{"data":{}}']);
   // Firebase holds its databases open on the privacy page, so their deletes finish once the
   // page is left; the session and database checks read the next load.
   expect.soft(await adult.evaluate(() => Object.keys(localStorage)), 'delete leaves only the reset age answer').toEqual(['nvd-consent-v1']);

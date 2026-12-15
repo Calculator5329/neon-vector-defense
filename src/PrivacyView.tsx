@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { consentState, setSell, gpcActive, resetConsent } from './game/consent';
 import { sfx } from './game/sound';
 import { cachedServerUid, forgetServerSession } from './game/anonAuth';
+import { deleteMyServerData } from './game/leaderboard';
 
 /** /privacy route check, mirroring the admin pathname fork. */
 export function isPrivacyRoute(): boolean {
@@ -124,7 +125,7 @@ async function clearHostedBrowserData(): Promise<void> {
   } catch { /* IndexedDB unavailable */ }
 }
 
-/** Where a player sends a request to erase posted scores, replays and other server records
+/** Where a player who erased only this browser sends a request to erase the server records
  *  tied to their player ID. Not decided yet: while it is null, the page points at the
  *  in-game feedback button, the only channel to the developer today. */
 const DATA_REQUEST_CONTACT: string | null = null;
@@ -134,6 +135,8 @@ export default function PrivacyView() {
   const gpc = gpcActive();
   const [cleared, setCleared] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // The server delete failed: nothing was erased, so the sign-in that can retry it stays.
+  const [serverFailed, setServerFailed] = useState(false);
   const [notice, setNotice] = useState('');
   const [playerId] = useState(() => cachedServerUid() ?? '');
   const sold = state.sell === 'optout' || gpc;
@@ -151,17 +154,42 @@ export default function PrivacyView() {
     setNotice('Local data export started.');
   };
 
-  const doDelete = async () => {
-    if (!confirm('Delete all the data this game stored on this device (progress, settings, callsign, privacy choices)? This cannot be undone.')) return;
-    sfx.click();
-    setDeleting(true);
+  const eraseBrowser = async () => {
     await forgetServerSession();
     clearLocalData();
     if (!IS_PORTAL_BUILD) await clearHostedBrowserData();
     resetConsent();
     setDeleting(false);
+    setServerFailed(false);
     setCleared(true);
-    setNotice('Local data erased from this browser.');
+  };
+
+  // A signed-in player's server records go first: erasing the browser first would drop
+  // the only sign-in that can remove them. A retry after a failure skips the confirm.
+  const doDelete = async () => {
+    const signedIn = cachedServerUid() !== null;
+    if (!serverFailed && !confirm(signedIn
+      ? `Delete your records on ${IS_PORTAL_BUILD ? "the game's" : 'our'} servers (posted scores, their replays, map themes you bought${IS_PORTAL_BUILD ? '' : ', telemetry, run analytics and feedback'}) and everything this game stored in this browser (progress, settings, callsign, privacy choices)? This cannot be undone.`
+      : 'Delete all the data this game stored on this device (progress, settings, callsign, privacy choices)? This cannot be undone.')) return;
+    sfx.click();
+    setDeleting(true);
+    setNotice('');
+    if (signedIn && !(await deleteMyServerData())) {
+      setDeleting(false);
+      setServerFailed(true);
+      setNotice('Could not delete your records on our servers. Nothing was erased. Try again, or erase this browser only.');
+      return;
+    }
+    await eraseBrowser();
+    setNotice(signedIn ? 'Your records on our servers and the data in this browser are erased.' : 'Local data erased from this browser.');
+  };
+
+  const doDeleteLocalOnly = async () => {
+    if (!confirm('Erase this browser only? Your records on our servers stay, and the player ID needed to ask for their removal is erased from this device, so copy it first.')) return;
+    sfx.click();
+    setDeleting(true);
+    await eraseBrowser();
+    setNotice('This browser is erased. Your records on our servers stay.');
   };
 
   return (
@@ -278,30 +306,41 @@ export default function PrivacyView() {
                 <div className="privacy-control-sub">
                   {cleared
                     ? 'Done — local data for this browser has been erased.'
-                    : IS_PORTAL_BUILD ? 'Erase progress, settings, callsign and the anonymous player ID from this browser. Scores and replays already posted stay on the leaderboards.'
-                    : 'Erase everything this game keeps in this browser: progress, rank, cosmetics, callsign, privacy choices, feedback reply receipts, the anonymous sign-in and the offline copy. Scores, replays and other records already on our servers stay there until you ask for them to be removed (see Contact); copy your player ID first.'}
+                    : IS_PORTAL_BUILD ? "If you posted a score or bought a map theme: first erase your scores, their replays and your map themes from the game's servers. Then erase progress, settings, callsign and the anonymous player ID from this browser."
+                    : 'If you were signed in: first erase your records on our servers (posted scores, the replays of those runs, telemetry, run analytics, feedback and map themes you bought). Then erase everything this game keeps in this browser: progress, rank, cosmetics, callsign, privacy choices, feedback reply receipts, the anonymous sign-in and the offline copy.'}
                 </div>
               </div>
               <button className="privacy-toggle danger" data-testid="privacy.controls.delete" disabled={cleared || deleting} onClick={doDelete}>
-                {cleared ? 'DELETED' : deleting ? 'DELETING' : 'DELETE'}
+                {cleared ? 'DELETED' : deleting ? 'DELETING' : serverFailed ? 'TRY AGAIN' : 'DELETE'}
               </button>
             </div>
+            {serverFailed && !cleared && (
+              <div className="privacy-control">
+                <div>
+                  <div className="privacy-control-name">Erase this browser only</div>
+                  <div className="privacy-control-sub">Leaves your records on the servers. Copy your player ID first if you want to ask for their removal later.</div>
+                </div>
+                <button className="privacy-toggle danger" data-testid="privacy.controls.delete-local" disabled={deleting} onClick={doDeleteLocalOnly}>ERASE THIS BROWSER ONLY</button>
+              </div>
+            )}
             {notice && <div className="privacy-action-status" role="status" aria-live="polite" aria-atomic="true">{notice}</div>}
           </div>
         </section>
 
         <section>
           <h2>Contact</h2>
-          {IS_PORTAL_BUILD ? <p>The developer, not the portal, holds posted scores and replays. To have
-            them removed, contact the portal's support team and ask for the Lantern 7 developer,
-            quoting your player ID: <code>{playerId || 'none (never signed in)'}</code>. Copy it before
-            you erase this browser's data.</p> : <>
+          {IS_PORTAL_BUILD ? <p>The developer, not the portal, holds posted scores and replays. The
+            Delete button erases them. If it cannot, or you already erased only this browser, contact
+            the portal's support team and ask for the Lantern 7 developer, quoting your player
+            ID: <code>{playerId || 'none (never signed in)'}</code>. Copy it before you erase this
+            browser's data.</p> : <>
             <p>Your player ID: <code data-testid="privacy.page.player-id">{playerId || 'none (never signed in)'}</code></p>
-            <p>To have your posted scores, replays, telemetry, feedback and map theme grants removed
-              from our servers, {DATA_REQUEST_CONTACT ? <>email <b>{DATA_REQUEST_CONTACT}</b></> : 'send a request with the in-game feedback button (✉)'} quoting
-              that player ID, and the developer removes the records tied to it. Send it before you erase
-              this browser's data: afterwards the ID is gone from this device and a new one is made
-              the next time you play.</p>
+            <p>The Delete button erases the records tied to that ID from our servers. A replay the
+              server cannot match to you by a second record is left for the developer to review. If the
+              button cannot reach the servers and you erase only this browser, {DATA_REQUEST_CONTACT ? <>email <b>{DATA_REQUEST_CONTACT}</b></> : 'send a request with the in-game feedback button (✉)'} quoting
+              that player ID, and the developer removes the records tied to it. Copy it first:
+              afterwards the ID is gone from this device and a new one is made the next time you are
+              signed in.</p>
             <p>For anything else, the feedback button reaches the developer too.</p>
           </>}
         </section>

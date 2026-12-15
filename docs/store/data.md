@@ -34,7 +34,7 @@ project. Server-side storage below is read from the Cloud Functions code.
 | 13+ submits a score | Anonymous sign-up to Firebase Authentication. Public replay to `runs/{runId}`: callsign, map, difficulty, seed, recorded moves, outcome, durations and tower summary. Ownership index `replayOwners/{playerId}/runs/{runId}`: player ID, run ID, time, build. Score claim to the `submitScore` function: callsign, credits, kills, wave, client time, player ID, run ID, a one-time replay token, challenge ID | Firebase's IndexedDB `firebaseLocalStorageDb` (anonymous session), `nvd-server-uid-v1` (player ID), `nvd-replay-tokens-v1` (tokens for score retry, pruned after 60 days) |
 | 13+ buys a map theme with earned Salvage | Anonymous sign-up if not already signed in, then the `purchaseCosmeticEntitlement` function: theme ID and a random request ID | `nvd-entitlements-v1:{playerId}` (owned themes) |
 | Privacy screen, Download | Nothing | A JSON file of every `nvd-` key, saved by the browser |
-| Privacy screen, Delete | If the player was signed in, one Firebase Authentication request while the session is signed out | Removes every `nvd-` key, then writes `nvd-consent-v1` back as unanswered so the age question returns. The anonymous session record is removed from `firebaseLocalStorageDb`; the heartbeat store stays |
+| Privacy screen, Delete | If the player was signed in, first the `deleteMyData` function (no arguments; the server erases the signed-in player's records, listed below), then one Firebase Authentication request while the session is signed out. If the function fails, nothing is erased and the player can try again or erase this browser only | Removes every `nvd-` key, then writes `nvd-consent-v1` back as unanswered so the age question returns. The anonymous session record is removed from `firebaseLocalStorageDb`; the heartbeat store stays |
 
 Every request goes to one of these hosts. Firebase receives the player's IP
 address and ordinary browser request headers with each request.
@@ -43,7 +43,7 @@ address and ordinary browser request headers with each request.
 | --- | --- |
 | `firestore.googleapis.com` | Configuration, challenges, leaderboard and replay reads; replay and ownership writes on a score submit |
 | `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Anonymous sign-in and token refresh, 13+ only, on a score submit or map theme purchase |
-| `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission and map theme purchase, 13+ only |
+| `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission, map theme purchase and the privacy screen's delete, 13+ only |
 | `sdk.crazygames.com` or `game-cdn.poki.com` | The portal's SDK |
 
 ## What the servers keep
@@ -62,8 +62,13 @@ address and ordinary browser request headers with each request.
 
 The game's own code logs no IP address or user agent. Google Cloud's platform
 request logs for Cloud Functions are outside the game code. Leaderboard rows,
-replays and grants do not expire. Deletion is done by the developer on
-request, by player ID, with the admin-only `deleteMyData` function.
+replays and grants do not expire. The privacy screen's Delete button calls
+`deleteMyData`, which erases what is tied to the signed-in player ID: leaderboard
+rows (global top list included), the replays of those runs, the ownership index,
+map theme grants, rate-limit counters, and then the anonymous account. A replay
+the server cannot tie to the player by a second record is left for the
+developer to review. A player who erased only the browser can ask the developer,
+who runs the same function by player ID.
 
 ## Purposes
 
