@@ -188,7 +188,7 @@ export default function PrivacyView() {
     if (signedIn && !(await deleteMyServerData())) {
       setDeleting(false);
       setServerFailed(true);
-      setNotice('Could not delete your records on our servers. Nothing was erased. Try again, or erase this browser only.');
+      setNotice('Not everything on our servers could be erased. Some records may already be gone, and trying again is safe. Or erase this browser only.');
       return;
     }
     await eraseBrowser();

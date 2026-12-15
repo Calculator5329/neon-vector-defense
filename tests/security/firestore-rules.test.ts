@@ -820,6 +820,14 @@ describe('feedback and config rules', () => {
     await assertSucceeds(deleteDoc(doc(adminDb(), 'config', 'weeklyGauntlet')));
   });
 
+  test('the public replay spotlight carries no operator identity', async () => {
+    const spotlight = { runId, callsign: 'COBALT WARDEN 27', wave: 12, mapName: 'Orbital Relay', diffName: 'Recruit', freeplay: false, pinnedAt: 1 };
+    await assertFails(setDoc(doc(playerDb(), 'config', 'spotlight'), spotlight));
+    await assertFails(setDoc(doc(adminDb(), 'config', 'spotlight'), { ...spotlight, pinnedBy: 'operator@example.com' }));
+    await assertSucceeds(setDoc(doc(adminDb(), 'config', 'spotlight'), spotlight));
+    await assertSucceeds(getDoc(doc(anonDb(), 'config', 'spotlight')));
+  });
+
   test('global-top aggregate is public read, server-only write', async () => {
     await assertSucceeds(getDoc(doc(anonDb(), 'aggregates', 'globalTop')));
     await assertFails(setDoc(doc(playerDb(), 'aggregates', 'globalTop'), { campaign: [], freeplay: [] }));
@@ -1047,6 +1055,27 @@ describe('runs create stays inside the 1000-expression budget', () => {
       batch.set(doc(db, 'runs', run.runId, 'chunks', `c${i}`), { schemaVersion: 3, runId: run.runId, chunk: i, actions: { codec: 'r3', count: 650, towerIds: [], data: 'x'.repeat(1_000) } });
     }
     await assertSucceeds(batch.commit());
+  });
+
+  // The test above only means something if the emulator applies the batch limit of 20
+  // document access calls, counting each document once however many writes read it. Every
+  // chunk reads its own run, so one run with 100 chunks costs one call, and twenty runs
+  // with a chunk each cost twenty more than the deletion marker's one.
+  test('counts access calls per document: twenty runs with a chunk each overrun one batch', async () => {
+    const db = playerDb();
+    const upload = (count: number, prefix: string) => {
+      const batch = writeBatch(db);
+      for (let i = 0; i < count; i++) {
+        const id = `${runId}${prefix}${i}`;
+        batch.set(doc(db, 'runs', id), {
+          ...validRun, runId: id, chunkCount: 1, eventCount: 2, manifest: { ...validRun.manifest, chunkEventCounts: [1] },
+        });
+        batch.set(doc(db, 'runs', id, 'chunks', 'c0'), { schemaVersion: 3, runId: id, chunk: 0, actions: validActions });
+      }
+      return batch.commit();
+    };
+    await assertSucceeds(upload(19, 'n'));
+    await assertFails(upload(20, 'm'));
   });
 
   test('binds balance and daily snapshots to their authoritative sources', async () => {

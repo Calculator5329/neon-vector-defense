@@ -157,6 +157,15 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   await browseTabs(kid);
   await playWave(kid);
   await expect.soft(kid.getByTestId('app.ai-help.root'), 'safe mode offers no AI help in a run').toHaveCount(0);
+  if (!PREVIEW) {
+    // The reply fetch checks consent itself, not only through the widget that calls it.
+    const direct = await kid.evaluate(async (receipt) => {
+      const path = '/src/game/leaderboard.ts';
+      const { fetchFeedbackReplies } = await import(/* @vite-ignore */ path);
+      return fetchFeedbackReplies([receipt]);
+    }, RECEIPT);
+    expect.soft(direct, 'a direct reply fetch for an under-13 player returns nothing').toEqual([]);
+  }
   const kidStorage = await storageSummary(kid);
   expect.soft(kidSeen.filter((r) => r.path === '/fetchFeedbackReplies'), 'under-13 never asks for feedback replies').toEqual([]);
   expect.soft(kidSeen.filter((r) => SIGN_IN.test(r.host) || r.host.includes('cloudfunctions')), 'under-13 never signs in or calls a function').toEqual([]);
@@ -214,11 +223,12 @@ test('hosted build waits for the age gate and keeps its privacy promises', async
   expect.soft(JSON.stringify(exported.indexedDB?.firebaseLocalStorageDb ?? {}), 'export holds the anonymous session record').toContain(UID);
   expect.soft(exportedText, 'export leaves the session tokens out').not.toContain(REFRESH_TOKEN);
 
-  // The first server delete fails: nothing is erased and the player can try again.
+  // The first server delete fails. The server may have erased part of the records by then,
+  // so the page says not everything was erased, never that nothing was, and offers a retry.
   adult.on('dialog', (dialog) => void dialog.accept());
   await adult.getByTestId('privacy.controls.delete').click();
   await expect(adult.getByTestId('privacy.controls.delete')).toHaveText('TRY AGAIN', { timeout: 10_000 });
-  await expect.soft(adult.getByRole('status'), 'a failed server delete says so').toContainText('Could not delete your records on our servers');
+  await expect.soft(adult.getByRole('status'), 'a failed server delete says not everything was erased').toHaveText('Not everything on our servers could be erased. Some records may already be gone, and trying again is safe. Or erase this browser only.');
   await expect.soft(adult.getByTestId('privacy.controls.delete-local'), 'erasing only this browser is a separate choice').toBeVisible();
   expect.soft(await adult.evaluate(() => localStorage.getItem('nvd-server-uid-v1')), 'a failed server delete keeps the sign-in').toContain(UID);
   await adult.getByTestId('privacy.controls.delete').click();

@@ -10,7 +10,7 @@ import {
   isGeneratedCallsign,
   randomCallsign,
 } from '../../src/game/callsign';
-import { shownCallsign } from '../../src/game/callsignDisplay';
+import { shownCallsign, shownDifficultyName, shownKnownName, shownMapName } from '../../src/game/callsignDisplay';
 
 // Public board names come from one shared vocabulary: the client generates them and the
 // score callables replace anything else with a name derived from the player ID.
@@ -44,13 +44,24 @@ test('a seed always maps to the same valid callsign, and random draws stay valid
   assert.equal(callsignAt(-1), callsignAt(CALLSIGN_COUNT - 1));
 });
 
-test('portal builds show a generated stand-in for a stored name outside the vocabulary; the hosted site shows it as stored', () => {
-  assert.equal(shownCallsign('Real Name Here', 'uid0001', true), callsignForSeed('uid0001'));
-  assert.equal(shownCallsign('COBALT WARDEN 27', 'uid0001', true), 'COBALT WARDEN 27');
-  assert.equal(shownCallsign('', 'uid0001', true), callsignForSeed('uid0001'));
-  assert.equal(shownCallsign('Real Name Here', 'uid0001', false), 'Real Name Here');
-  assert.equal(shownCallsign(undefined, 'uid0001', false), '???');
-  assert.ok(isGeneratedCallsign(shownCallsign('Real Name Here', '', true)));
+test('every build shows a generated stand-in for a stored name outside the vocabulary', () => {
+  assert.equal(shownCallsign('Real Name Here', 'uid0001'), callsignForSeed('uid0001'));
+  assert.equal(shownCallsign('COBALT WARDEN 27', 'uid0001'), 'COBALT WARDEN 27');
+  assert.equal(shownCallsign('', 'uid0001'), callsignForSeed('uid0001'));
+  assert.equal(shownCallsign(undefined, 'uid0001'), callsignForSeed('uid0001'));
+  assert.equal(shownCallsign(undefined, ''), '???');
+  assert.ok(isGeneratedCallsign(shownCallsign('Real Name Here', '')));
+});
+
+test('map and difficulty names come from the game, never from the doc', () => {
+  assert.equal(shownMapName('orbital'), 'Orbital Relay');
+  assert.equal(shownMapName('Typed Sector'), 'Unknown sector');
+  assert.equal(shownDifficultyName('easy'), 'Recruit');
+  assert.equal(shownDifficultyName(undefined), 'Unknown protocol');
+  assert.equal(shownKnownName('Orbital Relay', 'map'), 'Orbital Relay');
+  assert.equal(shownKnownName('Typed Sector', 'map'), 'Unknown sector');
+  assert.equal(shownKnownName('Recruit', 'difficulty'), 'Recruit');
+  assert.equal(shownKnownName('Orbital Relay', 'difficulty'), 'Unknown protocol');
 });
 
 test('the word lists hold plain upper-case words with no repeats', () => {

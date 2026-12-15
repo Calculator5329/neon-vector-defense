@@ -2,7 +2,7 @@ import { appUrl } from './appUrl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { W, H } from './game/engine';
 import { buildBackground, drawTowerBody, drawMarkers, drawBlockers, drawReplayEnemy, drawReplayMapEffects, render } from './game/render';
-import { createReplayPlaybackDiagnostic, type ReplayPlayback } from './game/reSimulate';
+import { createReplayPlaybackDiagnostic, playbackResultDiffers, type ReplayPlayback } from './game/reSimulate';
 import { setReplaySilent } from './game/sound';
 import { TOWER_MAP } from './game/towers';
 import { ALL_MAPS } from './game/maps';
@@ -11,7 +11,7 @@ import { getWave } from './game/waves';
 import { ENEMIES } from './game/enemies';
 import { ELITE_AFFIX_META } from './game/eliteAffixes';
 import { fetchRunReplay, type RunReplayDoc } from './game/leaderboard';
-import { shownCallsign } from './game/callsignDisplay';
+import { shownCallsign, shownDifficultyName, shownMapName } from './game/callsignDisplay';
 import { appMetrics } from './game/metrics';
 import { sfx } from './game/sound';
 import DossierShare from './DossierShare';
@@ -602,6 +602,9 @@ function ReplayStage({ run, onExit }: { run: RunReplayDoc; onExit: () => void })
   const [hud, setHud] = useState(() => reconstructAt(run, t0));
   const [desync, setDesync] = useState(false);
   const desyncRef = useRef(false);
+  // Set once playback reaches the recording's end on a different result than the recorded one.
+  const [resultMismatch, setResultMismatch] = useState(false);
+  const resultCheckedRef = useRef(false);
 
   // Frame-accurate driver: re-runs the real deterministic engine so the replay
   // matches the actual game. Null for runs that can't be faithfully re-simulated on
@@ -690,7 +693,10 @@ function ReplayStage({ run, onExit }: { run: RunReplayDoc; onExit: () => void })
     if (driver) {
       setReplaySilent(true);
       let settled = true;
-      try { settled = driver.seekTo(time, SEEK_SLICE_TICKS_MAX, SEEK_SLICE_MS); } finally { setReplaySilent(false); }
+      // The timeline ends on the run-end time rounded to 0.1 s; at its end the engine still
+      // steps to the recording's last tick, where its result is checked against the record.
+      const target = time >= tEnd ? Math.max(time, driver.endT) : time;
+      try { settled = driver.seekTo(target, SEEK_SLICE_TICKS_MAX, SEEK_SLICE_MS); } finally { setReplaySilent(false); }
       seekPendingRef.current = !settled;
       render(ctx, driver.game, REPLAY_RENDER_UI);
       if (!settled) {
@@ -832,6 +838,12 @@ function ReplayStage({ run, onExit }: { run: RunReplayDoc; onExit: () => void })
           desyncRef.current = true;
           setDesync(true);
         }
+        // a replay that plays out differently (other balance, older build, edited doc)
+        // must not pass for the recorded battle
+        if (driver.endSummary && !resultCheckedRef.current) {
+          resultCheckedRef.current = true;
+          if (playbackResultDiffers(run.summary, driver.endSummary)) setResultMismatch(true);
+        }
         // HUD re-renders at 4 Hz, and only once the seek has settled — building
         // a frame every rAF allocated a towers array per frame for no reason.
         if (!seekPendingRef.current) {
@@ -943,7 +955,7 @@ function ReplayStage({ run, onExit }: { run: RunReplayDoc; onExit: () => void })
         <button className="replay-btn ghost" onClick={() => { sfx.click(); onExit(); }} data-testid="replay.viewer.exit">← GRID</button>
         <div className="replay-title">
           <b>{shownCallsign(s.callsign, run.runId)}</b>
-          <span>{s.mapName} · {s.diffName}{s.freeplay ? ' · FREEPLAY' : ''}</span>
+          <span>{shownMapName(s.map)} · {shownDifficultyName(s.diff)}{s.freeplay ? ' · FREEPLAY' : ''}</span>
         </div>
         {s.gauntletNextRunId && (
           <a className="replay-btn" data-testid="replay.viewer.next-leg" href={appUrl(`/?run=${s.gauntletNextRunId}`)} onClick={() => sfx.click()}>NEXT LEG</a>
@@ -967,6 +979,11 @@ function ReplayStage({ run, onExit }: { run: RunReplayDoc; onExit: () => void })
       {desync && (
         <div className="replay-integrity-banner" role="status">
           REPLAY DESYNC &mdash; the engine could not re-apply part of this recording; playback may differ from the original run
+        </div>
+      )}
+      {resultMismatch && (
+        <div className="replay-integrity-banner" role="status" data-testid="replay.viewer.result-mismatch">
+          This playback does not match the recorded result.
         </div>
       )}
 

@@ -4,7 +4,7 @@ import { Bot } from '../../src/game/bot';
 import { Game } from '../../src/game/engine';
 import { ALL_MAPS, DIFFICULTIES } from '../../src/game/maps';
 import { decodeReplayActionBundle, encodedReplayActionBytes } from '../../src/game/replayCodec';
-import { createReplayPlayback, reSimulate, REPLAY_PLAYBACK_MAX_DURATION_S } from '../../src/game/reSimulate';
+import { createReplayPlayback, playbackResultDiffers, reSimulate, REPLAY_PLAYBACK_MAX_DURATION_S } from '../../src/game/reSimulate';
 import type { RunUploadBundle } from '../../src/game/runTelemetry';
 
 function seededRng(seed: number): () => number {
@@ -83,6 +83,38 @@ describe('replay v3 fidelity', () => {
     driver.seekTo(midT);
     assert.equal(driver.game.totalKills, forwardKills);
     assert.equal(driver.game.enemies.length, forwardEnemies);
+  });
+
+  test('a finished playback is checked against the recorded result', () => {
+    // An abandoned mid-run recording, and a defeat with no towers built.
+    const abandoned = recordSeededRun(6);
+    const lost = new Game(ALL_MAPS[0], DIFFICULTIES[1], { seed: 77, lifetimeKills: 0 });
+    lost.paused = false;
+    lost.autoNext = true;
+    lost.startWave();
+    for (let i = 0; i < 200_000 && lost.phase !== 'gameover'; i++) {
+      if (lost.phase === 'build') lost.startWave();
+      lost.update(0.05);
+    }
+    const defeat = lost.buildRunUploadBundle('FIDELITY', 'test-build');
+    assert.equal(defeat.run.summary.outcome, 'gameover');
+
+    for (const bundle of [abandoned, defeat]) {
+      const driver = createReplayPlayback({ ...bundle.run, chunks: bundle.chunks });
+      assert.ok(driver);
+      driver.seekTo(driver.endT * 0.5);
+      assert.equal(driver.endSummary, null, 'no result before the recording ends');
+      // the viewer's timeline ends on the run-end time rounded to 0.1 s, which can fall short of endT
+      driver.seekTo(driver.endT + 0.05);
+      assert.ok(driver.endSummary, 'the result is taken once playback reaches the end');
+      const s = bundle.run.summary;
+      assert.equal(playbackResultDiffers(s, driver.endSummary), false, `${s.outcome}: an authentic replay matches its record`);
+      // an older build's banked freeplay run may differ only in the score multiplier
+      assert.equal(playbackResultDiffers({ ...s, scoreMultiplierEnd: 3.25 }, driver.endSummary), false);
+      for (const edited of [{ wave: s.wave + 1 }, { kills: s.kills + 1 }, { credits: s.credits + 1 }, { coresLeft: s.coresLeft + 1 }, { outcome: 'victory' as const }]) {
+        assert.equal(playbackResultDiffers({ ...s, ...edited }, driver.endSummary), true, `edited ${Object.keys(edited)[0]} is caught`);
+      }
+    }
   });
 
   test('budgeted seeks converge to the identical state as synchronous seeks', () => {

@@ -2,6 +2,37 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: replays say when they play out differently, and public text shows only the game's own names
+
+A replay that played out to a different result than the one recorded looked
+like the real battle; an ad break saved a mute, so a page closed mid-break
+stayed silent, and a break that ended after the player left still told the
+portal that gameplay started; replay titles, board rows and the replay of the
+day showed map, difficulty and callsign text as the uploader wrote it; the
+public spotlight pin carried who pinned it; and a failed deletion said nothing
+was erased when part of it may have been.
+
+- When playback reaches the end of the recording, the viewer compares the
+  engine's wave, kills, credits, cores and outcome with the recorded summary
+  and, if any differ, shows "This playback does not match the recorded
+  result." The freeplay score multiplier is not compared, since banked runs
+  from older builds may differ only there (`src/game/reSimulate.ts`
+  `playbackResultDiffers`).
+- An ad break mutes and restores without writing the player's saved sound and
+  music choice, and never calls `gameplayStart` once the run is left or the
+  screen is gone.
+- Map and difficulty names in the replay viewer, its share card and the replay
+  of the day come from the game's lists by id (a pinned spotlight, which holds
+  names only, keeps one only when it is the game's own); every build shows a
+  callsign outside the generated vocabulary as the stand-in derived from the
+  run ID.
+- `config/spotlight` no longer stores who pinned it; the rules refuse a pin
+  that carries that field.
+- A failed deletion says not everything was erased and that trying again is
+  safe. The reply fetch checks the age answer itself.
+- A rules test shows the emulator applies the 20-call batch limit and counts
+  a document once, so a run with 100 chunks stays within it.
+
 ## 2026-12-15: the server alone decides where a run ranks, and a deletion finishes or says it did not
 
 Parts of a score post were still taken from what the client wrote, the posts

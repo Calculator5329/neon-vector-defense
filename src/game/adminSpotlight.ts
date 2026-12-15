@@ -5,6 +5,7 @@ import { deleteDoc, doc, getDoc, getFirestore, setDoc } from 'firebase/firestore
 import { app } from './firebaseClient';
 import { fetchRunReplay } from './leaderboard';
 import type { ReplaySpotlight } from './replaySpotlight';
+import { shownCallsign, shownDifficultyName, shownMapName } from './callsignDisplay';
 
 // Static firestore import is fine here: this module is only reachable through
 // the lazy admin chunk, never the player's first paint.
@@ -12,7 +13,6 @@ const db = getFirestore(app);
 
 export interface PinnedSpotlight extends ReplaySpotlight {
   pinnedAt?: number;
-  pinnedBy?: string;
 }
 
 const ref = () => doc(db, 'config', 'spotlight');
@@ -22,7 +22,7 @@ export async function fetchPinnedSpotlightAdmin(): Promise<PinnedSpotlight | nul
   return snap.exists() ? (snap.data() as PinnedSpotlight) : null;
 }
 
-export async function pinReplayOfTheDay(s: ReplaySpotlight, email: string | null, now = Date.now()): Promise<void> {
+export async function pinReplayOfTheDay(s: ReplaySpotlight, now = Date.now()): Promise<void> {
   await setDoc(ref(), {
     runId: s.runId,
     callsign: (s.callsign || 'WARDEN').slice(0, 40),
@@ -31,7 +31,6 @@ export async function pinReplayOfTheDay(s: ReplaySpotlight, email: string | null
     diffName: (s.diffName || '').slice(0, 80),
     freeplay: !!s.freeplay,
     pinnedAt: now,
-    pinnedBy: (email || '').slice(0, 120),
   });
 }
 
@@ -46,10 +45,10 @@ export async function spotlightFromRunId(runId: string): Promise<ReplaySpotlight
   const s = run.summary;
   return {
     runId: run.runId,
-    callsign: s.callsign || 'WARDEN',
+    callsign: shownCallsign(s.callsign, run.runId),
     wave: s.wave,
-    mapName: s.mapName,
-    diffName: s.diffName,
+    mapName: shownMapName(s.map),
+    diffName: shownDifficultyName(s.diff),
     freeplay: s.freeplay,
   };
 }

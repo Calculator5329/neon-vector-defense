@@ -113,8 +113,13 @@ export function audioDebug() {
 }
 
 // ---- separate SFX / music controls ----
+// The player's toggles save their choice. An ad break passes persist=false: it mutes for
+// the break and restores after, so a page closed mid-break never leaves the saved choice muted.
 let sfxOn = !progress.audioMuted;
-export function setSfx(on: boolean) { sfxOn = on; progress.audioMuted = !on; }
+export function setSfx(on: boolean, persist = true) {
+  sfxOn = on;
+  if (persist) progress.audioMuted = !on;
+}
 
 // Replay playback drives the *real* engine, which fires the same sfx/vox calls a
 // live run does. We silence those while stepping the sim during a replay WITHOUT
@@ -125,7 +130,7 @@ let replaySilent = false;
 export function setReplaySilent(on: boolean) { replaySilent = on; }
 export function isSfxOn() { return sfxOn; }
 // legacy aliases (muted == sfx off)
-export function setMuted(m: boolean) { setSfx(!m); }
+export function setMuted(m: boolean, persist = true) { setSfx(!m, persist); }
 export function isMuted() { return !sfxOn; }
 
 // ---- music packs: selectable score sets; shuffled so it never sits on one loop ----
@@ -182,9 +187,9 @@ function playNextTrack() {
   if (musicOn) playMusic(el);
 }
 
-export function setMusic(on: boolean) {
+export function setMusic(on: boolean, persist = true) {
   musicOn = on;
-  progress.musicOff = !on;
+  if (persist) progress.musicOff = !on;
   if (!on) {
     musicEl?.pause();
     if (musicBus) musicBus.gain.value = 0;

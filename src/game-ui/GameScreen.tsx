@@ -355,6 +355,13 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   const overlayRef = useRef(false);
   const suppressMouseUntilRef = useRef(0);
   const adBreakBusyRef = useRef(false);
+  // Set once the player leaves the run or the screen unmounts, so a break that ends
+  // afterwards never tells the portal that gameplay started again.
+  const runLeftRef = useRef(false);
+  useEffect(() => {
+    runLeftRef.current = false;
+    return () => { runLeftRef.current = true; };
+  }, []);
   // True while the rotate notice, not the player, holds the run paused.
   const pausedByRotateRef = useRef(false);
   const terminalAdRef = useRef('');
@@ -553,8 +560,9 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
     const wasMusicOn = isMusicOn();
     game.paused = true;
     portal.gameplayStop();
-    setMuted(true);
-    setMusic(false);
+    // The break mutes for its length only; the player's saved audio choice is never written.
+    setMuted(true, false);
+    setMusic(false, false);
     setMutedState(true);
     window.__NVD_PORTAL_TRACE__?.('adBreakGuardStart', {
       ...payload,
@@ -569,8 +577,8 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       recordResult(result);
       return result;
     } finally {
-      setMuted(wasMuted);
-      setMusic(wasMusicOn);
+      setMuted(wasMuted, false);
+      setMusic(wasMusicOn, false);
       setMutedState(wasMuted);
       // A break that ends in portrait hands the pause to the rotate notice.
       const rotateBlocked = !wasPaused && window.matchMedia?.(ROTATE_QUERY).matches === true;
@@ -584,7 +592,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
         musicOff: !wasMusicOn,
       });
       setTick((tick) => tick + 1);
-      if (!game.paused && placement !== 'return_to_menu' && game.phase !== 'gameover' && game.phase !== 'victory') {
+      if (!runLeftRef.current && !game.paused && placement !== 'return_to_menu' && game.phase !== 'gameover' && game.phase !== 'victory') {
         portal.gameplayStart();
       }
     }
@@ -1142,6 +1150,7 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
   const selected = selectedRef.current;
   const abortRisk = game.phase !== 'build' || game.wave > 0 || game.towers.length > 0 || game.totalKills > 0;
   const exitToMenu = useCallback(() => {
+    runLeftRef.current = true;
     void requestPortalAdBreak('midgame', 'return_to_menu').finally(onExit);
   }, [onExit, requestPortalAdBreak]);
 

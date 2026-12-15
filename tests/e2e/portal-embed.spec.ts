@@ -99,13 +99,27 @@ test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium-desktop', 'builds and serves the portal bundles once, desktop only');
 });
 
-/** Frames the portal build cross-origin with storage throwing; returns the game frame. */
-async function embed(page: Page, portal: Portal): Promise<Frame> {
-  await page.addInitScript(() => {
+/** Frames the portal build cross-origin and returns the game frame. Storage throws by
+ *  default; 'kept' gives the page an in-memory localStorage the test can read back. */
+async function embed(page: Page, portal: Portal, storage: 'blocked' | 'kept' = 'blocked'): Promise<Frame> {
+  await page.addInitScript((mode) => {
     const blocked = () => { throw new DOMException('The operation is insecure.', 'SecurityError'); };
-    Object.defineProperty(window, 'localStorage', { get: blocked, configurable: true });
     Object.defineProperty(window, 'sessionStorage', { get: blocked, configurable: true });
-  });
+    if (mode === 'blocked') {
+      Object.defineProperty(window, 'localStorage', { get: blocked, configurable: true });
+      return;
+    }
+    const items = new Map<string, string>();
+    const kept = {
+      get length() { return items.size; },
+      key: (i: number) => [...items.keys()][i] ?? null,
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => { items.set(key, String(value)); },
+      removeItem: (key: string) => { items.delete(key); },
+      clear: () => items.clear(),
+    };
+    Object.defineProperty(window, 'localStorage', { get: () => kept, configurable: true });
+  }, storage);
   const [sdkUrl, sdkBody] = SDK_MOCK[portal];
   await page.route('**/*', (route) => {
     const url = route.request().url();
@@ -235,9 +249,18 @@ async function abortRun(frame: Frame) {
   if ((await abort.getAttribute('aria-label')) === 'Confirm abort run') await abort.click();
 }
 
-test('poki journey: offline leaderboard errors, a stuck ad hands control back fast, audio waits out a break, portrait stays paused', async ({ page }) => {
+/** The audio choice the game has saved, read from the page's localStorage. */
+function savedAudio(frame: Frame) {
+  return frame.evaluate(() => {
+    const raw = localStorage.getItem('nvd-progress-v1');
+    const saved = (raw ? JSON.parse(raw) : {}) as { mutedPref?: boolean; musicOff?: boolean };
+    return { muted: !!saved.mutedPref, musicOff: !!saved.musicOff };
+  });
+}
+
+test('poki journey: offline leaderboard errors, a stuck ad hands control back fast, audio waits out a break without saving a mute, portrait stays paused, leaving mid-break starts no gameplay', async ({ page }) => {
   test.setTimeout(90_000);
-  const frame = await embed(page, 'poki');
+  const frame = await embed(page, 'poki', 'kept');
   await expectMenuFirst(frame);
   await expectLeaderboardOffline(frame);
   await launchRun(frame);
@@ -262,6 +285,7 @@ test('poki journey: offline leaderboard errors, a stuck ad hands control back fa
   await setAd(frame, 'play', 2_500);
   await resumeWithAd();
   await expect(sound, 'the break mutes').toHaveText('🔇');
+  expect(await savedAudio(frame), 'the break never saves a mute, so a page closed mid-break keeps the player\'s sound').toEqual({ muted: false, musicOff: false });
   await frame.locator('body').press('m');
   await expect(sound, 'the m key does nothing during a break').toHaveText('🔇');
   await music.click();
@@ -284,6 +308,19 @@ test('poki journey: offline leaderboard errors, a stuck ad hands control back fa
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(pause, 'rotating back resumes the run').toHaveAttribute('aria-label', 'Pause game');
   await expect.poll(async () => (await sdkCalls(frame)).at(-1)).toBe('gameplayStart');
+
+  // Leaving the run while a break is up: the break still ends, but gameplay never restarts.
+  await setAd(frame, 'play', 1_500);
+  const leftDone = await frame.evaluate(() => (window as unknown as MockWindow).__adsDone ?? 0);
+  await resumeWithAd();
+  await expect(sound, 'the break is up').toHaveText('🔇');
+  await abortRun(frame);
+  await expect(frame.getByTestId('menu.deploy.launch')).toBeVisible();
+  await frame.waitForFunction((done) => ((window as unknown as MockWindow).__adsDone ?? 0) > done, leftDone);
+  await page.waitForTimeout(300);
+  const afterLeave = await sdkCalls(frame);
+  expect(afterLeave.slice(afterLeave.lastIndexOf('commercialBreak')), 'no gameplay start after leaving the run').not.toContain('gameplayStart');
+  expect(await savedAudio(frame), 'the saved audio choice is untouched after the breaks').toEqual({ muted: false, musicOff: false });
 });
 
 test('crazygames journey: back keeps the portal query, offline leaderboard errors, a stuck or failing ad returns to the menu fast', async ({ page }) => {

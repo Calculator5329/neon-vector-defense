@@ -6,6 +6,7 @@ import { appUrl } from '../appUrl';
 
 import { TOWER_MAP } from './towers';
 import { ALL_MAPS } from './maps';
+import { shownCallsign, shownDifficultyName, shownMapName } from './callsignDisplay';
 import { drawTowerBody } from './render';
 import { TELEMETRY_BUILD } from './leaderboard';
 import { meta } from './meta';
@@ -72,8 +73,8 @@ export function buildDossierInputFromRun(run: PublicRunDoc): DossierInput {
     .filter((t) => TOWER_MAP[t.towerId])
     .map((t) => ({ x: t.x, y: t.y, def: TOWER_MAP[t.towerId] }));
   return {
-    callsign: s.callsign || 'WARDEN',
-    mapId: s.map, mapName: s.mapName, diffName: s.diffName,
+    callsign: s.callsign ? shownCallsign(s.callsign, run.runId) : 'WARDEN',
+    mapId: s.map, mapName: shownMapName(s.map), diffName: shownDifficultyName(s.diff),
     freeplay: s.freeplay, daily: false,
     outcome: s.outcome, wave: s.wave, kills: s.kills,
     cashEarned: s.cashEarned, coresLeft: s.coresLeft, durationS: s.durationS,

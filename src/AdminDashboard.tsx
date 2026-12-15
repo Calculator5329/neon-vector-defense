@@ -3491,7 +3491,7 @@ function WeeklyOpsTab() {
 
 const SPOT_RUN_ID_RE = /^r_[A-Za-z0-9_-]{8,80}$/;
 
-function SpotlightTab({ user }: { user: User }) {
+function SpotlightTab() {
   const [pinned, setPinned] = useState<PinnedSpotlight | null>(null);
   const [candidates, setCandidates] = useState<RankedScoreEntry[] | null>(null);
   const [manualId, setManualId] = useState('');
@@ -3522,7 +3522,7 @@ function SpotlightTab({ user }: { user: User }) {
   const doPin = async (s: ReplaySpotlight) => {
     setBusy(true); setStatus(null);
     try {
-      await pinReplayOfTheDay(s, user.email);
+      await pinReplayOfTheDay(s);
       setStatus({ kind: 'ok', text: `Pinned ${s.callsign} · Wave ${s.wave}. (Live on the menu within ~1 min.)` });
       await load();
     } catch (e) { setStatus({ kind: 'err', text: e instanceof Error ? e.message : 'Pin failed.' }); }
@@ -3535,7 +3535,7 @@ function SpotlightTab({ user }: { user: User }) {
     try {
       const s = await spotlightFromRunId(id);
       if (!s) { setStatus({ kind: 'err', text: 'No replay found for that run id.' }); return; }
-      await pinReplayOfTheDay(s, user.email);
+      await pinReplayOfTheDay(s);
       setManualId('');
       setStatus({ kind: 'ok', text: `Pinned ${s.callsign} · Wave ${s.wave}.` });
       await load();
@@ -3561,7 +3561,7 @@ function SpotlightTab({ user }: { user: User }) {
         {pinned ? (
           <>
             <div><b>Pinned:</b> {pinned.callsign} · Wave {pinned.wave} · {pinned.mapName} {pinned.diffName}{pinned.freeplay ? ' · FREEPLAY' : ''}</div>
-            <div className="adm-spot-dim">{pinned.runId}{pinned.pinnedBy ? ` · by ${pinned.pinnedBy}` : ''}</div>
+            <div className="adm-spot-dim">{pinned.runId}</div>
             <div className="adm-spot-row">
               <a data-testid="admin.spotlight.watch-pinned" className="adm-mini" href={appUrl(`/?run=${pinned.runId}`)} target="_blank" rel="noreferrer">▶ watch</a>
               <RunIdButton testId="admin.spotlight.inspect-pinned" runId={pinned.runId} onInspect={setInspectRunId} label="inspect" />
@@ -3854,7 +3854,7 @@ export default function AdminDashboard() {
         </div>
       </header>
 
-      {tab === 'inbox' ? <InboxTab user={user} /> : tab === 'insights' ? <InsightsTab /> : tab === 'daily' ? <DailyOpsTab /> : tab === 'weekly' ? <WeeklyOpsTab /> : tab === 'spotlight' ? <SpotlightTab user={user} /> : tab === 'balance' ? (
+      {tab === 'inbox' ? <InboxTab user={user} /> : tab === 'insights' ? <InsightsTab /> : tab === 'daily' ? <DailyOpsTab /> : tab === 'weekly' ? <WeeklyOpsTab /> : tab === 'spotlight' ? <SpotlightTab /> : tab === 'balance' ? (
         report === null ? <div className="adm-content"><div className="adm-card"><div className="adm-empty">Loading balance report…</div></div></div>
           : report === 'missing'
             ? <div className="adm-content"><div className="adm-card"><div className="adm-empty">

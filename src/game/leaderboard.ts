@@ -481,14 +481,15 @@ export interface FeedbackReply {
   status: string;
 }
 
-/** Fetch only feedback replies this browser has a private receipt for. */
+/** Fetch only feedback replies this browser has a private receipt for, and only for a
+ *  player 13 or older (never an under-13 or unanswered one). */
 export async function fetchFeedbackReplies(receipts: FeedbackReceipt[]): Promise<FeedbackReply[]> {
   const local = new Map(receipts.map((receipt) => [receipt.id, receipt]));
   const clean = receipts
     .filter((receipt) => /^[A-Za-z0-9_-]{8,80}$/.test(receipt.id) && /^[A-Za-z0-9_-]{16,128}$/.test(receipt.token))
     .filter((receipt, index, rows) => rows.findIndex((row) => row.id === receipt.id) === index)
     .slice(-20);
-  if (clean.length === 0) return [];
+  if (clean.length === 0 || !canSubmitScore()) return [];
   try {
     const res = await withTimeout(callFetchFeedbackReplies({
       receipts: clean.map(({ id, token }) => ({ id, token })),

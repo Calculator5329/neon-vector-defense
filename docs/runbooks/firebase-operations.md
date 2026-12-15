@@ -246,7 +246,8 @@ Functions need, and a TTL policy. Each step must finish before the next starts.
    record (only in the batch that creates its run, bound to the uploader),
    accepts replay chunks only in that batch, refuses uploads from a uid with an
    unexpired deletion marker, and drops the operator field from the Champion
-   doc. Must be live before step 4: the new client writes the owner record in
+   doc and the Replay of the Day pin (`config/spotlight`); an admin dashboard
+   opened before the release cannot pin until it is reloaded. Must be live before step 4: the new client writes the owner record in
    its upload batch, and the old rules refuse it, which fails the whole upload.
    Clients already open keep uploading as before (they write no owner record).
 3. **Functions** (`npm --prefix functions run build`, then
@@ -264,9 +265,11 @@ Functions need, and a TTL policy. Each step must finish before the next starts.
    same commit.
 
 After step 3, run the admin `verifyRun` over board rows published before it,
-so a row its run may not rank on stops ranking. The current `config/weeklyGauntlet`
-keeps its old operator field until the next crown; crowning again, or deleting
-that field in the console, removes it.
+so a row its run may not rank on stops ranking. If `config/weeklyGauntlet`
+exists and has the old operator field, it keeps it until the next crown;
+crowning again, or deleting that field in the console, removes it. Likewise, if
+`config/spotlight` exists and has the old operator field, pinning again or
+clearing the pin removes it.
 
 **A tab opened before the release** keeps working: its uploads carry no owner
 record, and the token alone ties those to the player. Its freeplay banks

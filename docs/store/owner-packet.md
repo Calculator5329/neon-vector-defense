@@ -48,8 +48,8 @@ The portal builds ship no meta Content-Security-Policy. The portal controls the 
 | Host | Purpose |
 | --- | --- |
 | `firestore.googleapis.com` | Config, challenges, leaderboard and replay reads; replay and ownership writes on a score submit |
-| `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Anonymous Firebase authentication and token refresh, 13+ only, on a score submit or map theme purchase; no external sign-in UI |
-| `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission and map theme purchase, 13+ only |
+| `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Anonymous Firebase authentication and token refresh, 13+ only, on a score submit; a map theme purchase is local and signs no one in; no external sign-in UI |
+| `us-central1-neon-vector-defense-7.cloudfunctions.net` | Score submission and the privacy screen's delete, 13+ only; a map theme purchase calls no server |
 | `www.google.com`, path `/images/cleardot.gif` only | Firestore's connectivity probe after a failed request; carries no game data |
 | `sdk.crazygames.com` or `game-cdn.poki.com` | That portal's SDK. The SDK then loads its own ad and geo hosts (Poki: `a.poki-cdn.com`, `geo.poki.io`, `securepubads.g.doubleclick.net`, `imasdk.googleapis.com`), which belong to the portal and need no request from us |
 

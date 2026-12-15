@@ -588,6 +588,9 @@ export interface ReplayPlayback {
    *  or null while playback is faithful. Non-null means the rendered battle has
    *  drifted from the recorded run — callers should surface it, not hide it. */
   readonly divergedAtT: number | null;
+  /** The summary the engine reached at the recording's last tick, or null until playback
+   *  first gets there. Compare it with the recorded one through playbackResultDiffers. */
+  readonly endSummary: PublicRunDoc['summary'] | null;
   /** Advance/rewind the sim toward scrub time `tSeconds`, stepping at most
    *  `budgetTicks` engine ticks AND at most `budgetMs` wall-clock this call.
    *  Returns true when the game reflects the target; false means "keep calling
@@ -617,6 +620,16 @@ export interface ReplayPlayback {
 const PLAYBACK_MAX_DURATION_S = 10_800;
 const PLAYBACK_KILL_CAP = 250_000;
 export const REPLAY_PLAYBACK_MAX_DURATION_S = PLAYBACK_MAX_DURATION_S;
+
+// The recorded results a finished playback must reproduce. scoreMultiplierEnd is left out:
+// a banked freeplay run from an older build may differ there and nowhere else.
+const PLAYBACK_RESULT_FIELDS = ['outcome', 'wave', 'kills', 'credits', 'coresLeft'] as const;
+
+/** True when a finished playback ended on a different result than the one recorded:
+ *  the viewer then says the playback does not match, rather than passing it off as the run. */
+export function playbackResultDiffers(recorded: PublicRunDoc['summary'], played: PublicRunDoc['summary']): boolean {
+  return PLAYBACK_RESULT_FIELDS.some((field) => recorded[field] !== played[field]);
+}
 
 /** Why a run could not be driven frame-accurately — a *fidelity* reason, NOT a
  *  `verifyRun` verdict. Surfaced to the viewer so it can label a cosmetic preview
@@ -699,6 +712,8 @@ export function createReplayPlaybackDiagnostic(
   // Sticky across reset(): a rewind replays the same action stream, so a real
   // divergence would only recur — losing the flag would just flicker the warning.
   let divergedAtT: number | null = null;
+  // Captured once, exactly at endTick; deterministic, so a rewind would only reproduce it.
+  let endSummary: PublicRunDoc['summary'] | null = null;
 
   const reset = () => {
     // Backward seeks rebuild from the recorded seed and replay forward — the engine
@@ -764,6 +779,10 @@ export function createReplayPlaybackDiagnostic(
       cursor++;
     }
     game.speed = currentSpeed;
+    if (endSummary == null && cursor >= actions.length && targetTick >= endTick) {
+      if (!stepToward(endTick, targetTick, budget)) { pendingTick = targetTick; return false; }
+      endSummary = game.publicRunSummary(run.summary.callsign, run.build);
+    }
     if (!stepToward(targetTick, targetTick, budget)) { pendingTick = targetTick; return false; }
     pendingTick = null;
     return true;
@@ -777,6 +796,7 @@ export function createReplayPlaybackDiagnostic(
         return pendingTick == null ? null : Math.min(1, currentTick() / Math.max(1, pendingTick));
       },
       get divergedAtT() { return divergedAtT; },
+      get endSummary() { return endSummary; },
       seekTo,
     },
     reason: null,

@@ -409,9 +409,20 @@ test.describe('QA regression real-flow audit', () => {
     expect(JSON.stringify(payload)).not.toContain('undefined');
 
     const runId = payload.run.runId as string;
+    // A public run doc's names are written by the uploading client: the viewer shows the
+    // game's own map and difficulty names for its ids, and a generated callsign.
+    await page.evaluate(() => {
+      const doc = JSON.parse(sessionStorage.getItem('nvd-e2e-replay-doc') ?? 'null');
+      Object.assign(doc.summary, { callsign: 'Typed Name', mapName: 'Typed Sector', diffName: 'Typed Protocol' });
+      sessionStorage.setItem('nvd-e2e-replay-doc', JSON.stringify(doc));
+    });
     await page.goto(`/?run=${runId}`);
     await expect(page.getByTestId('replay.viewer.root')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('Frame-accurate replay of the recorded run.')).toBeVisible({ timeout: 15_000 });
+    const title = page.locator('.replay-title');
+    await expect(title).toContainText(`${payload.run.setup.mapName} · ${payload.run.setup.diffName}`);
+    await expect(title).not.toContainText('Typed');
+    expect((await title.locator('b').innerText()).trim()).toMatch(GENERATED_CALLSIGN);
     await expect(page.getByLabel('1x speed')).toBeVisible();
     await page.getByLabel('2x speed').click();
     await expect(page.getByLabel('2x speed')).toHaveAttribute('aria-pressed', 'true');
@@ -446,6 +457,17 @@ test.describe('QA regression real-flow audit', () => {
     const endValueB = await slider.getAttribute('aria-valuenow');
     expect(endHudB).toBe(endHudA);
     expect(endValueB).toBe(endValueA);
+    // finishAsVictory forged the recorded result, so the recorded moves play out to a
+    // different one: the viewer says so once playback reaches the end.
+    await expect(page.getByTestId('replay.viewer.result-mismatch')).toHaveText('This playback does not match the recorded result.');
+
+    // The replay of the day card applies the same rule to a pinned spotlight's stored names.
+    await page.evaluate((id) => sessionStorage.setItem('nvd-e2e-spotlight', JSON.stringify({
+      runId: id, callsign: 'Typed Name', wave: 5, mapName: 'Typed Sector', diffName: 'Recruit', freeplay: false,
+    })), runId);
+    await page.goto('/');
+    await expect(page.locator('.replay-of-day-rules')).toHaveText('Unknown sector · Recruit', { timeout: 15_000 });
+    await expect(page.locator('.replay-of-day-title')).toHaveText(/^[A-Z]+ [A-Z]+ \d{2} · Wave 5$/);
 
     expect(firestoreRequests).toEqual([]);
     expect(consoleErrors).toEqual([]);
@@ -506,7 +528,10 @@ test.describe('QA regression real-flow audit', () => {
     expect(pageErrors).toEqual([]);
     await expect(page.getByTestId('menu.deploy.launch')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.replay-of-day-card')).toBeVisible();
-    await expect(page.locator('.replay-of-day-card')).toContainText('LEGACY');
+    // The pin's stored names are not the game's own, so the card shows its stand-ins.
+    await expect(page.locator('.replay-of-day-card')).toContainText('· Wave 50');
+    await expect(page.locator('.replay-of-day-card')).toContainText('Unknown sector · Unknown protocol');
+    await expect(page.locator('.replay-of-day-card')).not.toContainText('LEGACY');
     await page.locator('.replay-of-day-watch').click();
     await expect(page.getByTestId('replay.viewer.unavailable')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('REPLAY UNAVAILABLE')).toBeVisible({ timeout: 15_000 });

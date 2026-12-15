@@ -37,9 +37,9 @@ project. Server-side storage below is read from the Cloud Functions code.
 | Playing a run | Nothing (portal SDK gameplay events, and ad break requests to the portal SDK except for a player under 13) | Progress at run end |
 | 13+ submits a score | Anonymous sign-up to Firebase Authentication. Public replay to `runs/{runId}`: callsign, map, difficulty, seed, recorded moves, outcome, durations and tower summary. Each post is its own replay: a campaign result keeps the run ID, and each later freeplay bank of the same run adds `-2`, `-3` and so on. Ownership record `runOwners/{runId}`: player ID, run ID, server time. Score claim to the `submitScore` function: callsign, credits, kills, wave, client time, player ID, run ID, a one-time replay token, challenge ID | Firebase's IndexedDB `firebaseLocalStorageDb` (anonymous session), `nvd-server-uid-v1` (player ID), `nvd-replay-tokens-v1` (tokens for score retry, pruned after 60 days) |
 | Buying a map theme or palette with earned Salvage (any age, no age question, works offline) | Nothing | `nvd-meta-v2` (Salvage spent, cosmetic owned and equipped) |
-| Operations tab, for a 13+ player already signed in for a score | Firestore read of that player's own map theme grants, using the session already on the device; never signs in | `nvd-entitlements-v1:{playerId}` (grants read) |
+| Operations tab, for a 13+ player already signed in for a score | Firestore read of that player's own map theme grants from older builds, using the session already on the device; never signs in | `nvd-entitlements-v1:{playerId}` (grants read) |
 | Privacy screen, Download | Nothing | A JSON file of every `nvd-` key, saved by the browser. It holds only what is in this browser; posted scores, replays and other server records are not in it. The privacy page tells the player how to ask the developer for those |
-| Privacy screen, Delete | If the player was signed in, first the `deleteMyData` function (no arguments; the server erases the signed-in player's records, listed below), then one Firebase Authentication request while the session is signed out. If the function fails, nothing is erased and the player can try again or erase this browser only. A failure, or a reply that a record is left, counts as failed; what the function already erased stays erased | Removes every `nvd-` key, then writes `nvd-consent-v1` back as unanswered so the age question is asked again at the next post. The anonymous session record is removed from `firebaseLocalStorageDb`; the heartbeat store stays |
+| Privacy screen, Delete | If the player was signed in, first the `deleteMyData` function (no arguments; the server erases the signed-in player's records, listed below), then one Firebase Authentication request while the session is signed out. If the function fails, this browser keeps its data and the page says not everything was erased; the player can try again, which is safe, or erase this browser only. A failure, or a reply that a record is left, counts as failed; what the function already erased stays erased | Removes every `nvd-` key, then writes `nvd-consent-v1` back as unanswered so the age question is asked again at the next post. The anonymous session record is removed from `firebaseLocalStorageDb`; the heartbeat store stays |
 
 Every request goes to one of these hosts. Firebase receives the player's IP
 address and ordinary browser request headers with each request.
@@ -71,7 +71,9 @@ address and ordinary browser request headers with each request.
   policy is enabled (see `docs/runbooks/firebase-operations.md`).
 * **Rate-limit counter** keyed by player ID, admin-only, set to expire after
   24 hours if the Firestore TTL policy is enabled (see `docs/tech_spec.md`).
-* **Map theme grants** `entitlements/{playerId}`, readable only by that player.
+* **Map theme grants** `entitlements/{playerId}`, readable only by that player:
+  only grants from older builds, which bought themes on the server. Themes are
+  now bought on the device and write nothing here.
 * **Firebase Authentication** keeps the anonymous account (player ID, creation
   and last sign-in time).
 
@@ -82,7 +84,7 @@ replays and grants do not expire. The privacy screen's Delete button calls
 replays whose ownership record names the player (and, for older replays
 without one, the replays of the player's leaderboard rows), their ownership
 records and index, leaderboard rows (global top list included), map theme
-grants, rate-limit counters, and then the anonymous account. An older replay
+grants from older builds, rate-limit counters, and then the anonymous account. An older replay
 the server cannot tie to the player that way is left for the developer to
 review, and the deletion reports as not complete, so the anonymous account
 stays for a retry. It leaves the deletion marker above. A player who erased
@@ -93,5 +95,6 @@ ID.
 
 Configuration and challenge reads run the game. Anonymous sign-in, the replay
 and the score claim exist so the server can re-simulate the run and accept
-only a score the replay supports. Map theme grants record cosmetics bought
-with in-game currency. Nothing is used for advertising, profiling or sold.
+only a score the replay supports. Map theme grants from older builds record
+cosmetics bought there with in-game currency; themes are now bought on the
+device. Nothing is used for advertising, profiling or sold.

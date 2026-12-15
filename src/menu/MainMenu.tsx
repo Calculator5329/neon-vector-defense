@@ -6,7 +6,7 @@ import { ALL_MAPS, DIFFICULTIES } from '../game/maps';
 import { ENEMY_LIST } from '../game/enemies';
 import { progress } from '../game/storage';
 import { appMetrics } from '../game/metrics';
-import { shownCallsign } from '../game/callsignDisplay';
+import { shownCallsign, shownKnownName } from '../game/callsignDisplay';
 import { dailyModifierNames, type DailyChallenge } from '../game/dailyChallenge';
 import { THE_YAKKOB } from '../game/yakkob';
 import { YakkobDwarf } from './YakkobDwarf';
@@ -123,7 +123,7 @@ function ReplayOfTheDayCard() {
       <div>
         <div className="replay-of-day-kicker">REPLAY OF THE DAY</div>
         <div className="replay-of-day-title">{shownCallsign(spot.callsign, spot.runId)} · Wave {spot.wave}</div>
-        <div className="replay-of-day-rules">{spot.mapName} · {spot.diffName}</div>
+        <div className="replay-of-day-rules">{shownKnownName(spot.mapName, 'map')} · {shownKnownName(spot.diffName, 'difficulty')}</div>
       </div>
       <a className="replay-of-day-watch" data-testid="menu.commander.replay-of-day-watch" href={appUrl(`/?run=${spot.runId}`)} title="Watch today's featured battle plan">▶ WATCH</a>
     </div>
