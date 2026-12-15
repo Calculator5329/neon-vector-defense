@@ -2,6 +2,15 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: the replay viewer fits a phone
+
+At 390 px wide the player's name sat under the share buttons, and Play and the
+fastest speeds ran off the sides of the screen.
+
+- Up to 640 px wide the share buttons take their own row and the controls wrap
+  (`src/App.css`). The replay journey in `tests/e2e/qa-regression.spec.ts`
+  checks that every button is on screen and the name is not covered.
+
 ## 2026-12-15: replays say when they play out differently, and public text shows only the game's own names
 
 A replay that played out to a different result than the one recorded looked

@@ -461,6 +461,25 @@ test.describe('QA regression real-flow audit', () => {
     // different one: the viewer says so once playback reaches the end.
     await expect(page.getByTestId('replay.viewer.result-mismatch')).toHaveText('This playback does not match the recorded result.');
 
+    // Phone width: every button stays on screen and the title never sits under the share buttons.
+    const wideViewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    const layout = await page.evaluate(() => {
+      const box = (el: Element) => el.getBoundingClientRect();
+      const titleText = document.createRange(); // the text itself: it can spill out of its box
+      titleText.selectNodeContents(document.querySelector('.replay-title b')!);
+      const title = titleText.getBoundingClientRect();
+      const shareButtons = [...document.querySelectorAll('.replay-topbar .dossier-actions button')].map(box);
+      return {
+        cutOff: [...document.querySelectorAll('.replay-root button')]
+          .filter((el) => box(el).left < 0 || box(el).right > innerWidth).map((el) => el.textContent),
+        titleCovered: shareButtons.some((b) =>
+          title.right > b.left && title.left < b.right && title.bottom > b.top && title.top < b.bottom),
+      };
+    });
+    expect(layout).toEqual({ cutOff: [], titleCovered: false });
+    await page.setViewportSize(wideViewport);
+
     // The replay of the day card applies the same rule to a pinned spotlight's stored names.
     await page.evaluate((id) => sessionStorage.setItem('nvd-e2e-spotlight', JSON.stringify({
       runId: id, callsign: 'Typed Name', wave: 5, mapName: 'Typed Sector', diffName: 'Recruit', freeplay: false,

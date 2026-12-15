@@ -4273,6 +4273,19 @@ button, canvas, .tb-stat, .side-tabs, .ability-btn {
 .replay-btn.spd.on { background: var(--accent); color: #021018; border-color: var(--accent); }
 .reduced-motion .replay-stamp, .reduced-motion .replay-dots::after { animation: none; }
 
+/* Phone width: the share buttons take their own row and the controls wrap, so nothing overlaps or is cut off. */
+@media (max-width: 640px) {
+  .replay-topbar { flex-wrap: wrap; gap: 10px 12px; }
+  .replay-topbar .replay-btn { white-space: nowrap; }
+  .replay-topbar .dossier-share { flex: 1 1 100%; justify-content: center; }
+  .replay-topbar .dossier-actions { width: 100%; }
+  .replay-topbar .dossier-actions .start-btn.small {
+    --nvd-action-width: 0px; flex: 1 1 auto; padding: 10px 6px; font-size: 11px; letter-spacing: 0.5px; white-space: nowrap;
+  }
+  .replay-controls { flex-wrap: wrap; }
+  .replay-speeds { margin-left: 0; }
+}
+
 /* ── Mission Dossier share ───────────────────────────────────────────────── */
 .dossier-share { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; min-height: 312px; }
 .dossier-share.compact { flex-direction: row; margin-top: 0; min-height: 0; }
