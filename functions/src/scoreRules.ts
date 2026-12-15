@@ -9,7 +9,8 @@
  *  - campaign board (`<map>_<diff>`): a campaign win on that map and difficulty;
  *  - freeplay board (`<map>_<diff>_fp`): a freeplay run that was overrun, or a bank
  *    (a snapshot recorded as abandoned) taken between waves after at least one
- *    completed freeplay wave, as Game.canBankFreeplay allows;
+ *    completed freeplay wave, as Game.canBankFreeplay allows. Only the standard
+ *    contract ranks: the game offers no other, and the others score more;
  *  - daily and weekly boards: that day's or week's challenge, won or overrun;
  *  - Champion Gauntlet board: a win of that week's crowned run, not a Protocol leg.
  *
@@ -30,6 +31,7 @@ export interface EligibilitySummary {
   gauntlet?: unknown;
   gauntletLeg?: unknown;
   gauntletRunId?: unknown;
+  contractId?: unknown;
 }
 
 /** What a re-simulation ended on, beyond its summary (reSimulate's result). */
@@ -87,12 +89,14 @@ export function boardIneligibility(kind: ScoreBoardKind, board: string, summary:
 }
 
 /** Why a re-simulated run may not rank on `board`, or null when it may: the summary
- *  rules, and for a freeplay bank, the moment the re-simulation says it was taken. */
+ *  rules, for a freeplay run the contract it signed, and for a bank, the moment the
+ *  re-simulation says it was taken. */
 export function simulatedRunIneligibility(kind: ScoreBoardKind, board: string, summary: EligibilitySummary, end: SimulatedEnd): string | null {
   const ineligible = boardIneligibility(kind, board, summary);
   if (ineligible) return ineligible;
-  const bank = kind === 'standard' && board.endsWith('_fp') && summary.outcome === 'abandoned';
-  return bank && !end.freeplayBankable ? 'bank-not-between-waves' : null;
+  if (kind !== 'standard' || !board.endsWith('_fp')) return null;
+  if (summary.contractId !== 'standard') return 'contract-not-offered';
+  return summary.outcome === 'abandoned' && !end.freeplayBankable ? 'bank-not-between-waves' : null;
 }
 
 /** The board kind and id of a score row path, or null for a Protocol row or any other path. */

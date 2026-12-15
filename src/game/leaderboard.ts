@@ -741,9 +741,9 @@ export async function submitRunReplay(bundle: RunUploadBundle, runId = bundle.ru
   } catch (error) {
     console.warn('Run replay submit failed', error);
     try {
-      // From the server only: the local cache holds this batch's own queued write.
+      // From the server, and not with this batch's own queued write laid over the answer.
       const snap = await withTimeout(fs.getDocFromServer(fs.doc(db, 'runs', run.runId)));
-      const existing = snap.exists() ? (snap.data() as PublicRunDoc) : null;
+      const existing = snap.exists() && !snap.metadata.hasPendingWrites ? (snap.data() as PublicRunDoc) : null;
       if (sameReplayDoc(existing, run)) return { ok: true, runId: run.runId, replayToken };
     } catch {
       // Preserve the original upload failure.

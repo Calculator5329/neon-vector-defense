@@ -1717,6 +1717,27 @@ describe('deleting a player', () => {
     assert.equal(await adminDocData(`runOwners/${rid}`), null);
   });
 
+  test('a player being erased is passed over for the next verified row', async () => {
+    const [erased, next] = [runId('crownerased'), runId('crownnext')];
+    await seedReplayRun({ runId: erased, replayToken: `tok_${unique('crownerased')}` });
+    await seedReplayRun({ runId: next, replayToken: `tok_${unique('crownnext')}` });
+    const row = (uid: string, rid: string, wave: number) => ({
+      name: 'CROWN', cash: 999, kills: 10, wave, freeplay: false, ts: isoWeekStartMs() - 3 * 86_400_000, uid, runId: rid, verify: 'verified',
+    });
+    await withAdminDb(async (db) => {
+      // Between the marker and the first erasure step, the row still reads as verified.
+      await setDoc(doc(db, 'deletedPlayers/w_crownerased'), { schemaVersion: 1, expiresAt: new Date('9999-01-01T00:00:00Z') });
+      await setDoc(doc(db, 'boards/orbital_easy/scores/crown-erased'), row('w_crownerased', erased, 999));
+      await setDoc(doc(db, 'boards/orbital_easy/scores/crown-next'), row('w_crownnext', next, 998));
+    });
+    const result = await callCallable<{ published: boolean; gauntlet?: { runId: string } }>('crownWeeklyGauntlet', { week: currentIsoWeekId() }, adminUser());
+    assert.equal(result.gauntlet?.runId, next);
+    await withAdminDb(async (db) => {
+      await deleteDoc(doc(db, 'boards/orbital_easy/scores/crown-erased'));
+      await deleteDoc(doc(db, 'boards/orbital_easy/scores/crown-next'));
+    });
+  });
+
   test('crowning a champion writes no operator identity to the public doc', async () => {
     const rid = runId('champion');
     await seedReplayRun({ runId: rid, replayToken: `tok_${unique('champion')}` });
@@ -1796,6 +1817,8 @@ describe('deleteMyData callable', () => {
     assert.equal(result.deleted.runs, 1);
     assert.equal(result.deleted.rateLimits, 2);
     assert.equal(result.deleted.skippedRuns, 1);
+    const expiry = ((await adminDocData(`deletedPlayers/${targetUid}`))?.expiresAt as { toMillis(): number }).toMillis() - Date.now();
+    assert.ok(expiry > 365 * 86_400_000, 'the marker of an unfinished deletion does not expire');
 
     assert.equal(await adminDocData(`runs/${goodRunId}`), null);
     assert.notEqual(await adminDocData(`runs/${skippedRunId}`), null);
@@ -1874,7 +1897,8 @@ describe('self-service deleteMyData', () => {
     assert.equal(result.uid, player.uid);
     assert.equal(result.deleted.replayStreams, 1);
     assert.equal(result.deleted.authAccounts, 1);
-    assert.ok((await adminDocData(`deletedPlayers/${player.uid}`))?.expiresAt, 'a short-lived deletion marker is left');
+    const expiry = ((await adminDocData(`deletedPlayers/${player.uid}`))?.expiresAt as { toMillis(): number }).toMillis() - Date.now();
+    assert.ok(expiry > 110 * 60_000 && expiry <= 2 * 60 * 60_000, `the marker of a finished deletion lasts two hours, not ${expiry} ms`);
     assert.equal(await adminDocData(`replayStreams/${player.uid}/runs/${rid}`), null);
     assert.equal(await adminDocData(`replayStreams/${player.uid}/runs/${rid}/chunks/c0`), null);
     assert.equal(await adminDocData(`boards/orbital_easy/scores/${player.uid}_${rid}`), null);

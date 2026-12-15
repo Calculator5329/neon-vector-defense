@@ -636,7 +636,10 @@ export class Game {
     this.startDailyChallenge(challenge);
   }
 
+  /** Bind an offered relic, between freeplay waves only: a run that is over or under
+   *  way cannot raise its score multiplier. */
   chooseRelic(id: FreeplayRelicId): FreeplayRelic | null {
+    if (!this.freeplay || this.phase !== 'build') return null;
     const relic = this.freeplayState.nextRelicOffer.find((r) => r.id === id);
     if (!relic) return null;
     this.freeplayState.relics.push(relic);

@@ -2,6 +2,25 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: an unfinished deletion stays closed, and other release check fixes
+
+A player deletion that stopped partway only blocked new records for two hours,
+so waiting before the retry could let more in. The privacy page could also say
+it was done when the browser could not tell whether a player was signed in.
+
+- The block lasts until a deletion has finished, plus two hours. The weekly
+  crown passes over a player who is being erased.
+- When the browser cannot check for a saved player, the privacy page says so
+  and offers the retry. Changing the age answer never removes a player who was
+  already there, because their deletion still needs it.
+- Relics can be taken only between freeplay waves, as the game offers them, and
+  freeplay boards rank only the standard contract, the one the game offers.
+- Challenge freeplay now says it cannot be posted, not that it stays on this
+  device: a player who allows analytics still sends the run's statistics.
+- A replay is uploaded only once the server holds it, and an upload that throws
+  is tried again like any other failed one.
+- The closed FREEPLAY button moves up with the panel, clear of LAUNCH WAVE.
+
 ## 2026-12-15: LAUNCH WAVE no longer covers the abilities
 
 Between 981 and about 1600 px wide, which includes common portal frames and

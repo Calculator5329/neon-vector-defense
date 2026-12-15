@@ -15,9 +15,10 @@
  *
  * deleteMyData: cascade-delete all docs keyed by one anonymous uid and its
  *   anonymous Auth account; the operator names any uid, a player erases their own.
- *   It first leaves a short-lived deletedPlayers/{uid} marker; every server write
- *   that publishes a player's score checks it in the same transaction, so a score
- *   in flight during the deletion never lands.
+ *   It first leaves a deletedPlayers/{uid} marker, which expires only after the
+ *   deletion has finished; every server write that publishes a player's score checks
+ *   it in the same transaction, so no score lands during or after an erasure, or
+ *   while one is waiting for a retry.
  *
  * Trust model: the player uid is the Firebase Anonymous Auth uid from the
  * callable auth context — payload uids are ignored. Rate limits key on that
@@ -101,10 +102,14 @@ const MAX_RUN_DURATION_S = 86_400;
 const VERIFY_REASON_COLLECTION = 'runVerificationReasons';
 /** One immutable record per uploaded replay, naming its uploader (firestore.rules). */
 const RUN_OWNERS = 'runOwners';
-/** Server-written, admin-read marker left by deleteMyData; a TTL policy on expiresAt removes it. */
+/** Server-written, admin-read marker left by deleteMyData, open until the deletion
+ *  finishes; a TTL policy on expiresAt removes it after that. */
 const DELETED_PLAYERS = 'deletedPlayers';
-/** Long enough to outlast any score call or ID token issued before the deletion. */
+/** Counted from the end of the deletion: long enough to outlast any score call or ID
+ *  token issued before it. */
 const DELETION_MARKER_TTL_MS = 2 * 60 * 60 * 1000;
+/** The expiresAt of a deletion that has not finished: never, in practice. */
+const DELETION_OPEN = Timestamp.fromDate(new Date('9999-01-01T00:00:00Z'));
 const MAX_PROTOCOL_LEGS = 3;
 
 const APP_CHECK_ENFORCED = process.env.ENFORCE_APP_CHECK === 'true';
@@ -419,8 +424,8 @@ async function checkReplay(claim: ClaimedScore, board: string, kind: ScoreBoardK
   };
 }
 
-/** Whether deleteMyData ran for `uid` within the marker's lifetime. Pass the
- *  transaction that makes a public write, so the write and the check are atomic. */
+/** Whether a deletion of `uid` is unfinished, or finished within the marker's lifetime.
+ *  Pass the transaction that makes a public write, so the write and the check are atomic. */
 async function playerDeleted(uid: string, tx?: Transaction): Promise<boolean> {
   const ref = db.doc(`${DELETED_PLAYERS}/${uid}`);
   const snap = tx ? await tx.get(ref) : await ref.get();
@@ -1403,6 +1408,8 @@ export const crownWeeklyGauntlet = onCall(
       .map((docSnap) => {
         const data = docSnap.data() as Record<string, unknown>;
         return {
+          ref: docSnap.ref,
+          uid: String(data.uid ?? ''),
           runId: String(data.runId ?? ''),
           callsign: String(data.name ?? 'WARDEN').slice(0, 20),
           cash: n(data.cash),
@@ -1412,35 +1419,39 @@ export const crownWeeklyGauntlet = onCall(
       })
       .filter((row) => RUN_ID_RE.test(row.runId))
       .sort((a, b) => b.cash - a.cash || b.wave - a.wave || b.kills - a.kills);
-    const champion = candidates[0];
-    if (!champion) return { published: false, reason: 'no-verified-campaign-row' };
-    const runSnap = await db.doc(`runs/${champion.runId}`).get();
-    const run = runSnap.exists ? runSnap.data() as Record<string, unknown> : null;
-    const setup = (run?.setup ?? {}) as Record<string, unknown>;
-    const summary = (run?.summary ?? {}) as Record<string, unknown>;
-    const map = String(summary.map ?? setup.map ?? '');
-    const diff = String(summary.diff ?? setup.diff ?? '');
-    const seed = Math.floor(n(setup.seed, -1));
-    if (!VALID_MAPS.has(map) || !VALID_DIFFS.has(diff) || seed < 0) {
-      return { published: false, reason: 'champion-replay-missing-setup' };
+    for (const champion of candidates) {
+      const runSnap = await db.doc(`runs/${champion.runId}`).get();
+      const run = runSnap.exists ? runSnap.data() as Record<string, unknown> : null;
+      const setup = (run?.setup ?? {}) as Record<string, unknown>;
+      const summary = (run?.summary ?? {}) as Record<string, unknown>;
+      const map = String(summary.map ?? setup.map ?? '');
+      const diff = String(summary.diff ?? setup.diff ?? '');
+      const seed = Math.floor(n(setup.seed, -1));
+      if (!VALID_MAPS.has(map) || !VALID_DIFFS.has(diff) || seed < 0) {
+        return { published: false, reason: 'champion-replay-missing-setup' };
+      }
+      const gauntlet = {
+        week,
+        runId: champion.runId,
+        callsign: champion.callsign,
+        map,
+        diff,
+        seed: seed >>> 0,
+        wave: champion.wave,
+        kills: champion.kills,
+      };
+      // Read again with the write: the row may have been held, or its player erased,
+      // since the query. config/* is publicly readable, so the doc names no operator.
+      const published = await db.runTransaction(async (tx) => {
+        const row = await tx.get(champion.ref);
+        if (row.get('verify') !== 'verified' || row.get('deletionPending') === true) return false;
+        if (validUid(champion.uid) && await playerDeleted(champion.uid, tx)) return false;
+        tx.set(db.doc('config/weeklyGauntlet'), { ...gauntlet, crownedAt: Date.now(), source: 'callable' }, { merge: false });
+        return true;
+      });
+      if (published) return { published: true, gauntlet };
     }
-    const gauntlet = {
-      week,
-      runId: champion.runId,
-      callsign: champion.callsign,
-      map,
-      diff,
-      seed: seed >>> 0,
-      wave: champion.wave,
-      kills: champion.kills,
-    };
-    // config/* is publicly readable, so the doc names no operator.
-    await db.doc('config/weeklyGauntlet').set({
-      ...gauntlet,
-      crownedAt: Date.now(),
-      source: 'callable',
-    }, { merge: false });
-    return { published: true, gauntlet };
+    return { published: false, reason: 'no-verified-campaign-row' };
   },
 );
 
@@ -1634,7 +1645,8 @@ async function deleteAnonymousAuthAccount(uid: string): Promise<number> {
  *     public on board rows), and the call is rate-limited per uid.
  * It first writes the deletedPlayers/{uid} marker, which stops any score still in
  * flight from publishing and, through the rules, any new upload that names the
- * player, for DELETION_MARKER_TTL_MS; without the marker nothing is erased. The
+ * player, until DELETION_MARKER_TTL_MS after a run of it has finished; without the
+ * marker nothing is erased. The
  * order and what each failure keeps is runErasure's (deleteHelpers.ts). Steps are
  * idempotent so a partial failure can be retried; every failure, and every replay
  * left for review, is in `errors` and makes `ok` false. The anonymous Auth account
@@ -1669,7 +1681,7 @@ export const deleteMyData = onCall(
         await db.doc(`${DELETED_PLAYERS}/${uid}`).set({
           schemaVersion: 1,
           deletedAt: FieldValue.serverTimestamp(),
-          expiresAt: Timestamp.fromMillis(Date.now() + DELETION_MARKER_TTL_MS),
+          expiresAt: DELETION_OPEN,
         }, { merge: false });
       },
       rowRuns: () => collectScoreRowRunIds(uid),
@@ -1724,6 +1736,9 @@ export const deleteMyData = onCall(
           },
         },
       ],
+      finished: async () => {
+        await db.doc(`${DELETED_PLAYERS}/${uid}`).update({ expiresAt: Timestamp.fromMillis(Date.now() + DELETION_MARKER_TTL_MS) });
+      },
       account: async () => { deleted.authAccounts = await deleteAnonymousAuthAccount(uid); },
     });
 

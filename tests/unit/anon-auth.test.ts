@@ -12,6 +12,7 @@ interface FakeFirebase {
   calls: { name: string; data: unknown }[];
   restoredUser: FakeUser | null;
   authStarted: boolean;
+  restoreError: Error | null;
   deletedUsers: string[];
   onRestore: () => void;
   signIn: () => Promise<{ user: { uid: string } }>;
@@ -43,10 +44,17 @@ async function pageLoad() {
 
 await pageLoad(); // loads the fake
 const fake = (globalThis as typeof globalThis & { __firebaseFake: FakeFirebase }).__firebaseFake;
-// The SDK keeps its saved sign-in store in IndexedDB once it has run.
+// The SDK keeps its saved sign-in store in IndexedDB once it has run. Some browsers
+// cannot list their databases.
+let listDatabases = true;
 Object.defineProperty(globalThis, 'indexedDB', {
   configurable: true,
-  value: { databases: async () => (fake.authStarted ? [{ name: 'firebaseLocalStorageDb' }] : []) },
+  value: {
+    databases: async () => {
+      if (!listDatabases) throw new Error('not supported');
+      return fake.authStarted ? [{ name: 'firebaseLocalStorageDb' }] : [];
+    },
+  },
 });
 
 /** A session saved by an earlier page, with a token refresh that is counted. */
@@ -67,6 +75,8 @@ beforeEach(() => {
   store.delete('nvd-server-uid-v1');
   fake.restoredUser = null;
   fake.authStarted = false;
+  fake.restoreError = null;
+  listDatabases = true;
   fake.deletedUsers.length = 0;
   fake.calls.length = 0;
   fake.onRestore = () => undefined;
@@ -101,6 +111,18 @@ describe('an under-13 answer saved while signing in', () => {
     assert.equal(auth.cachedServerUid(), null);
   });
 
+  test('an existing session whose token could not refresh is never deleted', async () => {
+    const saved = savedSession('saveduid00003');
+    saved.getIdToken = async () => { throw new Error('offline'); };
+    fake.signIn = async () => {
+      answer('under13');
+      return { user: { uid: 'minteduid0004' } };
+    };
+    assert.equal(await (await pageLoad()).ensureServerUid(), null);
+    assert.deepEqual(fake.deletedUsers, [], 'only an account this sign-in made may be deleted');
+    assert.equal(fake.restoredUser, saved, 'the session stays for the privacy delete');
+  });
+
   test('during the restore of no session, makes no account', async () => {
     let signIns = 0;
     fake.signIn = async () => { signIns++; return { user: { uid: 'minteduid0003' } }; };
@@ -124,6 +146,22 @@ describe("the privacy page's delete", () => {
   test('never starts the auth SDK on a device with no saved sign-in', async () => {
     const auth = await pageLoad();
     assert.equal(await auth.savedServerUid(), null);
+    assert.equal(await auth.serverUidToDelete(), null);
     assert.equal(fake.authStarted, false);
+  });
+
+  test('asks the auth SDK when the browser cannot say whether a session is saved', async () => {
+    savedSession('saveduid00004');
+    listDatabases = false;
+    const auth = await pageLoad();
+    assert.equal(await auth.serverUidToDelete(), 'saveduid00004');
+    await auth.forgetServerSession();
+    assert.equal(fake.restoredUser, null, 'the session is signed out too');
+  });
+
+  test('a session that cannot be read is an error, not "never signed in"', async () => {
+    savedSession('saveduid00005');
+    fake.restoreError = new Error('storage failed');
+    await assert.rejects((await pageLoad()).serverUidToDelete());
   });
 });

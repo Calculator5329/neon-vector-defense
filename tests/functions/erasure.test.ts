@@ -11,6 +11,7 @@ function plan(log: string[], overrides: Partial<ErasurePlan> = {}): ErasurePlan 
     replays: async (rows: RowRuns) => { log.push(`replays:${rows.proven.join(',')}`); return { errors: [], skipped: 0 }; },
     scoreRows: async (keepProof: boolean) => { log.push(`scoreRows:${keepProof ? 'keep-proof' : 'all'}`); return 0; },
     last: [{ name: 'runAnalytics', run: async () => { log.push('runAnalytics'); } }],
+    finished: async () => { log.push('finished'); },
     account: async () => { log.push('account'); },
     ...overrides,
   };
@@ -22,7 +23,7 @@ describe('deleting a player', () => {
   test('a clean deletion erases the rows without checking each one, and the account last', async () => {
     const log: string[] = [];
     assert.deepEqual(await runErasure(plan(log)), []);
-    assert.deepEqual(log, ['marker', 'rowRuns', 'telemetry', 'replays:r_row0000001', 'scoreRows:all', 'runAnalytics', 'account']);
+    assert.deepEqual(log, ['marker', 'rowRuns', 'telemetry', 'replays:r_row0000001', 'scoreRows:all', 'runAnalytics', 'finished', 'account']);
   });
 
   test('when the marker cannot be written, nothing is erased', async () => {
@@ -44,6 +45,7 @@ describe('deleting a player', () => {
     const errors = await runErasure(plan(log, { replays: async () => ({ errors: [], skipped: 1 }) }));
     assert.ok(log.includes('scoreRows:keep-proof'));
     assert.equal(log.includes('account'), false, 'the account stays so the player can retry');
+    assert.equal(log.includes('finished'), false, 'the marker stays open until a retry finishes');
     assert.deepEqual(errors, ['runArtifacts: 1 replay left for operator review']);
   });
 

@@ -113,4 +113,13 @@ describe('an erase in the other tab after a save here failed', () => {
     meta.equip('map-theme', 'standard');
     assert.deepEqual([saved().salvage, saved().xp], [0, 0], 'the erased wallet is not written back');
   });
+
+  test('is adopted by a change made before the storage event arrives', () => {
+    storageBlocked = true;
+    meta.equip('accent', 'void');
+    storageBlocked = false;
+    store.delete(KEY);
+    meta.equip('map-theme', 'standard');
+    assert.deepEqual([saved().salvage, saved().xp], [0, 0], 'the erased wallet is not written back');
+  });
 });

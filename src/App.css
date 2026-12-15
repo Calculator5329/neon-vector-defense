@@ -3239,7 +3239,7 @@ button, canvas, .tb-stat, .side-tabs, .ability-btn {
 @media (min-width: 981px) and (max-width: 1599px) {
   .wave-btn { bottom: 82px; }
   .coach-chip { bottom: 148px; }
-  .freeplay-build-panel { bottom: 148px; }
+  .freeplay-build-panel, .freeplay-reopen { bottom: 148px; }
 }
 
 /* responsive: stack the sidebar under the canvas on narrow windows */
@@ -3341,6 +3341,7 @@ button, canvas, .tb-stat, .side-tabs, .ability-btn {
     margin: 0;
     overflow-y: auto;
   }
+  .freeplay-reopen { left: 9px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 132px); }
   .freeplay-next-grid,
   .risk-offer { grid-template-columns: 1fr; }
   .replay-of-day-card { align-items: stretch; flex-direction: column; margin-bottom: 96px; }
@@ -3496,6 +3497,7 @@ button, canvas, .tb-stat, .side-tabs, .ability-btn {
     max-height: calc(100% - 20px);
     overflow-y: auto;
   }
+  .freeplay-reopen { left: 10px; bottom: 112px; }
   .replay-of-day-card { margin-bottom: 8px; }
   .menu-root {
     padding: 10px 34px 152px;

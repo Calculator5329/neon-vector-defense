@@ -64,10 +64,13 @@ describe('board eligibility', () => {
   });
 
   test('a freeplay bank ranks only when the re-simulation ended between waves after a freeplay wave', () => {
-    const bank = { ...win, freeplay: true, outcome: 'abandoned' };
-    const overrun = { ...win, freeplay: true, outcome: 'gameover' };
+    const bank = { ...win, freeplay: true, outcome: 'abandoned', contractId: 'standard' };
+    const overrun = { ...win, freeplay: true, outcome: 'gameover', contractId: 'standard' };
     assert.equal(simulatedRunIneligibility('standard', 'carousel_easy_fp', bank, { freeplayBankable: true }), null);
     assert.equal(simulatedRunIneligibility('standard', 'carousel_easy_fp', bank, { freeplayBankable: false }), 'bank-not-between-waves');
+    // the game offers no scoring contract, so a run signed to one was not played here
+    assert.equal(simulatedRunIneligibility('standard', 'carousel_easy_fp', { ...bank, contractId: 'leanGrid' }, { freeplayBankable: true }), 'contract-not-offered');
+    assert.equal(simulatedRunIneligibility('standard', 'carousel_easy_fp', { ...overrun, contractId: undefined }, { freeplayBankable: false }), 'contract-not-offered');
     // an overrun ends whenever the grid falls
     assert.equal(simulatedRunIneligibility('standard', 'carousel_easy_fp', overrun, { freeplayBankable: false }), null);
     // the summary rules still apply

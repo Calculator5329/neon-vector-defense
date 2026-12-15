@@ -157,7 +157,8 @@ to check, never as proof.
 ### `deletedPlayers/{uid}`
 
 Server-written by `deleteMyData` before it erases anything:
-`{ schemaVersion: 1, deletedAt, expiresAt }`, with `expiresAt` two hours on.
+`{ schemaVersion: 1, deletedAt, expiresAt }`. `expiresAt` is the year 9999 until
+a run of `deleteMyData` has nothing left to erase, then two hours on.
 While it has not expired, rules refuse every player create that stores that
 uid (`runs`, `runOwners`, `replayOwners`, `replayStreams`, `runAnalytics`,
 `runCheckpoints`, `telemetry`), and every server write that stores it (a score
@@ -476,7 +477,7 @@ plain-number fields like `ts`):
 | `runCheckpoints/{runId}/chunks` | `expiresAt` | 30 days (live diagnostics) |
 | `telemetry/{id}` | `expiresAt` | 180 days (compact outcome rows) |
 | `rateLimits/{key}` | `expiresAt` | 24 hours (server-written) |
-| `deletedPlayers/{uid}` | `expiresAt` | 2 hours (server-written deletion marker) |
+| `deletedPlayers/{uid}` | `expiresAt` | 2 hours after the deletion finishes (server-written deletion marker) |
 
 Public replays (`runs` + chunks) are NOT expired, because they back leaderboard
 verification and WATCH links. TTL policies are configured once per

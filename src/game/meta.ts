@@ -86,13 +86,18 @@ function load(): MetaState {
   return fresh();
 }
 let cache = load();
+// This tab has seen a save in storage, so a missing one was erased, not never written.
+let saveSeen = typeof savedRaw() === 'string';
 // A failed write leaves the in-memory state ahead of the save, so reload() keeps it.
 let saveFailed = false;
 /** Write the state; false when this browser could not store it. Demo mode never saves. */
 function save(): boolean {
   if (DEMO_MODE) return true;
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(META_KEY, JSON.stringify(cache));
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(META_KEY, JSON.stringify(cache));
+      saveSeen = true;
+    }
     saveFailed = false;
   } catch { saveFailed = true; /* full or blocked — non-fatal */ }
   return !saveFailed;
@@ -107,13 +112,15 @@ function savedRaw(): string | null | undefined {
 }
 /** Adopt the save as another tab may have left it. Unreadable storage, a failed earlier
  *  write and demo mode (which never saves) keep the in-memory state. A save that is gone
- *  was erased: this tab starts from nothing too and does not seed the rank again from
- *  its own copy of the old progress. */
+ *  was erased, which wins even over a failed write: this tab starts from nothing too and
+ *  does not seed the rank again from its own copy of the old progress. */
 function reload() {
-  if (DEMO_MODE || saveFailed) return;
+  if (DEMO_MODE) return;
+  const raw = savedRaw();
+  if (raw === null && saveSeen) saveFailed = false;
+  if (raw === undefined || saveFailed) return;
+  saveSeen = raw !== null;
   try {
-    if (typeof localStorage === 'undefined') return;
-    const raw = localStorage.getItem(META_KEY);
     cache = raw ? dropRetiredCosmetics({ ...fresh(), ...JSON.parse(raw) }) : { ...fresh(), seeded: cache.seeded };
   } catch { /* unreadable — keep the in-memory state */ }
 }
@@ -137,8 +144,6 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   window.addEventListener('storage', (event) => {
     const key = (event as StorageEvent).key;
     if (key !== META_KEY && key !== null) return;
-    // Another tab erased the save: that wins over anything this tab could not store.
-    if (savedRaw() === null) saveFailed = false;
     reload();
     for (const fn of [...listeners]) fn();
   });

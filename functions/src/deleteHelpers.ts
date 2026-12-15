@@ -14,7 +14,7 @@ export interface ReplayPass { errors: string[]; skipped: number }
 /** The steps of deleting one player (deleteMyData), in the order runErasure takes them.
  *  Steps report their own counts; runErasure decides which run. */
 export interface ErasurePlan {
-  /** Leaves the deletedPlayers marker. */
+  /** Leaves the deletedPlayers marker, open: it stays until `finished` runs. */
   marker: () => Promise<void>;
   /** Reads the replays the player's score rows name. */
   rowRuns: () => Promise<RowRuns>;
@@ -27,6 +27,8 @@ export interface ErasurePlan {
   scoreRows: (keepProof: boolean) => Promise<number>;
   /** Steps after the score rows. */
   last: ErasureStep[];
+  /** Lets the marker expire, once nothing but the account is left. */
+  finished: () => Promise<void>;
   /** Deletes the anonymous account. */
   account: () => Promise<void>;
 }
@@ -40,7 +42,8 @@ type Attempt<T> = { ok: true; value: T } | { ok: false };
  * replay with no owner record is the player's, so they go after the replays: all
  * of them when the pass finished, only the ones still naming a replay when the row
  * lookup failed or a replay was left for review, none when a replay failed. The
- * account goes last and only when nothing was left, so the player can retry.
+ * marker starts to expire, and then the account goes, only when nothing was left: an
+ * unfinished deletion keeps blocking new writes, and the player can retry it.
  */
 export async function runErasure(plan: ErasurePlan): Promise<string[]> {
   const errors: string[] = [];
@@ -69,6 +72,7 @@ export async function runErasure(plan: ErasurePlan): Promise<string[]> {
     errors.push('boardScores: kept until every replay is deleted; retry');
   }
   for (const s of plan.last) await attempt(s.name, s.run);
+  if (errors.length === 0) await attempt('deletionMarkerExpiry', plan.finished);
   if (errors.length === 0) await attempt('authAccount', plan.account);
   return errors;
 }

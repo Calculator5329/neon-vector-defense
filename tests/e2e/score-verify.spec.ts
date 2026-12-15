@@ -405,7 +405,7 @@ async function pressOnWhilePosting(page: Page, seen: Seen) {
   expect.soft(restarted?.previousRunId).toBeUndefined();
 }
 
-test('a challenge win can post, and its freeplay stays on this device', async ({ page }) => {
+test('a challenge win can post, and its freeplay cannot', async ({ page }) => {
   test.skip(process.env.PLAYWRIGHT_PREVIEW === '1', 'drives the run through the dev-only window.game');
   test.skip(process.env.VITE_PORTAL === 'crazygames' || process.env.VITE_PORTAL === 'poki', 'hosted build only');
   test.skip(test.info().project.name.includes('mobile'), 'one desktop journey, with phone-width shots');
@@ -461,13 +461,13 @@ test('a challenge win can post, and its freeplay stays on this device', async ({
   // The Daily's freeplay: no bank, one plain line instead.
   await page.evaluate(() => { (window as unknown as { game: any }).game.freeplayState.lastCheckpointWave = 0; });
   await expect.soft(page.getByTestId('game.freeplay.bank'), 'no bank for a challenge run\'s freeplay').toHaveCount(0);
-  await expect(page.getByTestId('game.freeplay.stays-local')).toHaveText('This freeplay run stays on this device. Only the challenge win can be posted.');
+  await expect(page.getByTestId('game.freeplay.stays-local')).toHaveText('This freeplay run cannot be posted. Only the challenge win can.');
   await shoot('challenge-freeplay-panel');
 
   // Overrun: the debrief shows the score, held to the 100x the boards count, and offers no post.
   await page.evaluate(() => { (window as unknown as { game: any }).game.freeplayState.scoreMult = 150; });
   await loseRun(page);
-  await expect(page.getByTestId('game.debrief.freeplay-local')).toContainText('This freeplay run stays on this device.');
+  await expect(page.getByTestId('game.debrief.freeplay-local')).toContainText('This freeplay run cannot be posted.');
   await expect.soft(submit, 'no SUBMIT for a challenge run\'s freeplay').toHaveCount(0);
   await expect.soft(page.getByTestId('game.debrief.freeplay-score')).toContainText('100.00x');
   const end = await page.evaluate(() => {

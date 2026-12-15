@@ -16,8 +16,8 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // deleteMyData leaves deletedPlayers/{uid} while it erases a player; until the
-    // marker expires that uid creates nothing that stores its uid: no replay, owner
+    // deleteMyData leaves deletedPlayers/{uid} while it erases a player, and for two
+    // hours after it has finished; until the marker expires that uid creates nothing that stores its uid: no replay, owner
     // record or pointer, replay stream, analytics, checkpoint or telemetry (the
     // server callables apply the same window). A TTL policy on expiresAt removes the
     // doc afterwards. It reads one document, so a whole upload batch counts it once.

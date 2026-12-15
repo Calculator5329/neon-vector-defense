@@ -7,9 +7,11 @@
 // load (a fresh import of the module under test): a sign-in saves the new user as
 // `restoredUser`, a sign-out or account delete clears it, and `authStarted` turns true
 // once the SDK is used (the real one creates its store then). `onRestore` runs while a
-// restore is under way. Firestore keeps the docs a batch tried to write in `localDocs`,
+// restore is under way, and `restoreError` makes it fail. Like the SDK, an anonymous
+// sign-in with a session already there returns that session and makes no account. Firestore keeps the docs a batch tried to write in `localDocs`,
 // as its local cache does with a write still queued: `getDoc` reads that cache first,
-// `getDocFromServer` asks only the server (`getDoc` answers for it).
+// `getDocFromServer` asks the server (`getDoc` answers for it), with a queued write laid
+// over an empty answer and marked `hasPendingWrites`.
 const fake = globalThis.__firebaseFake ??= {
   writes: [],
   calls: [],
@@ -17,6 +19,7 @@ const fake = globalThis.__firebaseFake ??= {
   restoredUser: null,
   authStarted: false,
   deletedUsers: [],
+  restoreError: null,
   onRestore: () => undefined,
   signIn: async () => ({ user: { uid: 'fakeuid0001' } }),
   localDocs: new Map(),
@@ -47,19 +50,22 @@ export function getAuth() {
   fake.authStarted = true;
   return {};
 }
-export function onAuthStateChanged(_auth, next) {
+export function onAuthStateChanged(_auth, next, fail) {
   fake.authStarted = true;
   queueMicrotask(() => {
     fake.onRestore();
-    next(fake.restoredUser);
+    if (fake.restoreError) fail(fake.restoreError);
+    else next(fake.restoredUser);
   });
   return () => {};
 }
 export async function signInAnonymously() {
   const { user } = await fake.signIn();
+  if (fake.restoredUser) return { user: fake.restoredUser, isNew: false };
   fake.restoredUser = sessionUser(user.uid);
-  return { user: fake.restoredUser };
+  return { user: fake.restoredUser, isNew: true };
 }
+export function getAdditionalUserInfo(credential) { return { isNewUser: credential.isNew }; }
 export async function signOut() {
   fake.restoredUser = null;
   fake.writes.push({ op: 'signOut' });
@@ -84,14 +90,16 @@ export function writeBatch() {
 }
 export async function setDoc(ref, data) { fake.writes.push({ op: 'set', path: ref.path, data }); }
 export async function addDoc(ref, data) { fake.writes.push({ op: 'add', path: ref.path, data }); }
-function snapshot(data) {
-  return { exists: () => data != null, data: () => data };
+function snapshot(data, hasPendingWrites = false) {
+  return { exists: () => data != null, data: () => data, metadata: { hasPendingWrites } };
 }
 export async function getDoc(ref) {
   return snapshot(fake.localDocs.get(ref.path) ?? await fake.getDoc(ref.path));
 }
 export async function getDocFromServer(ref) {
-  return snapshot(await fake.getDoc(ref.path));
+  const onServer = await fake.getDoc(ref.path);
+  // The SDK lays a still-queued write over the server's answer and says so.
+  return onServer == null && fake.localDocs.has(ref.path) ? snapshot(fake.localDocs.get(ref.path), true) : snapshot(onServer);
 }
 
 // functions

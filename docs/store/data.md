@@ -66,9 +66,12 @@ address and ordinary browser request headers with each request.
 * **Verification verdict** on the leaderboard row; a failure reason in an
   admin-only collection when a replay does not verify.
 * **Deletion marker** `deletedPlayers/{playerId}`, admin-only: the deletion
-  time and an expiry two hours later. While it lasts, no score or replay from
+  time and an expiry two hours after the deletion has finished. While it lasts, no score or replay from
   that player ID is accepted. Removed after it expires if the Firestore TTL
   policy is enabled (see `docs/runbooks/firebase-operations.md`).
+* **Champion Gauntlet and pinned replay**: each public record keeps the
+  winner's game-generated callsign and run ID, no player ID, until the next
+  crown or pin.
 * **Rate-limit counter** keyed by player ID, admin-only, set to expire after
   24 hours if the Firestore TTL policy is enabled (see `docs/tech_spec.md`).
 * **Map theme grants** `entitlements/{playerId}`, readable only by that player:

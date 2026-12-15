@@ -2002,7 +2002,7 @@ function sendRunAnalytics(game: Game, callsign: string): void {
 }
 
 const SCORE_STAYS_LOCAL = 'Your score stays on this device.';
-const FREEPLAY_STAYS_LOCAL = 'This freeplay run stays on this device. Only the challenge win can be posted.';
+const FREEPLAY_STAYS_LOCAL = 'This freeplay run cannot be posted. Only the challenge win can.';
 
 /** A Daily, Weekly or Champion Gauntlet run continued into freeplay. The boards rank only
  *  the challenge itself (functions/src/scoreRules.ts), so its freeplay offers no bank or post. */
@@ -2138,7 +2138,7 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds, beforePost }: { 
   if (challengeFreeplay(game)) {
     return (
       <div className="submit-score demo-score-disabled" data-testid="game.debrief.freeplay-local">
-        <div className="debrief-section-title">FREEPLAY · THIS DEVICE</div>
+        <div className="debrief-section-title">FREEPLAY · NOT POSTED</div>
         {preview}
         <p className="submit-hint">{FREEPLAY_STAYS_LOCAL}</p>
       </div>

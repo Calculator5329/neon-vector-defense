@@ -3,7 +3,7 @@ import { IS_PORTAL_BUILD } from './game/portal';
 import { useEffect, useState, type ReactNode } from 'react';
 import { consentState, setSell, gpcActive, onConsentChange, resetConsent } from './game/consent';
 import { sfx } from './game/sound';
-import { cachedServerUid, forgetServerSession, savedServerUid } from './game/anonAuth';
+import { cachedServerUid, forgetServerSession, savedServerUid, serverUidToDelete } from './game/anonAuth';
 import { deleteMyServerData } from './game/leaderboard';
 
 /** /privacy route check, mirroring the admin pathname fork. */
@@ -187,7 +187,15 @@ export default function PrivacyView() {
   // the only sign-in that can remove them. A retry after a failure skips the confirm.
   const doDelete = async () => {
     // A session saved on this device counts even when its uid was never cached.
-    const signedIn = (cachedServerUid() ?? await savedServerUid()) !== null;
+    let signedIn: boolean;
+    try {
+      signedIn = (await serverUidToDelete()) !== null;
+    } catch (error) {
+      console.warn('Saved session check failed', error);
+      setServerFailed(true);
+      setNotice('This browser could not check whether you have records on our servers, so nothing was erased. Try again, or erase this browser only.');
+      return;
+    }
     if (!serverFailed && !confirm(signedIn
       ? `Delete your records on ${IS_PORTAL_BUILD ? "the game's" : 'our'} servers (posted scores, their replays${IS_PORTAL_BUILD ? '' : ', telemetry, run analytics and feedback'}) and everything this game stored in this browser (progress, settings, callsign, privacy choices)? This cannot be undone.`
       : 'Delete all the data this game stored on this device (progress, settings, callsign, privacy choices)? This cannot be undone.')) return;

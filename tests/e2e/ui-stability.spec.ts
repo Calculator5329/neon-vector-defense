@@ -331,7 +331,11 @@ test.describe('UI stability guardrails', () => {
       game.freeplay = true;
     });
     await expect(page.locator('.freeplay-build-panel')).toBeVisible();
-    for (const [width, height] of [[390, 844], [907, 510], [981, 700], [1216, 684], [1440, 900], [1600, 900], [1920, 1080]]) {
+    const sizes = [[390, 844], [907, 510], [981, 700], [1216, 684], [1440, 900], [1600, 900], [1920, 1080]];
+    type Box = { x: number; y: number; width: number; height: number };
+    const overlaps = (a: Box, b: Box) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
       await settleLayout(page, 100);
       const rects = await captureRects(page, {
@@ -342,11 +346,26 @@ test.describe('UI stability guardrails', () => {
       const { launch, abilities, freeplay } = rects;
       const at = `${width}x${height}`;
       if (!launch || !abilities || !freeplay) throw new Error(`a board control is missing at ${at}`);
-      const overlaps = (a: typeof launch, b: typeof launch) =>
-        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
       expect.soft(overlaps(launch, abilities), `LAUNCH WAVE covers an ability at ${at}`).toBe(false);
       expect.soft(overlaps(launch, freeplay), `the freeplay panel covers LAUNCH WAVE at ${at}`).toBe(false);
       expect.soft(abilities.x + abilities.width, `the last ability runs off screen at ${at}`).toBeLessThanOrEqual(width);
+    }
+
+    // Closed, the panel leaves a button that covers neither, on a phone held sideways too.
+    // Dispatched, because the jump to wave 49 also opened an unlock card over the board.
+    await page.getByTestId('game.freeplay.hide').dispatchEvent('click');
+    for (const [width, height] of [...sizes, [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await settleLayout(page, 100);
+      const { launch, abilities, reopen } = await captureRects(page, {
+        launch: '[data-testid="game.hud.launch-wave"]',
+        abilities: '.ability-bar',
+        reopen: '[data-testid="game.freeplay.reopen"]',
+      });
+      const at = `${width}x${height}`;
+      if (!launch || !abilities || !reopen) throw new Error(`a board control is missing at ${at}`);
+      expect.soft(overlaps(reopen, launch), `the FREEPLAY button covers LAUNCH WAVE at ${at}`).toBe(false);
+      expect.soft(overlaps(reopen, abilities), `the FREEPLAY button covers an ability at ${at}`).toBe(false);
     }
   });
 });

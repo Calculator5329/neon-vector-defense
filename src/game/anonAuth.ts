@@ -44,16 +44,16 @@ export function cachedServerUid(): string | null {
   return knownUid;
 }
 
-/** The user the auth SDK restores from this device, or null. */
+/** The user the auth SDK restores from this device, or null. Rejects when it cannot tell. */
 async function restoreUser(): Promise<User | null> {
   const { getAuth, onAuthStateChanged } = await import('firebase/auth');
-  return new Promise<User | null>((resolve) => {
+  return new Promise<User | null>((resolve, reject) => {
     const unsub = onAuthStateChanged(getAuth(app), (user) => {
       unsub();
       resolve(user);
-    }, () => {
+    }, (error) => {
       unsub();
-      resolve(null);
+      reject(error);
     });
   });
 }
@@ -73,22 +73,32 @@ export async function restoredServerUid(): Promise<string | null> {
 }
 
 /** Whether this device holds the auth SDK's saved sign-in store, checked without
- *  loading the SDK (loading it creates that store). Browsers that cannot list their
- *  databases fall back to the cached uid. */
-async function hasSavedAuthData(): Promise<boolean> {
+ *  loading the SDK (loading it creates that store). Null when the browser cannot list
+ *  its databases. */
+async function hasSavedAuthData(): Promise<boolean | null> {
   try {
     const dbs = typeof indexedDB !== 'undefined' && indexedDB.databases ? await indexedDB.databases() : null;
-    return dbs ? dbs.some((db) => db.name === 'firebaseLocalStorageDb') : readCachedUid() !== null;
+    return dbs ? dbs.some((db) => db.name === 'firebaseLocalStorageDb') : null;
   } catch {
-    return readCachedUid() !== null;
+    return null;
   }
 }
 
-/** The uid of the session saved on this device, or null: the privacy screen's delete,
- *  when no uid is cached. Never signs in, and loads the auth SDK only when saved
- *  sign-in data exists. */
+/** The uid of the session saved on this device, or null, for showing the player ID when
+ *  none is cached. Never signs in, and loads the auth SDK only when saved sign-in data
+ *  is known to exist. */
 export async function savedServerUid(): Promise<string | null> {
   return (await hasSavedAuthData()) ? restoredServerUid() : null;
+}
+
+/** The player the privacy screen's delete acts for, or null when this device never
+ *  signed in. Unlike savedServerUid it asks the auth SDK when the browser cannot say
+ *  whether a session is saved, and rejects when the SDK cannot tell either, so records
+ *  on the server are never passed over in silence. */
+export async function serverUidToDelete(): Promise<string | null> {
+  const cached = cachedServerUid();
+  if (cached) return cached;
+  return (await hasSavedAuthData()) === false ? null : (await restoreUser())?.uid ?? null;
 }
 
 /** Give up on this sign-in: return null and let the next write try again. */
@@ -105,13 +115,14 @@ function dropSignIn(): null {
  * Returns null (and allows a later retry) when auth is unavailable, or when the age
  * answer, which another tab can change during the sign-in, no longer allows posting.
  * The answer is checked after every wait; an account made while it changed is
- * deleted again, so nothing of it stays on the device.
+ * deleted again, so nothing of it stays on the device. A session that was already
+ * there is never deleted: the privacy screen needs it to erase its records.
  */
 export function ensureServerUid(): Promise<string | null> {
   if (!signInPromise) {
     signInPromise = (async () => {
       try {
-        const { getAuth, signInAnonymously, signOut } = await import('firebase/auth');
+        const { getAdditionalUserInfo, getAuth, signInAnonymously, signOut } = await import('firebase/auth');
         const auth = getAuth(app);
         let user = await restoreUser();
         if (!canSubmitScore()) return dropSignIn();
@@ -133,8 +144,11 @@ export function ensureServerUid(): Promise<string | null> {
         }
         if (!canSubmitScore()) return dropSignIn();
         if (!user) {
-          const created = (await signInAnonymously(auth)).user;
+          // Returns the session already on this device when the SDK still holds one.
+          const credential = await signInAnonymously(auth);
+          const created = credential.user;
           if (!canSubmitScore()) {
+            if (getAdditionalUserInfo(credential)?.isNewUser !== true) return dropSignIn();
             try {
               await created.delete();
             } catch (error) {
@@ -161,11 +175,11 @@ export function ensureServerUid(): Promise<string | null> {
  * Forget the anonymous session persisted on this device (the privacy screen's
  * delete). The privacy screen first erases the server records with
  * deleteMyServerData; on its own this leaves the account and its records. The auth
- * SDK is loaded only when its IndexedDB store exists, so a player who never
- * signed in gets no new storage from the delete itself.
+ * SDK is not loaded when its IndexedDB store is known to be missing, so a player who
+ * never signed in gets no new storage from the delete itself.
  */
 export async function forgetServerSession(): Promise<void> {
-  const hasSession = await hasSavedAuthData();
+  const hasSession = (await hasSavedAuthData()) !== false;
   knownUid = null;
   signInPromise = null;
   try { localStorage.removeItem(CACHED_UID_KEY); } catch { /* storage blocked */ }

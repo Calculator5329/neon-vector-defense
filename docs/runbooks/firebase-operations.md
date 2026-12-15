@@ -314,8 +314,11 @@ reloaded, and reloading is the advice for all of them:
    old rules refuse the owner record the new client writes in its upload
    batch, which fails every upload.
 4. If the Functions must be rolled back anyway, roll `deleteMyData` back first
-   and by itself, wait 10 minutes, then the others: the old score callables do
-   not know the deletion marker or `deletionPending`. Take no player deletion
+   and by itself, wait 10 minutes, then the others, and only once every
+   deletion has finished and its marker has run out: no `deletedPlayers` doc
+   may have an `expiresAt` still to come (run `deleteMyData` again for a player
+   whose marker says 9999). The old score callables do
+   not know the marker or `deletionPending`. Take no player deletion
    until these Functions are back (the old `deleteMyData` does not know the
    owner records), re-verify nothing meanwhile, and never remove `runOwners` docs by hand: they are the record
    of who uploaded each replay.

@@ -2087,9 +2087,9 @@ function RunInspector({ runId, analyticsHint, onClose }: { runId: string; analyt
         </div>
         <div className="adm-two">
           <div className="adm-card">
-            <div className="adm-card-head"><h3>Board rows</h3><span className="adm-hint">matching runId in score collections</span></div>
+            <div className="adm-card-head"><h3>Board rows</h3><span className="adm-hint">campaign, freeplay and daily boards only; VERIFY lists every row</span></div>
             {boards === null ? <div className="adm-empty">Checking boards...</div>
-              : boards.length === 0 ? <div className="adm-empty">No leaderboard row found for this run.</div>
+              : boards.length === 0 ? <div className="adm-empty">No campaign, freeplay or daily row found for this run.</div>
                 : (
                   <table className="adm-table">
                     <thead><tr><th>board</th><th>kind</th><th>verify</th><th>name</th><th>wave</th><th>kills</th><th>cash</th></tr></thead>

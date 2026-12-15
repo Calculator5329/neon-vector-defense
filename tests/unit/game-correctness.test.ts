@@ -515,6 +515,25 @@ describe('freeplay correctness guards', () => {
     assert.deepEqual(game.freeplayState.nextMutators, []);
   });
 
+  test('an offered relic can only be taken between freeplay waves', () => {
+    const game = makeGame();
+    game.phase = 'victory';
+    game.wave = game.diff.waves;
+    game.enterFreeplay('standard');
+    const [offered] = game.freeplayState.nextRelicOffer;
+    assert.ok(offered, 'entering freeplay offers a relic');
+    const shown = game.freeplayMeta().scoreMult;
+
+    for (const phase of ['wave', 'gameover'] as const) {
+      game.phase = phase;
+      assert.equal(game.chooseRelic(offered.id), null, `no relic during ${phase}`);
+      assert.equal(game.freeplayMeta().scoreMult, shown, 'the score multiplier stays');
+    }
+    game.phase = 'build';
+    assert.equal(game.chooseRelic(offered.id)?.id, offered.id);
+    assert.ok(game.freeplayMeta().scoreMult > shown);
+  });
+
   test('checkpoint banking only succeeds once per new freeplay build wave', () => {
     const game = makeGame();
     game.phase = 'victory';

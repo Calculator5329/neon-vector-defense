@@ -45,3 +45,17 @@ test('a failed upload keeps that leg and the rest queued for the retry', async (
   assert.equal(await chain.post(), true);
   assert.equal(chain.queue.length, 0);
 });
+
+test('an upload that throws counts as failed, and the retry still sends the leg', async () => {
+  let fail = true;
+  const chain = new LegReplayChain(async () => {
+    if (fail) throw new Error('the SDK did not load');
+    return { ok: true };
+  });
+  chain.queue.push(leg('leg-1'));
+  assert.equal(await chain.post(), false);
+  assert.equal(chain.queue.length, 1);
+  fail = false;
+  assert.equal(await chain.post(), true);
+  assert.equal(chain.queue.length, 0);
+});
