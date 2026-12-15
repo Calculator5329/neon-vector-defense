@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { outcomeNotice, scoreOutcome } from '../../src/game/scoreOutcome';
+
+// The score callables answer accepted, held (stored, not ranked) or rejected; the
+// client adds "unreachable" for a call that never got an answer. Only an unreachable
+// server or a rate limit offers RETRY, since re-sending a held or rejected run
+// gets the same answer.
+
+test('a server answer maps to accepted, held or rejected', () => {
+  assert.deepEqual(scoreOutcome({ accepted: true, claimed: { cash: 1, kills: 1, wave: 1 } }), { kind: 'accepted' });
+  assert.deepEqual(scoreOutcome({ accepted: false, reason: 'replay-unverifiable', held: true, detail: 'outdated-client' }), { kind: 'held', detail: 'outdated-client' });
+  assert.deepEqual(scoreOutcome({ accepted: false, reason: 'replay-divergent', held: true }), { kind: 'held' });
+  assert.deepEqual(scoreOutcome({ accepted: false, reason: 'rate-limited' }), { kind: 'rejected', reason: 'rate-limited' });
+  assert.deepEqual(scoreOutcome({ accepted: false, reason: 'leg-2-unverifiable', detail: 'outdated-client' }), { kind: 'rejected', reason: 'leg-2-unverifiable', detail: 'outdated-client' });
+  assert.deepEqual(scoreOutcome({ accepted: false, held: true, detail: 'not-a-detail' }), { kind: 'held' });
+  assert.deepEqual(scoreOutcome(null), { kind: 'unreachable' });
+  assert.deepEqual(scoreOutcome({ accepted: false }), { kind: 'unreachable' });
+});
+
+test('held and rejected runs explain themselves and offer no retry', () => {
+  assert.equal(outcomeNotice({ kind: 'accepted' }), null);
+  assert.deepEqual(outcomeNotice({ kind: 'held', detail: 'outdated-client' }), { text: 'Recorded on an older version. Reload to post your next run.', retry: false });
+  assert.deepEqual(outcomeNotice({ kind: 'held', detail: 'verify-timeout' }), { text: 'Too long to verify, held for review.', retry: false });
+  assert.deepEqual(outcomeNotice({ kind: 'held', detail: 'replay-incomplete' }), { text: 'Could not verify this run.', retry: false });
+  assert.deepEqual(outcomeNotice({ kind: 'held' }), { text: 'Could not verify this run.', retry: false });
+  assert.deepEqual(outcomeNotice({ kind: 'rejected', reason: 'leg-1-unverifiable', detail: 'outdated-client' }), { text: 'Recorded on an older version. Reload to post your next run.', retry: false });
+  assert.deepEqual(outcomeNotice({ kind: 'rejected', reason: 'bank-mismatch' }), { text: 'Could not verify this run.', retry: false });
+});
+
+test('only an unreachable server or a rate limit offers retry', () => {
+  assert.equal(outcomeNotice({ kind: 'unreachable' })?.retry, true);
+  assert.equal(outcomeNotice({ kind: 'rejected', reason: 'rate-limited' })?.retry, true);
+});

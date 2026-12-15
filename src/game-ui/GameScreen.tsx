@@ -1229,9 +1229,10 @@ export function GameScreen({ map, diff, dailySeed, weeklySeed, gauntlet, gauntle
       daily: meta.daily || undefined,
       checkpoint: true,
     };
-    const ok = meta.daily
+    const outcome = meta.daily
       ? await submitDailyScore(meta.daily, scoreEntry)
       : await submitScore(boardId(map.id, diff.id, true), scoreEntry);
+    const ok = outcome.kind === 'accepted';
     game.recorder.recordScoreSubmitResult(ok);
     sendRunAnalytics(game, n);
     if (ok) {
@@ -1976,7 +1977,7 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; 
       gauntlet: gauntletWeek || gauntletProtocolWeek || undefined,
       checkpoint: false,
     };
-    const ok = gauntletProtocolWeek
+    const outcome = gauntletProtocolWeek
       ? await submitGauntletProtocolScore(gauntletProtocolWeek, scoreEntry, gauntletProtocolRunIds ?? [game.runId])
       : gauntletWeek
       ? await submitGauntletScore(gauntletWeek, scoreEntry)
@@ -1985,6 +1986,7 @@ function SubmitScore({ game, map, diff, gauntletProtocolRunIds }: { game: Game; 
         : dailyId
       ? await submitDailyScore(dailyId, scoreEntry)
       : await submitScore(board, scoreEntry);
+    const ok = outcome.kind === 'accepted';
     game.recorder.recordScoreSubmitResult(ok);
     sendRunAnalytics(game, n);
     if (ok) {
