@@ -6,6 +6,7 @@
 // firestore.rules.
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { needsAgeGate, onConsentChange } from './consent';
 import { IS_PORTAL_BUILD } from './portal';
 
 const firebaseConfig = {
@@ -21,14 +22,26 @@ const appCheckSiteKey = viteEnv?.VITE_FIREBASE_APPCHECK_SITE_KEY;
 const appCheckDebugToken = viteEnv?.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN;
 
 // App Check loads Google reCAPTCHA Enterprise, a third-party script the portals do
-// not allow; portal builds leave it out.
-if (appCheckSiteKey && !IS_PORTAL_BUILD) {
+// not allow; portal builds leave it out. The hosted build starts it only once the
+// age gate is answered, before any Firestore read can run.
+function startAppCheck(siteKey: string): void {
   if (viteEnv?.DEV && appCheckDebugToken) {
     (globalThis as typeof globalThis & { FIREBASE_APPCHECK_DEBUG_TOKEN?: string }).FIREBASE_APPCHECK_DEBUG_TOKEN = appCheckDebugToken;
   }
   initializeAppCheck(app, {
-    provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+    provider: new ReCaptchaEnterpriseProvider(siteKey),
     isTokenAutoRefreshEnabled: true,
   });
+}
+if (appCheckSiteKey && !IS_PORTAL_BUILD) {
+  if (!needsAgeGate()) {
+    startAppCheck(appCheckSiteKey);
+  } else {
+    const stop = onConsentChange(() => {
+      if (needsAgeGate()) return;
+      stop();
+      startAppCheck(appCheckSiteKey);
+    });
+  }
 }
 
