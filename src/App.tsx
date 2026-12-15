@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import './App.css';
 import { ALL_MAPS, MAPS, DIFFICULTIES } from './game/maps';
 import { progress } from './game/storage';
-import { needsAgeGate } from './game/consent';
+import { canSubmitScore, needsAgeGate } from './game/consent';
 import { buildAIHelpContext } from './game/aiContext';
 import { appMetrics } from './game/metrics';
 import { dailyChallenge, dailyChallengeSignature, loadRemoteDailyOverride } from './game/dailyChallenge';
@@ -250,7 +250,8 @@ function Main() {
             gauntletProtocol={runMode === 'gauntletProtocol' ? gauntletProtocolRoute : null}
             onExit={exitGame}
           />}
-      {SUPPORT_WIDGETS_ENABLED && AI_HELP_ENABLED && screen === 'menu' && (
+      {/* AI help sends what the player types to a third party: 13+ only, like feedback */}
+      {SUPPORT_WIDGETS_ENABLED && AI_HELP_ENABLED && canSubmitScore() && screen === 'menu' && (
         <AIHelpWidget getContext={() => buildAIHelpContext({ screen: 'menu', map, diff })} />
       )}
       {SUPPORT_WIDGETS_ENABLED && screen === 'menu' && <FeedbackWidget ctx="menu" />}
