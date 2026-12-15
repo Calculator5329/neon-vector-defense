@@ -297,6 +297,11 @@ site, majors only; the full report lists 14 more minor items:
 - [x] <!-- workspace:id=work:6d24e874-5842-5f0d-84e6-e1030ec7184d --> Portal bug-hunt fixes, part 2: a stuck or failing ad hands control back within 5 seconds, a break that ends in portrait stays paused behind the rotate notice, the offline leaderboard shows its error state, and audio toggles wait out a break
   *(done 2026-12-14, lane/portal-bugfix-2, one chained journey per portal in `tests/e2e/portal-embed.spec.ts`. Measured with mock SDKs in a framed build; not checked in the portals' own preview tools.)*
 - [ ] <!-- workspace:id=work:68cf85c5-f794-5eba-9f73-bbf504fbe375 --> [ETHAN] Portal SDK init and loading events before the age gate: today the portal sees no SDK init or loading events until the gate is answered, because `portal-privacy.spec.ts` asserts that no request, the portal's own SDK script included, leaves the browser before the gate. Moving them to boot needs that contract to allow the SDK host.
+- [x] <!-- workspace:id=work:3bfe23cf-a733-5ee9-a965-d5f9144faa0c --> Portal server pass: Daily Challenge and sector 13-16 replays fit the rules budget, only verified scores rank, players can erase their own server data
+  *(done 2026-12-15, lane/portal-server, source only: deploy order in
+  [firebase-operations.md](runbooks/firebase-operations.md) "Portal server fixes")*
+- [ ] <!-- workspace:id=work:8cb60ed8-1dad-5194-ac4f-24c0a6b588a7 --> [ETHAN] Deploy the portal server pass (rules, then Functions), then run the admin `verifyRun` over board rows published before it
+- [ ] <!-- workspace:id=work:7c7eeddc-6dbd-58eb-83ee-998cacbcb7fd --> Privacy screen Delete calls the self-service `deleteMyData` before it forgets the session (client lane, `src/PrivacyView.tsx`)
 - [ ] <!-- workspace:id=work:8b1ea672-f61f-57b9-975e-4d1fc5a2a490 --> [ETHAN] Portal account setup, store copy, thumbnails, screenshots, and external-request approvals
   *(2026-12-14: Ethan unparked Lantern 7 for CrazyGames first and Poki second
   in the Games and money ruling, planning/decisions/RULINGS.md, 2026-12-14.

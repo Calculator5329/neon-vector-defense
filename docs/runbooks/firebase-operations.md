@@ -27,8 +27,13 @@ The intended rules model is:
 - Telemetry is append-only for anonymously authenticated visitors with
   admin-only reads.
 - Updates/deletes are denied for normal clients.
-- Privacy deletion of server records is operator-run through an admin-only
-  callable, because anonymous uid values appear in public leaderboard rows.
+- Privacy deletion goes through `deleteMyData`. The operator names any uid. A
+  signed-in player sends no uid and erases their own: the server uses the
+  verified auth uid, never a payload uid, because uids appear in public
+  leaderboard rows. Each player can call it at most 8 times a minute. It
+  removes every uid-keyed doc (replay streams, board rows and global-top
+  entries included) and then the anonymous Auth account. A Google-linked
+  account is never deleted.
 - The unlinked owner console uses Firebase Auth with Google sign-in plus the
   same admin email allowlist in `firestore.rules` and
   `src/game/firebaseClient.ts`. Keep both allowlists synchronized.
@@ -177,6 +182,15 @@ Configured Firebase project: `neon-vector-defense-7`
    published before this deploy keep ranking until they are re-verified: run
    the admin `verifyRun` on suspect rows. A divergent or unverifiable verdict
    pulls them from every board and the global top.
+   The same deploy makes `deleteMyData` self-service for signed-in players and
+   has it delete the anonymous Auth account. That needs the Functions runtime
+   service account to hold Firebase Authentication Admin (the default compute
+   account's Editor role includes it). Without that role, the data phases
+   still complete, and the call reports the error under `authAccount`.
+   No client calls the self-service path yet.
+
+There is no index change: `firestore.indexes.json` is untouched. The
+collection-group `runId` and `uid` lookups on `scores` were already in use.
 
 Undo either step by redeploying the previous commit's file with the same
 command.
