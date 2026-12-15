@@ -2,6 +2,29 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: a forged score no longer reaches any leaderboard
+
+A signed-in anonymous player could write a real replay with an inflated
+`summary.cashEarned`, claim a score under that ceiling, and land on the map
+board and `aggregates/globalTop`. `checkReplay` took the score from the
+client-written summary. The re-simulation then ran unawaited after the
+response, where Functions may stop it, and only annotated the row. Nothing
+took a divergent run off any board. Reproduced in the emulator: a 5,000,000
+claim on an honest Orbital replay with a forged summary came back
+`accepted: true`.
+
+The score callables now re-simulate before answering. Only a `verified` run
+gets `cash`, `kills` and `wave` on its board row and a place in the global top.
+Any other verdict writes the row with those fields moved into `held`, which
+takes it out of every board query since they all order by one of them. The
+claim comes back `accepted: false` with `replay-divergent` or
+`replay-unverifiable`. An admin `verifyRun` applies the same gate to existing
+rows: divergent or unverifiable pulls the run from its boards and the global
+top, and verified restores a held row. A re-simulation costs about 77 to
+229 ms of CPU per submit (`docs/store/cost.md`). Unverifiable runs stay hidden
+too, because a forger can choose that verdict (bad action data with a valid
+hash, a stale balance version).
+
 ## 2026-12-15: Daily Challenge and sector 13-16 replays pass the rules again
 
 Every Daily Challenge replay upload was denied by `firestore.rules`, so no

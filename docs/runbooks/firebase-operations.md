@@ -19,8 +19,9 @@ The intended rules model is:
   first-paint bundle.
 - Leaderboards are public read; writes go through the `submitScore` and
   `submitDailyScore` Cloud Functions (direct client writes are blocked). The
-  functions require a matching public replay token, canonicalize values from the
-  replay summary, and stamp accepted entries with server time.
+  functions require a matching public replay token, re-simulate the replay, and
+  rank a row only when the re-simulation verifies it (other rows keep their
+  values in `held`). Accepted entries carry server time.
 - Feedback is append-only for anonymously authenticated visitors, and
   readable/repliable only by allowlisted Google admin accounts.
 - Telemetry is append-only for anonymously authenticated visitors with
@@ -169,8 +170,13 @@ Configured Firebase project: `neon-vector-defense-7`
    Safe alone: the current Functions read nothing the new rules stop
    accepting.
 2. **Functions** (`firebase deploy --only functions`). The score callables
-   accept the four new maps. Deployed without the rules, those runs still
-   fail at upload.
+   accept the four new maps, and they re-simulate every submission before
+   answering: only verified scores rank on boards or in
+   `aggregates/globalTop`. Deployed without the rules, sector 13-16 and Daily
+   runs still fail at upload, and everything else works. Rows already
+   published before this deploy keep ranking until they are re-verified: run
+   the admin `verifyRun` on suspect rows. A divergent or unverifiable verdict
+   pulls them from every board and the global top.
 
 Undo either step by redeploying the previous commit's file with the same
 command.

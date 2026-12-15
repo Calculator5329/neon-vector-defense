@@ -5,16 +5,18 @@
  *   the ONLY writers to boards/* and ritual board collections.
  *   Clients no longer write board entries directly (firestore.rules: create:if false).
  *   We require a matching runs/{runId} replay to exist and sanity-bound the claimed
- *   score against the run's recorded summary, then rate-limit per uid, then write.
+ *   score against the run's recorded summary, rate-limit per uid, then re-simulate
+ *   the replay before answering. Only a `verified` run ranks on a board or in
+ *   aggregates/globalTop; any other verdict is stored with its rank fields held
+ *   back (see writeScoreVerdict) and the claim is rejected.
  *
  * deleteMyData: cascade-delete all docs keyed by a given anonymous uid.
  *
  * Trust model: the player uid is the Firebase Anonymous Auth uid from the
  * callable auth context — payload uids are ignored. Rate limits key on that
  * verified identity, so an attacker can no longer mint a fresh bucket per
- * request. Casual cheating is stopped (a forged score with no real replay, or
- * one wildly inconsistent with its replay, is rejected). A hand-crafted fake
- * replay can still pass — accepted launch posture (pragmatic MVP).
+ * request. The client-written summary is never trusted on its own: a score is
+ * public only when the server's re-simulation of the replay reproduces it.
  */
 
 import { initializeApp } from 'firebase-admin/app';
@@ -364,30 +366,21 @@ async function processSubmit(claim: ClaimedScore, board: string, kind: ScoreBoar
         : `boards/${board}/scores`;
   const docId = `${claim.uid}_${claim.runId}${claim.checkpoint ? `_w${canonical.wave}` : ''}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 180);
   const rowRef = db.collection(collPath).doc(docId);
-  await rowRef.set(stored, { merge: false });
-  void verifyAcceptedRun(claim.runId, rowRef);
 
-  // Maintain the single-doc global-top aggregate (campaign + freeplay lists)
-  // so the client menu reads ONE doc instead of fanning out 40 board queries.
-  // Daily boards are their own surface and stay out of the global view.
-  // Best-effort: an aggregate failure must never reject an accepted score.
-  if (kind === 'standard') {
-    try {
-      await updateGlobalTop({
-        name: claim.name,
-        cash: canonical.cash,
-        kills: canonical.kills,
-        wave: canonical.wave,
-        freeplay: boardIsFreeplay(board),
-        ts: acceptedAt,
-        uid: claim.uid,
-        runId: claim.runId,
-        board,
-        ...(claim.checkpoint !== undefined ? { checkpoint: claim.checkpoint } : {}),
-      });
-    } catch (error) {
-      console.warn('globalTop aggregate update failed', error);
-    }
+  // The summary checkReplay read is client-written, so the re-simulation verdict,
+  // not the claim check, decides what the public sees. It is awaited: Functions
+  // stops background work once the response is sent.
+  const result = await reSimVerdict(claim.runId);
+  const verdictFields = { verify: result.verdict, verifyTs: FieldValue.serverTimestamp() };
+  await rowRef.set(
+    result.verdict === 'verified' ? { ...stored, ...verdictFields } : { ...heldRow(stored), ...verdictFields },
+    { merge: false },
+  );
+  // Settles every row of this run (an earlier checkpoint included) and the
+  // global-top aggregate, then records the reason for the operator.
+  await applyVerdict(claim.runId, result, await scoreRowsForRun(claim.runId), 'submit');
+  if (result.verdict !== 'verified') {
+    return { accepted: false, reason: `replay-${result.verdict}`, claimed };
   }
 
   return {
@@ -413,6 +406,45 @@ async function updateGlobalTop(entry: GlobalTopRow): Promise<void> {
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: false });
   });
+}
+
+/** Drop every global-top entry for a run (both lists), e.g. after it diverged. */
+async function removeFromGlobalTop(runId: string): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    const ref = db.doc(GLOBAL_TOP_PATH);
+    const snap = await tx.get(ref);
+    if (!snap.exists) return;
+    const data = snap.data() as { campaign?: GlobalTopRow[]; freeplay?: GlobalTopRow[] };
+    const campaign = (data.campaign ?? []).filter((row) => row.runId !== runId);
+    const freeplay = (data.freeplay ?? []).filter((row) => row.runId !== runId);
+    if (campaign.length === (data.campaign ?? []).length && freeplay.length === (data.freeplay ?? []).length) return;
+    tx.set(ref, { schemaVersion: 1, campaign, freeplay, updatedAt: FieldValue.serverTimestamp() }, { merge: false });
+  });
+}
+
+/** The score fields every public board ranks by. */
+const RANK_FIELDS = ['cash', 'kills', 'wave'] as const;
+
+/** A score row as stored when its run has not verified: rank fields held back. */
+function heldRow(row: Record<string, unknown>): Record<string, unknown> {
+  const { cash, kills, wave, ...rest } = row;
+  return { ...rest, held: { cash, kills, wave } };
+}
+
+function globalTopRowFrom(data: Record<string, unknown>, board: string): GlobalTopRow {
+  return {
+    name: String(data.name ?? '???').slice(0, 20),
+    cash: n(data.cash),
+    kills: n(data.kills),
+    wave: n(data.wave),
+    freeplay: boardIsFreeplay(board),
+    ts: n(data.ts),
+    uid: String(data.uid ?? ''),
+    runId: String(data.runId ?? ''),
+    board,
+    ...(typeof data.checkpoint === 'boolean' ? { checkpoint: data.checkpoint } : {}),
+    verify: 'verified',
+  };
 }
 
 type ScoreRowRef = DocumentReference<DocumentData>;
@@ -441,20 +473,58 @@ async function scoreRowsForRun(runId: string): Promise<ScoreRowRef[]> {
     .filter((ref) => /^(boards|dailyBoards|weeklyBoards|gauntletBoards|gauntletProtocolBoards)\/[^/]+\/scores\/[^/]+$/.test(ref.path));
 }
 
-async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verdict']): Promise<number> {
+/**
+ * Settle a verdict on a run's score rows: the publishing gate. Only a `verified`
+ * row carries rank fields (cash, kills, wave). Any other verdict moves them into a
+ * `held` map; every public board query orders by one of those fields, so a held
+ * row drops out of every ranking (it stays readable by path) while its verdict and
+ * values stay in place for the operator. A later `verified` verdict restores them.
+ * Returns the rows written and the standard-board rows now ranked.
+ */
+async function writeScoreVerdict(rows: ScoreRowRef[], verdict: ReSimResult['verdict']): Promise<{ written: number; ranked: GlobalTopRow[] }> {
   let written = 0;
+  const ranked: GlobalTopRow[] = [];
   for (let i = 0; i < rows.length; i += 450) {
-    const batch = db.batch();
     const slice = rows.slice(i, i + 450);
-    for (const row of slice) {
-      batch.update(row, {
-        verify: verdict,
-        verifyTs: FieldValue.serverTimestamp(),
-      });
+    const snaps = await db.getAll(...slice);
+    const batch = db.batch();
+    for (const snap of snaps) {
+      if (!snap.exists) continue;
+      const data = snap.data() as Record<string, unknown>;
+      const update: Record<string, unknown> = { verify: verdict, verifyTs: FieldValue.serverTimestamp() };
+      const held = data.held && typeof data.held === 'object' ? data.held as Record<string, unknown> : null;
+      let values: Record<string, unknown> = data;
+      if (verdict === 'verified' && held) {
+        values = { ...data, ...held };
+        for (const key of RANK_FIELDS) update[key] = held[key] ?? 0;
+        update.held = FieldValue.delete();
+      } else if (verdict !== 'verified' && RANK_FIELDS.some((key) => key in data)) {
+        update.held = Object.fromEntries(RANK_FIELDS.map((key) => [key, data[key] ?? 0]));
+        for (const key of RANK_FIELDS) update[key] = FieldValue.delete();
+      }
+      batch.update(snap.ref, update);
+      written += 1;
+      const board = /^boards\/([^/]+)\/scores\/[^/]+$/.exec(snap.ref.path)?.[1];
+      if (verdict === 'verified' && board) ranked.push(globalTopRowFrom(values, board));
     }
     await batch.commit();
-    written += slice.length;
   }
+  return { written, ranked };
+}
+
+/** Apply a verdict everywhere the server publishes a run: its score rows, the
+ *  global-top aggregate (verified rows in, anything else out) and the reason doc. */
+async function applyVerdict(runId: string, result: ReSimResult, rows: ScoreRowRef[], source: string): Promise<number> {
+  const { written, ranked } = await writeScoreVerdict(rows, result.verdict);
+  if (result.verdict === 'verified') {
+    // Best-effort, as before: an aggregate failure must not reject a verified score.
+    for (const row of ranked) {
+      await updateGlobalTop(row).catch((error) => console.warn('globalTop aggregate update failed', error));
+    }
+  } else {
+    await removeFromGlobalTop(runId);
+  }
+  await writeVerificationReason(runId, result, rows, source);
   return written;
 }
 
@@ -602,27 +672,28 @@ function authenticateSetupSnapshots(run: Record<string, unknown>, config: ReSimC
 }
 
 // Re-simulation wall-clock budget (ms). Kept under the smallest verifyRunCore caller
-// timeout (post-accept verification runs in a 60s callable) so a pathological run
+// timeout (the score callables verify inside their 60s default) so a pathological run
 // yields `unverifiable` on deadline rather than hanging to the Function timeout.
 const VERIFY_RESIM_WALL_CLOCK_MS = 30_000;
 
-async function verifyRunCore(runId: string, explicitRows?: ScoreRowRef[], source = 'callable'): Promise<VerifyRunResult> {
+/** Re-simulate runs/{runId} under the live config docs and return the verdict.
+ *  Snapshot authentication runs first, so a forged balance or challenge snapshot
+ *  is `unverifiable` before any simulation. */
+async function reSimVerdict(runId: string): Promise<ReSimResult> {
   const bundle = await readReSimBundle(runId);
-  let result: ReSimResult;
-  if (bundle.bundle) {
-    const config = await loadReSimConfig();
-    // Wall-clock cap on re-simulation so a dense marathon returns `unverifiable`
-    // instead of burning to the Function timeout and presenting as "stuck
-    // simulating." Held well under the smallest caller timeout (post-accept
-    // verification runs inside a 60s callable): a slow run is not a dishonest one.
-    result = authenticateSetupSnapshots(bundle.bundle.run, config)
-      ?? reSimulate(bundle.bundle, { wallClockMs: VERIFY_RESIM_WALL_CLOCK_MS });
-  } else {
-    result = { verdict: 'unverifiable', reason: bundle.reason ?? 'unverifiable' };
-  }
+  if (!bundle.bundle) return { verdict: 'unverifiable', reason: bundle.reason ?? 'unverifiable' };
+  const config = await loadReSimConfig();
+  // Wall-clock cap on re-simulation so a dense marathon returns `unverifiable`
+  // instead of burning to the Function timeout. Held well under the smallest
+  // caller timeout (the score callables run it inside their 60s default).
+  return authenticateSetupSnapshots(bundle.bundle.run, config)
+    ?? reSimulate(bundle.bundle, { wallClockMs: VERIFY_RESIM_WALL_CLOCK_MS });
+}
+
+async function verifyRunCore(runId: string, explicitRows?: ScoreRowRef[], source = 'callable'): Promise<VerifyRunResult> {
+  const result = await reSimVerdict(runId);
   const rows = explicitRows ?? await scoreRowsForRun(runId);
-  const rowsUpdated = await writeScoreVerdict(rows, result.verdict);
-  await writeVerificationReason(runId, result, rows, source);
+  const rowsUpdated = await applyVerdict(runId, result, rows, source);
   return {
     runId,
     verdict: result.verdict,
@@ -630,12 +701,6 @@ async function verifyRunCore(runId: string, explicitRows?: ScoreRowRef[], source
     ...(result.divergence ? { divergence: compactDivergence(result) as ReSimResult['divergence'] } : {}),
     rowsUpdated,
   };
-}
-
-function verifyAcceptedRun(runId: string, row: ScoreRowRef): void {
-  verifyRunCore(runId, [row], 'post-accept').catch((error) => {
-    console.warn('post-accept replay verification failed', { runId, error });
-  });
 }
 
 async function allowRateLimitedAction(key: string): Promise<boolean> {

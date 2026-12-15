@@ -20,6 +20,7 @@ import {
   getDocs,
   setDoc,
   updateDoc,
+  writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 import { setBalanceDoc } from '../../src/game/balanceConfig';
@@ -951,6 +952,104 @@ describe('verifyRun callable', () => {
       () => callCallable('verifyRun', { runId: runId('verifydenied') }, signedInUser('verifydenied')),
       'permission-denied',
     );
+  });
+});
+
+/** Upload a replay the way a signed-in player's client does: one batch through
+ *  firestore.rules (owner index, run doc, chunks), against the live balance doc. */
+async function uploadAsPlayer(user: TestAuth, bundle: RunUploadBundle, replayToken: string): Promise<void> {
+  await withAdminDb(async (db) => { await setDoc(doc(db, 'config/balance'), LIVE_BALANCE_DOC); });
+  const db = testEnv.authenticatedContext(user.uid).firestore() as unknown as Firestore;
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'replayOwners', user.uid, 'runs', bundle.run.runId), {
+    schemaVersion: 1, uid: user.uid, runId: bundle.run.runId, createdAt: bundle.run.createdAt, build: bundle.run.build,
+  });
+  batch.set(doc(db, 'runs', bundle.run.runId), { ...bundle.run, replayTokenHash: replayTokenHash(replayToken) });
+  for (const chunk of bundle.chunks) batch.set(doc(db, 'runs', bundle.run.runId, 'chunks', `c${chunk.chunk}`), chunk);
+  await batch.commit();
+}
+
+function globalTopRunIds(top: Record<string, unknown> | null): string[] {
+  const rows = [...((top?.campaign ?? []) as Array<{ runId?: string }>), ...((top?.freeplay ?? []) as Array<{ runId?: string }>)];
+  return rows.map((row) => String(row.runId ?? ''));
+}
+
+describe('only verified scores are public', () => {
+  test('a forged summary posted through the rules never reaches a board ranking or the global top', async () => {
+    // Read-only finding made real: the summary is client-written, checkReplay derived
+    // the "canonical" score from it, and the post-accept re-simulation only annotated
+    // the row. An honest replay with an inflated cashEarned must not rank anywhere.
+    const user = signedInUser('forger');
+    const replayToken = `tok_${unique('forged')}`;
+    const bundle = cloneBundle(makeRealRunBundle());
+    bundle.run.summary.cashEarned = 5_000_000;
+    bundle.run.summary.credits = 5_000_000;
+    await uploadAsPlayer(user, bundle, replayToken);
+
+    const result = await callCallable<SubmitResult>('submitScore', {
+      board: 'orbital_easy',
+      entry: scoreEntry(user, { runId: bundle.run.runId, replayToken }, {
+        cash: 5_000_000,
+        kills: bundle.run.summary.kills,
+        wave: bundle.run.summary.wave,
+      }),
+    }, user);
+
+    assert.equal(result.accepted, false);
+    assert.equal(result.reason, 'replay-divergent');
+    const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`);
+    assert.equal(row?.cash, undefined, 'a divergent row must carry no rank fields');
+    assert.equal(row?.verify, 'divergent');
+    assert.equal(globalTopRunIds(await adminDocData('aggregates/globalTop')).includes(bundle.run.runId), false);
+    assert.equal((await adminDocData(`runVerificationReasons/${bundle.run.runId}`))?.verdict, 'divergent');
+  });
+
+  test('an honest replay posted through the rules lands verified on its board and the global top', async () => {
+    const user = signedInUser('honest');
+    const replayToken = `tok_${unique('honest')}`;
+    const bundle = makeRealRunBundle();
+    await uploadAsPlayer(user, bundle, replayToken);
+
+    const result = await callCallable<SubmitResult>('submitScore', {
+      board: 'orbital_easy',
+      entry: scoreEntry(user, { runId: bundle.run.runId, replayToken }, {
+        cash: bundle.run.summary.cashEarned,
+        kills: bundle.run.summary.kills,
+        wave: bundle.run.summary.wave,
+      }),
+    }, user);
+
+    assert.equal(result.accepted, true, result.reason ?? '');
+    // read immediately: the verdict must be settled before the callable returns
+    const row = await adminDocData(`boards/orbital_easy/scores/${user.uid}_${bundle.run.runId}`);
+    assert.equal(row?.verify, 'verified');
+    assert.equal(row?.cash, result.accepted_values?.cash);
+    const top = await adminDocData('aggregates/globalTop');
+    const entry = ((top?.campaign ?? []) as Array<Record<string, unknown>>).find((r) => r.runId === bundle.run.runId);
+    assert.equal(entry?.verify, 'verified');
+  });
+
+  test('a divergent re-verification pulls an already-published run from its board and the global top', async () => {
+    const bundle = cloneBundle(makeRealRunBundle());
+    bundle.run.summary.kills += 1;
+    const rowId = `legacy-${unique('divergent')}`;
+    await seedRunBundle(bundle, rowId);
+    const keep = { name: 'KEEP', cash: 10, kills: 1, wave: 1, freeplay: false, ts: 1, uid: 'w_keeprow1', runId: 'r_keeprow00001', board: 'orbital_easy' };
+    await withAdminDb(async (db) => {
+      await setDoc(doc(db, 'aggregates/globalTop'), {
+        schemaVersion: 1,
+        campaign: [{ ...keep }, { name: 'VERIFY', cash: 9, kills: 1, wave: 1, freeplay: false, ts: 2, uid: 'w_legacy01', runId: bundle.run.runId, board: 'orbital_easy' }],
+        freeplay: [],
+      });
+    });
+
+    const result = await callCallable<VerifyRunResult>('verifyRun', { runId: bundle.run.runId }, adminUser());
+
+    assert.equal(result.verdict, 'divergent');
+    const row = await adminDocData(`boards/orbital_easy/scores/${rowId}`);
+    assert.equal(row?.cash, undefined);
+    assert.equal((row?.held as Record<string, unknown> | undefined)?.cash, bundle.run.summary.cashEarned);
+    assert.deepEqual(globalTopRunIds(await adminDocData('aggregates/globalTop')), [keep.runId]);
   });
 });
 
