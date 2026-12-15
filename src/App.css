@@ -3234,6 +3234,14 @@ button, canvas, .tb-stat, .side-tabs, .ability-btn {
   user-select: none;
 }
 
+/* Below 1600px the board beside the sidebar is too narrow for the centered LAUNCH WAVE
+   button to sit next to seven abilities, so it and what floats above it move up a row. */
+@media (min-width: 981px) and (max-width: 1599px) {
+  .wave-btn { bottom: 82px; }
+  .coach-chip { bottom: 148px; }
+  .freeplay-build-panel { bottom: 148px; }
+}
+
 /* responsive: stack the sidebar under the canvas on narrow windows */
 @media (max-width: 980px) {
   html, body, #root { overflow: auto; }
@@ -3317,8 +3325,8 @@ button, canvas, .tb-stat, .side-tabs, .ability-btn {
   .tb-stat.wave,
   .tb-adapt-slot { grid-column: span 5; }
   .tb-stat.daily-strip { grid-column: 1 / -1; max-width: none; }
-  .ability-bar { bottom: max(10px, env(safe-area-inset-bottom)); left: 8px; gap: 5px; }
-  .ability-btn { width: 50px; height: 50px; }
+  .ability-bar { bottom: max(10px, env(safe-area-inset-bottom)); left: 8px; gap: 5px; max-width: calc(100% - 16px); }
+  .ability-btn { flex: 0 1 50px; min-width: 0; height: 50px; }
   .ability-btn .ability-icon { font-size: 21px; }
   /* lift above the ability bar so the centered CTA never overlaps it */
   .wave-btn { font-size: 14px; padding: 12px 22px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 66px); }

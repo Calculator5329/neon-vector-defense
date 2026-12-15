@@ -323,5 +323,28 @@ test.describe('UI stability guardrails', () => {
     });
     expectStableRects(beforeCounters, afterCounters, 'topbar counters and adaptation slot', 1);
     await expectNoLayoutShifts(page, 'topbar counters and adaptation slot');
+
+    // LAUNCH WAVE, the abilities and the freeplay panel share the board's lower edge. None may
+    // cover another, and all seven abilities stay on screen, at portal frame and desktop sizes.
+    await page.evaluate(() => {
+      const game = (window as unknown as { game?: any }).game;
+      game.freeplay = true;
+    });
+    await expect(page.locator('.freeplay-build-panel')).toBeVisible();
+    for (const [width, height] of [[390, 844], [907, 510], [981, 700], [1216, 684], [1440, 900], [1600, 900], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      await settleLayout(page, 100);
+      const rects = await captureRects(page, {
+        launch: '[data-testid="game.hud.launch-wave"]',
+        abilities: '.ability-bar',
+        freeplay: '.freeplay-build-panel',
+      });
+      const overlaps = (a: Rect, b: Rect) =>
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      const at = `${width}x${height}`;
+      expect.soft(overlaps(rects.launch, rects.abilities), `LAUNCH WAVE covers an ability at ${at}`).toBe(false);
+      expect.soft(overlaps(rects.launch, rects.freeplay), `the freeplay panel covers LAUNCH WAVE at ${at}`).toBe(false);
+      expect.soft(rects.abilities.x + rects.abilities.width, `the last ability runs off screen at ${at}`).toBeLessThanOrEqual(width);
+    }
   });
 });

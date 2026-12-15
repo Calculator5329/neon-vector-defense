@@ -2,6 +2,16 @@
 
 Running log of notable changes. Most recent first.
 
+## 2026-12-15: LAUNCH WAVE no longer covers the abilities
+
+Between 981 and about 1600 px wide, which includes common portal frames and
+laptops, the LAUNCH WAVE button sat on top of up to five of the seven ability
+buttons. On a 390 px phone the seventh ran off the screen edge.
+
+- In that range the button, the guide chip and the freeplay panel sit one row
+  higher. Phone ability buttons shrink to fit.
+- The layout browser test now measures all three at seven window sizes.
+
 ## 2026-12-15: the game only offers posts that can land
 
 A Daily, Weekly or Champion Gauntlet win continued into freeplay offered BANK
